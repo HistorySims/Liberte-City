@@ -3149,7 +3149,7 @@ const CRIES = [
 ];
 function updBarks(dt) {
   RT.barkT -= dt; if (RT.barkT > 0) return; RT.barkT = rnd(3.5, 7);
-  const c = AG.filter(a => !a.dead && a.kind === 'civ' && a.down <= 0 && a.dp < 11 && a.dp > 1.5 && a.state !== 'flee' && !a.scripted && !(a.gosT > RT.time) && !a.singer); if (!c.length) return;   // not across a conversation
+  const c = AG.filter(a => !a.dead && a.kind === 'civ' && a.down <= 0 && a.dp < 11 && a.dp > 1.5 && a.state !== 'flee' && !a.scripted && !(a.gosT > RT.time) && !a.singer && !a.savant); if (!c.length) return;   // not across a conversation
   const a = pick(c);
   if (a.crier) { say(a, pick(G.flags.fallen ? BARKS_WON : CRIES[G.day]), 4); a.wave = 1; return; }
   if (a.follow) { if (G.day >= 2 && rnd() < .7) { say(a, pick(G.day === 2 ? ['Aux armes!', 'Vive Necker!', 'Du pain!'] : G.day === 3 ? ['Des armes!', 'Vive la Nation!', 'Du pain!'] : G.flags.fallen ? BARKS_WON : ['À la Bastille!', 'Vive la Nation!', 'Nous voulons la Bastille!'])); } return; }
@@ -5004,6 +5004,64 @@ async function useCode(fromTitle) {
   G = g; if (G.day === 4 && !G.flags.bastilleDone) { G.flags.chains = G.flags.fallen = G.flags.atBastille = 0; G.ammo = 0; }
   startDay(G.day, true);
 }
+/* ---- a man in a white coat, in a lane in the faubourg, at his experiments. Not mentioned anywhere. ---- */
+const SAVANT = { a: null, fix: null, h: 0, sayT: 3, k: 0, t: 0, slide: 0, atk: 0 };
+const SAV_LINES = [
+  ['I have found the most interesting phenomenon!', 'The plank goes INTO the wall. And the wall does not object!', 'Solid stone, monsieur. Solid! And yet…', 'In… and out. Not a scratch on either.'],
+  ['Do not look away!', 'There! Behind you! Was that woman there a moment ago?', 'Turn quickly enough and you will catch them appearing.', 'Nobody is ever where I am not looking. Nobody!'],
+  ['Necker? Never mind Necker. Look at the clouds!', 'That cloud. I have seen that exact cloud before.', 'Round and round, like a painted backcloth on a roller.'],
+  ['Knock knock. Nothing.', 'Painted on! All of them!', 'Has anyone in this city ever actually gone through a door?'],
+  ['It all fits.', 'Boxes. Everything is made of little boxes.', 'A simulacrum. Of course. A simulacrum!']
+];
+const SAV_TALK = [
+  [['The man in the white coat', 'I have found the most interesting phenomenon! Watch: I push the plank, and it passes into the stone as if the stone were a fog.'],
+   ['', 'Half the plank is inside the wall. He draws it out again. Neither plank nor wall is any the worse.'],
+   ['The man in the white coat', 'Monsieur Lavoisier says that in nature nothing is lost and nothing is created. He has plainly never tried this wall.']],
+  [['The man in the white coat', 'Yesterday the wall; today the street. I have been counting, monsieur. The street empties behind you and fills up ahead of you.'],
+   ['The man in the white coat', 'Wherever I am not looking, there is nobody at all. Like a theatre that only troubles to build the scenery where the audience is sitting.'],
+   ['', 'He spins round on his heel, very fast, and glares at an empty corner.']],
+  [['The man in the white coat', 'Everyone is shouting about ministers. I have been watching the sky. The same clouds come round again, the very same ones, in the very same order.'],
+   ['The man in the white coat', 'And another thing. The shadows. Walk fifty paces from yourself, if you can, and you will find no shadows there at all. Only near you. Why near you, monsieur?']],
+  [['The man in the white coat', 'Tell me: have you ever opened one of these doors? I have tried a hundred since yesterday. They are painted on, every one, like the flats of a stage set.'],
+   ['The man in the white coat', 'People walk up to them, and walk away again. Not one goes in. Paris is all front, monsieur. All front!']],
+  [['The man in the white coat', 'I have it at last. The plank in the wall, the crowds that appear behind your back, the clouds on their roller, the painted doors.'],
+   ['The man in the white coat', 'We are not in Paris at all. We are in a simulacrum: a little model of Paris, built of boxes, set going on some kind of engine.'],
+   ['The man in the white coat', 'And someone is moving you about, monsieur. With four keys and a little stick, I should think. Probably a schoolchild.'],
+   ['The man in the white coat', 'Well, go on, then. Off to your Bastille. I expect it is all in the script.']]
+];
+function setupSavant() {
+  // the first quiet lane spot beside a blank wall, searching outward from a corner of the faubourg
+  let spot = null;
+  for (let r = 0; r < 40 && !spot; r += 1.5) for (let k = 0; k < 16 && !spot; k++) {
+    const x = 268 + Math.cos(k / 16 * TAU) * r, z = -68 + Math.sin(k / 16 * TAU) * r;
+    if (!NAV.free(x, z) || NAV.clear[NAV.idx(x, z)] > 1) continue;
+    for (let j = 0; j < 4; j++) { const a = j * Math.PI / 2; if (COL.solidAt(x + Math.sin(a) * .95, z + Math.cos(a) * .95, 0, true) && !COL.solidAt(x - Math.sin(a) * .9, z - Math.cos(a) * .9, 0, true)) { spot = [x, z, a]; break; } }
+  }
+  if (!spot) return;
+  SAVANT.h = spot[2];
+  SAVANT.fix = fixture(spot[0], spot[1], spot[2], () => {
+    const a = mkCiv('bourgeois', spot[0], spot[1], { state: 'idle', t: 9, savant: true });
+    a.o = Object.assign({}, a.o, { top: K(0xeeebe4), sleeve: K(0xeeebe4), waist: K(0xd8d2c4), legs: K(0x3a3430), hat: 0, hair: COLS.white, coat: true, prop: PROP.none });
+    return a;
+  }, () => { const h = hour(); return h > 7 && h < 20; });
+  poi({ x: spot[0] - Math.sin(spot[2]) * 1.3, z: spot[1] - Math.cos(spot[2]) * 1.3, r: 2.4, label: () => !RT.mission && SAVANT.fix.a && !SAVANT.fix.a.dead ? 'Talk to the man in the white coat' : null, use: () => talk(SAV_TALK[Math.min(4, G.day)]) });
+}
+function updSavant(dt) {
+  const f = SAVANT.fix, a = f && f.a; if (!a || a.dead || a.dp > 40) return;
+  const d = Math.min(4, G.day); SAVANT.t += dt;
+  a.cheer = false; a.fx = undefined;
+  if (d === 0) { SAVANT.slide = (Math.sin(SAVANT.t * .9) * .5 + .5); a.h = SAVANT.h; a.carry = 'savplank'; }                    // the plank, in and out of the wall
+  else if (d === 1) { a.carry = null; if (Math.floor(SAVANT.t / 3.2) % 2) a.h = SAVANT.h + Math.PI + Math.sin(SAVANT.t * 7) * .6; else a.h = SAVANT.h + Math.PI * .5 * Math.sin(SAVANT.t * .7); }   // whirling round to catch them
+  else if (d === 2) { a.carry = null; a.h = SAVANT.h + Math.PI; if (SAVANT.t % 4 < .1) a.wave = 1.4; }                          // pointing at the sky
+  else if (d === 3) { a.carry = null; a.h = SAVANT.h; SAVANT.atk -= dt; if (SAVANT.atk <= -1.2) { SAVANT.atk = .5; if (a.dp < 18) SFX.door(); } a.atk = SAVANT.atk > 0 ? 1 - SAVANT.atk / .5 + .01 : 0; }   // knocking on the wall
+  else { a.carry = null; a.h = SAVANT.h + Math.PI + Math.sin(SAVANT.t * .3) * .4; }                                                     // standing back, thinking
+  if (a.dp < 9 && (SAVANT.sayT -= dt) <= 0) { SAVANT.sayT = rnd(4.5, 6.5); const L = SAV_LINES[d]; say(a, L[SAVANT.k++ % L.length], 4); }
+}
+function drawSavant() {
+  const a = SAVANT.fix && SAVANT.fix.a; if (!a || a.dead || a.carry !== 'savplank' || a.dp > 60) return;
+  const c = Math.cos(a.h), s = Math.sin(a.h);
+  R.B.part(a.x, 0, a.z, c, s, 0, .3, 1.05, .5 + SAVANT.slide * .7, 0, 0, .26, .05, 2.8, COLS.woodL);                            // held at his side, the far end sliding into the stone
+}
 /* ============================ 10 · MISSIONS ============================ */
 // A mission is a list of steps: { obj, mark, enter(m), tick(m, dt) -> true when finished, exit(m) }.
 function startMission(def) {
@@ -5909,7 +5967,7 @@ function update(dt) {
     for (const a of AG) { if (a.dead) continue; if (a.kind === 'sol' && a.hostile) { if (a.mount) nw = true; else nf = true; } else if (a.escort || a.lead) nf = true; }
     if (nf) NAV.flood(NAV.field, P.x, P.z, false, 150); if (nw) NAV.flood(NAV.fieldW, P.x, P.z, true, 190);
   }
-  updateAgents(dt); POP.update(dt); updateHeat(dt); updateMission(dt); if (RT.mode !== 'play') return; updateStory(dt); crowdSmash(dt); updBarks(dt); updRats(dt); updStreet(dt); updChoices(dt); updPigeons(dt); updLittle(dt); updTalk(dt); updFish(dt); updBoat(dt); updatePrompt();
+  updateAgents(dt); POP.update(dt); updateHeat(dt); updateMission(dt); if (RT.mode !== 'play') return; updateStory(dt); crowdSmash(dt); updBarks(dt); updRats(dt); updStreet(dt); updChoices(dt); updPigeons(dt); updLittle(dt); updTalk(dt); updFish(dt); updBoat(dt); updSavant(dt); updatePrompt();
   _slow -= dt;
   if (_slow <= 0) {
     _slow = .5; updFixtures(); setSky(hour(), DAYS[G.day].oc);
@@ -5945,7 +6003,7 @@ function render(dt) {
     if (a.kind === 'wagon') drawWagon(a); else if (a.kind === 'horse') drawHorse(a); else drawPerson(a);
   }
   if (m !== 'title' && m !== 'debrief') drawPerson(P);
-  drawDynamic(m === 'play' ? dt : 0); if (m !== 'title' && m !== 'debrief') { drawRats(); drawStreet(m === 'play' ? dt : 0); drawPlumes(m === 'play' || m === 'view' ? dt : 0); drawChimneys(m === 'play' || m === 'view' ? dt : 0); drawPigeons(); drawLittle(); drawShows(); drawFish(); drawBoats(); } FX.update(m === 'play' || m === 'view' || m === 'title' || m === 'debrief' ? dt : 0);
+  drawDynamic(m === 'play' ? dt : 0); if (m !== 'title' && m !== 'debrief') { drawRats(); drawStreet(m === 'play' ? dt : 0); drawPlumes(m === 'play' || m === 'view' ? dt : 0); drawChimneys(m === 'play' || m === 'view' ? dt : 0); drawPigeons(); drawLittle(); drawShows(); drawFish(); drawBoats(); drawSavant(); } FX.update(m === 'play' || m === 'view' || m === 'title' || m === 'debrief' ? dt : 0);
   R.B.end(); R.Cy.end(); R.Wh.end(); R.D.end(); R.Ring.end(); R.Mk.end(); R.Hd.end(); R.Hs.end(); R.Tp.end();
   if ((R.frameN = (R.frameN || 0) + 1) % 2 === 0 || m !== 'play') R.renderer.shadowMap.needsUpdate = true;
   R.renderer.render(R.scene, cam);
@@ -5976,7 +6034,7 @@ function beginGame(resume) {
   }
 }
 function init() {
-  try { buildWorld(); buildBarricades(); NAV.build(); initRender(); buildMapImage(); setupFixtures(); setupPOIs(); setupStreet(); setupChoices(); setupLife(); setupLittle(); setupShows(); setupFish(); setupBoat(); applyGfx(store.get('liberte-city-gfx') || 'auto'); }
+  try { buildWorld(); buildBarricades(); NAV.build(); initRender(); buildMapImage(); setupFixtures(); setupPOIs(); setupStreet(); setupChoices(); setupLife(); setupLittle(); setupShows(); setupFish(); setupBoat(); setupSavant(); applyGfx(store.get('liberte-city-gfx') || 'auto'); }
   catch (e) { console.error(e); $('loadMsg').textContent = 'Paris could not be built on this device: ' + e.message; return; }
   G = newGame(); RT.props = [];
   CAM.mode = 'orbit'; CAM.otx = 168; CAM.otz = -22; CAM.oty = 9; CAM.oy = 56; CAM.odist = 138; CAM.yaw = 2.3; P.x = 168; P.z = -22;
