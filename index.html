@@ -2449,7 +2449,7 @@ const AURA_TIERS = [[0, 'A face in the crowd'], [15, 'Known on your street'], [3
 function newGame() {
   return {
     v: 1, day: 0, clock: 360, sous: 12, loaves: 0, flour: 0, family: 3, fed: false, aura: 10, hp: 100, x: 231, z: -40, h: 0,
-    cock: 0, weapon: 0, ammo: 0, pamphlet: 0, heat: 0, flags: {}, done: {}, gigs: {}, seen: {}, choice: {}, ended: false,
+    cock: 0, weapon: 0, ammo: 0, pamphlet: 0, heat: 0, flags: {}, done: {}, gigs: {}, seen: {}, choice: {}, ended: false, inv: {}, kid: { k: 0, with: [] }, part: {},
     st: { earn: { honest: 0, shadow: 0, street: 0 }, spentBread: 0, spentOther: 0, bought: 0, seized: 0, shared: 0, civHits: 0, solHits: 0, solDown: 0, defect: 0, lost: 0, peakCrowd: 0, peakAura: 10, rallied: [], arrests: 0, hides: 0, hungry: 0, acts: [], days: [], gigCount: 0 },
     snap: { honest: 0, shadow: 0, street: 0, spent: 0, aura: 10 }
   };
@@ -2622,6 +2622,7 @@ function handleUiInput() {       // keyboard / pad while a card or dialogue is u
   if (RT.mode === 'dialog') { if (IN.digit) chooseLine(IN.digit - 1); else if (IN.take('act') || IN.take('strike')) nextLine(); }
   else if (RT.mode === 'card' && UI.cardBtns) { if (IN.digit && UI.cardBtns[IN.digit - 1]) UI.cardBtns[IN.digit - 1](); else if (IN.take('act') && UI.cardBtns.length === 1 && UI.cardBtns[0]) UI.cardBtns[0](); }
   else if (RT.mode === 'map') { if (IN.take('map') || IN.take('pause') || IN.take('act')) closeMap(); }
+  else if (RT.mode === 'view') { if (IN.take('act') || IN.take('pause') || IN.take('map') || IN.take('strike')) leaveTower(); }
 }
 
 /* ---- HUD ---- */
@@ -2739,7 +2740,7 @@ const MORNING = [
   [['Lucie, your sister', 'Madame Petit says there are soldiers camped on the Champ de Mars. Germans and Swiss — the King’s foreign regiments. Twenty thousand of them around Paris, she says.'], ['Marguerite', 'Soldiers do not lower the price of bread. Work first, my son.'], ['Marguerite', 'But go to the Palais-Royal this afternoon and hear what they are reading out. They say only Monsieur Necker stands between us and famine. I want to know what is coming.']],
   [['Marguerite', 'Sunday. No work at Dubois’s today — and Lebrun has put the loaf up to sixteen sous.'], ['Lucie', 'All Paris walks at the Palais-Royal on a Sunday. If there is news from Versailles, it comes there first.'], ['Marguerite', 'Go and listen. And find us bread however you can — the bargemen at the Port au Blé still unload on a Sunday.']],
   [['Lucie', 'Listen! Every bell in Paris. They rang the tocsin all night long.'], ['Marguerite', 'Bread is eighteen sous, if Lebrun has any left by noon. Dubois has shut the shop — every man is called to his district.'], ['Marguerite', 'They say the electors at the Hôtel de Ville are enrolling a citizens’ militia. Your father would have gone. Go — but come back.']],
-  [['Marguerite', 'Twenty sous, and the queue was round the corner before dawn. There is no work anywhere. I have nothing left to pawn.'], ['Lucie', 'They are shouting it in the street: to the Invalides, for muskets! The whole Faubourg is going.'], ['Marguerite', 'Then go with them. But be careful, my son. And bring bread — if there is bread to be had in Paris. Buy it early; by noon there will be none.']]
+  [['Marguerite', 'Twenty sous, and the queue was round the corner before dawn. There is no work anywhere. I have nothing left to pawn.'], ['Lucie', 'They are shouting it in the street: to the Invalides, for muskets! The whole Faubourg is going.'], ['Marguerite', 'They will all be at the Bastille before the day is out, and so will you — I know you. Go to the Invalides with them or not, as you please. But bring bread first: by noon there will be none.']]
 ];
 const QUEUE_TALK = [
   'The woman ahead of you has been here since four. “My man brings home twenty sous,” she says. “Two loaves is twenty-eight. You do the sum.”',
@@ -2771,7 +2772,7 @@ function homeMenu() {
   if (lf) h += '<p class="good">You have bread for the household.</p>'; else h += '<p class="bad">You have no bread. If you sleep now, the household goes hungry — and a household can only bear so much of that.</p>';
   if (!late && canSleep) h += '<p style="font-size:14px;color:var(--soft)">It is only ' + clockLabel().split(' · ')[1] + '. Ending the day now gives up whatever the rest of it might bring.</p>';
   const b = [];
-  b.push({ label: lf ? 'Bread on the table — sleep until morning' : 'Go to bed without bread', pri: !!lf, off: !canSleep, fn: () => { if (G.day === 4 && !G.flags.fallen && !G.flags.confirmSleep) { G.flags.confirmSleep = 1; toast('Something is happening at the Bastille. Sleep through it? Choose again to confirm.'); homeMenu(); return; } endDay(false); } });
+  b.push({ label: lf ? 'Bread on the table — sleep until morning' : 'Go to bed without bread', pri: !!lf, off: !canSleep, fn: () => { if (G.day === 4 && !G.flags.bastilleDone) { toast('Not today. The whole Faubourg is marching on the Bastille — Lucie will not let you sleep through it.', 'bad'); return; } endDay(false); } });
   b.push({ label: 'Rest an hour', fn: () => fadeDo('You sit an hour with your mother and sister.', () => { passTime(60); P.hp = 100; P.st = 100; if (RT.unseen > 3) clearHeat(); }) });
   b.push({ label: 'Back to the street' });
   card({ kick: 'Rue de Charonne · the Moreau attic', title: 'Home', html: h, buttons: b });
@@ -3391,7 +3392,7 @@ function startMission(def) {
 function nextStep() {
   const m = RT.mission; if (!m) return; const prev = m.steps[m.i]; if (prev && prev.exit) prev.exit(m);
   m.i++; m.t = 0; RT.stepPOI = null;
-  if (m.i >= m.steps.length) { RT.mission = null; cleanupMission(); setObjective(''); if (m.onDone) m.onDone(m); save(); return; }
+  if (m.i >= m.steps.length) { RT.mission = null; cleanupMission(); setObjective(''); if (m.onDone) m.onDone(m); kidInit(); G.part[m.id] = 1; if (RT.kid && ['march', 'barriere', 'lazare', 'bastille'].includes(m.id)) RT.kidPending = { id: m.id }; save(); return; }
   const s = m.steps[m.i]; m.mark = typeof s.mark === 'function' ? s.mark(m) : (s.mark || null);
   if (s.obj !== undefined && s.obj !== null) setObjective(typeof s.obj === 'function' ? s.obj(m) : s.obj);
   if (s.enter) s.enter(m);
@@ -3404,7 +3405,7 @@ function cleanupMission() {
 }
 function failMission(msg, silent) {
   const m = RT.mission; if (!m) return; RT.mission = null; const s = m.steps[m.i]; if (s && s.exit) s.exit(m);
-  cleanupMission(); setObjective(''); if (m.onFail) m.onFail(m); if (msg) { toast(msg, 'bad'); SFX.bad(); }
+  cleanupMission(); setObjective(''); if (m.onFail) m.onFail(m); if (RT.kid && ['march', 'barriere', 'lazare', 'bastille'].includes(m.id)) RT.kidPending = { id: m.id, failed: true }; if (msg) { toast(msg, 'bad'); SFX.bad(); }
 }
 function updateMission(dt) {
   const m = RT.mission; if (!m) return; m.t += dt; const s = m.steps[m.i]; if (!s) return;
@@ -3439,7 +3440,7 @@ function mis(a) { a.mis = true; a.keep = true; return a; }
 function travel(html, x, z, h, mins, after) {
   fadeDo(html, () => {
     passTime(mins); placeAt(x, z, h); POP.clear();
-    for (const a of RT.followers) { const p = NAV.randomNear(x, z, 2.5, 9) || [x, z]; a.x = p[0]; a.z = p[1]; a.path = null; }
+    for (const a of RT.followers.concat(RT.kid && !RT.kid.dead ? [RT.kid] : [])) { const p = NAV.randomNear(x, z, 2.5, 9) || [x, z]; a.x = p[0]; a.z = p[1]; a.path = null; }
     updFixtures(); POP.fill(); return after;
   });
 }
@@ -3722,7 +3723,7 @@ function lazareMission() {
 }
 function invalidesScene() {
   card({ kick: 'Tuesday, July 14 · mid-morning', title: 'The Cellars of the Invalides', html: '<p>The ditch is crossed, the gate forced — no one fires. You go down into the vaults with a thousand others, by torchlight, and come up into the sun with a musket in your hands.</p><p><b>Some thirty thousand muskets</b>, and a dozen cannon dragged away by hand. The regiments camped a few hundred paces off on the Champ de Mars never move: their colonels have told General Besenval that the men will not march against Parisians.</p><p class="bad">But there is almost no powder. Days ago it was carted across the city — two hundred and fifty barrels — to the safest place the King owns in Paris.</p><p class="big"><b>À la Bastille!</b></p>',
-    buttons: [{ label: 'To the Bastille', pri: true, fn: () => { G.flags.armed = 1; addAura(8, 'armed at the Invalides'); deed('Took a musket from the cellars of the Invalides'); for (const a of RT.followers) if (a.kind === 'civ' && !a.o.skirt && rnd() < .6) a.prop = PROP.musket; SFX.cheer(1); save(); } }] });
+    buttons: [{ label: 'To the Bastille', pri: true, fn: () => { G.flags.armed = 1; if (RT.kid) RT.kidPending = { id: 'invalides' }; addAura(8, 'armed at the Invalides'); deed('Took a musket from the cellars of the Invalides'); for (const a of RT.followers) if (a.kind === 'civ' && !a.o.skirt && rnd() < .6) a.prop = PROP.musket; SFX.cheer(1); save(); } }] });
 }
 function bastilleMission() {
   const HULIN = 'Pierre-Augustin Hulin';
@@ -3732,12 +3733,12 @@ function bastilleMission() {
     if (bigEvery) { m.bt = (m.bt || 4) - dt; if (m.bt <= 0) { m.bt = bigEvery * rnd(.8, 1.3); hazard(P.x + rnd(-5, 5), clamp(P.z + rnd(-5, 5), -12, 30), 3, 1.7, 32, true); } }
   };
   startMission({ id: 'bastille', title: 'Powder and Stone', story: true, steps: [
-    ST_.run(m => { RT.clockStop = true; G.clock = Math.max(G.clock, 13.4 * 60); G.flags.atBastille = 1; RT.popK = .25; RT.noHeat = true; G.heat = 0; RT.towerFire = true; m.fallen0 = RT.fallen = 0;
+    ST_.run(m => { kidAtBastille(); RT.clockStop = true; G.clock = Math.max(G.clock, 13.4 * 60); G.flags.atBastille = 1; RT.popK = .25; RT.noHeat = true; G.heat = 0; RT.towerFire = true; m.fallen0 = RT.fallen = 0;
       m.list = spawnCrowd(34, 158, 24, 22, { fx: 158, fz: -20, cock: 2, arm: [PROP.pike, PROP.musket, PROP.club, PROP.none] }); m.list.forEach(mis); RT.hazardCrowd = m.list;
       RT.koHook = () => { P.hp = 60; P.inv = 4; placeAt(158 + rnd(-10, 10), 31); G.st.wounds = (G.st.wounds || 0) + 1; toast('Hands drag you back out of the line of fire. Breathe. Go again.', 'bad'); return true; }; }),
     ST_.say([['', 'The Bastille. Eight towers, walls thirty paces high, cannon on the battlements trained on your own street. Inside: the Governor, the Marquis de Launay, with eighty-two old pensioners and thirty-two Swiss — and the powder.'], ['', 'Since ten this morning delegations from the Hôtel de Ville have gone in to ask for it. The crowd has waited three hours. “They are playing for time!” Two men are already on the roof of the perfumer’s shop, hacking at the chains of the outer drawbridge.']]),
     ST_.smash('Cut the chains of the drawbridge (strike the two winches) — watch the ground for fire from the towers', () => [addBreakable({ x: LOC.chainL[0], z: LOC.chainL[1], r: .9, hp: 7, kind: 'winch', metal: true, label: 'Cut the chain' }), addBreakable({ x: LOC.chainR[0], z: LOC.chainR[1], r: .9, hp: 7, kind: 'winch', metal: true, label: 'Cut the chain' })]),
-    ST_.run(m => { G.flags.chains = 1; W.dyn.outerGate.off = true; NAV.rebuild(150, 6, 166, 14); m.drop = .7; SFX.crash(); CAM.shake = .6; FX.dust(158, 14, 14); G.clock = 15 * 60; moveCrowd(m.list.slice(0, 22), 158, 1, 11, 158, -20); banner('The bridge is down!', 'About half past one — the crowd pours into the outer court'); SFX.cheer(1.2); }),
+    ST_.run(m => { kidAtChains(); G.flags.chains = 1; W.dyn.outerGate.off = true; NAV.rebuild(150, 6, 166, 14); m.drop = .7; SFX.crash(); CAM.shake = .6; FX.dust(158, 14, 14); G.clock = Math.max(G.clock, 15 * 60); moveCrowd(m.list.slice(0, 22), 158, 1, 11, 158, -20); banner('The bridge is down!', 'About half past one — the crowd pours into the outer court'); SFX.cheer(1.2); }),
     { obj: 'Into the Cour du Gouvernement — and keep moving: they are firing from the towers', mark: [LOC.court[0], LOC.court[1], 5], tick: (m, dt) => { if (m.drop > 0) { m.drop -= dt; R.outerBridge.rotation.x = -Math.PI / 2 * Math.max(0, m.drop / .7); } fire(m, dt, 1.25); return near(LOC.court, 5.5); } },
     ST_.say([['', 'The inner drawbridge is up. The crowd believes it was lured into the court to be shot; nobody will ever know who fired first. For two hours men with fowling pieces and pikes fight a fortress. Nearly a hundred of them will die here.'], ['', 'Half past three. Drums in the rue Saint-Antoine: the Gardes Françaises, with cannon dragged from the Invalides — led by a former sergeant, Pierre-Augustin Hulin, who this morning ran a laundry.']]),
     ST_.run(m => { m.h = mis(mkNpc(HULIN, 132, 20, 1.57, OUTF.hulin)); m.h.route = true; goTo(m.h, 152, 5); m.gd = [0, 1, 2, 3].map(i => mis(mkSol('garde', 128 - i * 1.6, 17 + (i % 2) * 4, { ally: true, cock: 2, state: 'post' }))); m.gd.forEach((g, i) => { g.kind = 'civ'; g.state = 'gather'; g.gx = 146 + i * 7; g.gz = 4 + (i % 2) * 2; g.fx = 158; g.fz = -22; g.scripted = true; g.aim = false; });
@@ -3763,9 +3764,9 @@ function bastilleMission() {
     ST_.use('Cross the plank over the moat and take the Governor’s note', LOC.plank, 'Step out onto the plank', null, 3.4),
     ST_.mini('Keep your balance over the moat', 'Balance', 4, { speed: 1.5, width: .2 }),
     ST_.info({ kick: 'The Governor’s note', title: '“We Have Twenty Thousand Pounds of Powder”', html: '<p class="quote">“We have twenty thousand pounds of powder. We shall blow up the garrison and the whole neighbourhood unless you accept our capitulation.”<br>— De Launay, from the Bastille, five in the evening</p><p>You read it out. The answer comes from a thousand throats: <b>“No capitulation! Down with the bridges!”</b></p><p>Hulin’s gunners run the cannon forward to the edge of the moat. Inside, the old pensioners of the garrison have had enough of firing on Parisians; they will not let the Governor near the powder magazine.</p><p>In history, it was a man named Stanislas Maillard who walked that plank.</p>' }),
-    ST_.run(m => { G.flags.fallen = 1; W.dyn.moatGate.off = true; NAV.rebuild(150, -24, 166, -12); m.drop = .9; RT.towerFire = false; RT.hazards.length = 0; G.clock = 17 * 60 + 20; SFX.crash(); CAM.shake = .8; SFX.cheer(1.5); SFX.tocsin(5); banner('The Bastille is taken', 'Tuesday, July 14, 1789 — about half past five', 'pass'); m.list.forEach(a => { if (!a.dead && a.down <= 0) a.cheer = true; }); moveCrowd(m.list, 158, -6, 9, 158, -22); for (const a of RT.followers) a.cheer = true; G.ammo = 0; RT.shotHook = null; deed('Stormed the Bastille'); addAura(15, 'a conqueror of the Bastille'); }),
+    ST_.run(m => { G.flags.fallen = 1; W.dyn.moatGate.off = true; NAV.rebuild(150, -24, 166, -12); m.drop = .9; RT.towerFire = false; RT.hazards.length = 0; G.clock = Math.max(G.clock, 17 * 60 + 20); SFX.crash(); CAM.shake = .8; SFX.cheer(1.5); SFX.tocsin(5); banner('The Bastille is taken', 'Tuesday, July 14, 1789 — about half past five', 'pass'); m.list.forEach(a => { if (!a.dead && a.down <= 0) a.cheer = true; }); moveCrowd(m.list, 158, -6, 9, 158, -22); for (const a of RT.followers) a.cheer = true; G.ammo = 0; RT.shotHook = null; deed('Stormed the Bastille'); addAura(15, 'a conqueror of the Bastille'); }),
     { obj: 'Cross the great drawbridge', mark: [LOC.bastGate[0], LOC.bastGate[1], 3], tick: (m, dt) => { if (m.drop > 0) { m.drop -= dt; R.mainBridge.rotation.x = -Math.PI / 2 * Math.max(0, m.drop / .9); } return near(LOC.bastGate, 3.2); } },
-    ST_.info(m => ({ kick: 'Inside the Bastille', title: 'Seven Prisoners', html: '<p>The crowd came for powder and found it: two hundred and fifty barrels. They came also to free the victims of royal tyranny — and found <b>seven prisoners</b>: four forgers, two men who had lost their minds, and a count locked up at his own family’s request.</p><p>It does not matter. For four hundred years this fortress has stood over the Faubourg Saint-Antoine with its guns pointing inward. Tonight it has no garrison.</p><p>Around you in the court lie the dead: <b>ninety-eight of the attackers</b> were killed, most of them working men of this quarter' + (G.st.lost ? ' — ' + G.st.lost + ' of them people who followed you' : '') + '. One defender died in the fighting. More are about to.</p>' })),
+    ST_.info(m => ({ kick: 'Inside the Bastille', title: 'Seven Prisoners', html: '<p>The crowd came for powder and found it: two hundred and fifty barrels. They came also to free the victims of royal tyranny — and found <b>seven prisoners</b>: four forgers, two men who had lost their minds, and a count locked up at his own family’s request.</p><p>It does not matter. For four hundred years this fortress has stood over the Faubourg Saint-Antoine with its guns pointing inward. Tonight it has no garrison.</p><p>Around you in the court lie the dead: <b>ninety-eight of the attackers</b> were killed, most of them working men of this quarter' + (G.st.lost ? ' — ' + G.st.lost + ' of them people who followed you' : '') + '. One defender died in the fighting. More are about to.</p>' + kidBastilleNote() })),
     ST_.run(m => { for (const a of m.list) a.cheer = false; for (const a of RT.followers) a.cheer = false; m.dl = mis(mkNpc('Governor de Launay', 158, -13.5, 0, OUTF.launay)); m.h.route = null; m.h.path = null; m.h.x = 156.4; m.h.z = -12.6; m.h.h = 0; moveCrowd(m.list, 158, -3, 8, 158, -13); }),
     { enter: m => { m.ch = null; talk([[HULIN, 'This is the Governor. He has surrendered to me, and I have given my word that he will reach the Hôtel de Ville alive, to answer to the Electors.'], ['Voices in the crowd', 'He fired on us! He drew us into the court and fired! Hang him! Hang him here!'],
       [HULIN, 'You — joiner. They listen to you. Will you walk at his side?', [
@@ -3797,7 +3798,8 @@ function bastilleMission() {
 }
 function epilogue() {
   const there = G.flags.fallen && !G.flags.lateBastille, fed = G.fed;
-  card({ kick: 'Wednesday, July 15, 1789', title: 'The Morning After', html:
+  kidInit(); card({ kick: 'Wednesday, July 15, 1789', title: 'The Morning After', html:
+    (G.kid.wounded ? '<p>Toinot is home, his arm bound to his chest, telling anyone who will listen that he took the Bastille. The Widow Tessier will not look at you.</p>' : '<p>Toinot is already out in the street with a stone from the Bastille in his pocket.</p>') +
     (there ? '<p>You wake with powder in the creases of your hands.' : '<p>You were not at the Bastille. Most of Paris was not: in a city of six hundred thousand, the roll of “Conquerors of the Bastille” would list fewer than a thousand names. Everyone else was queuing, or hiding, or working — or asleep.') + (fed ? ' There was bread on the table last night.' : ' There was no bread on the table last night.') + '</p>' +
     '<p>At Versailles, the King’s hunting diary for July 14 holds a single word: <i>Rien</i> — “Nothing.” When the Duke de La Rochefoucauld-Liancourt woke him with the news, Louis is said to have asked, “Is it a revolt?” — “No, Sire. It is a revolution.”</p>' +
     '<ul><li><b>July 15:</b> the King announces that the regiments will leave Paris. The astronomer Bailly becomes mayor; the Marquis de Lafayette takes command of the citizen militia — soon the National Guard.</li><li><b>July 16:</b> Necker is recalled.</li><li><b>July 17:</b> Louis XVI comes to Paris and pins the blue-and-red cockade to his hat. With the white of the Bourbons between them, the colours become the <i>tricolore</i>.</li><li>The Bastille is pulled down, stone by stone.</li></ul>' +
@@ -3811,20 +3813,27 @@ function storyBeat() {
   const home = { t: lf ? 'Bread in hand. The day is yours — be home before midnight' : 'Be home before midnight', at: h >= 19.5 ? LOC.home : null };
   switch (d) {
     case 0: if (!G.gigs.atelier && h < 10) return { t: 'Go to the Dubois workshop for the day\u2019s work (he hires before 10)', at: LOC.atelier }; return bread() || home;
-    case 1: if (!G.flags.prNews) return h < 10 ? (bread() || { t: 'This afternoon: hear the news read at the Palais-Royal, across Paris to the west', at: null }) : { t: 'Hear the news read at the Palais-Royal', at: LOC.orator }; return bread() || home;
-    case 2: if (!G.flags.necker) return { t: 'Sunday: go to the Palais-Royal — news from Versailles comes there first', at: LOC.prGarden };
-      if (!G.cock) return { t: 'Take a leaf from the chestnut trees for a cockade', at: LOC.leaf };
-      if (!G.flags.charged) return { t: 'The procession is forming at the Palais-Royal gate', at: [-149.5, 12] };
-      if (!G.flags.burn_trone && h >= 20.5) return bread() || { t: 'After dark: a crowd is gathering at the fountain in the Faubourg — the barrières', at: LOC.fountain };
-      return bread() || (h < 20.5 && !G.flags.burn_trone ? { t: 'Bread in hand. Tonight, after half past eight, something is planned at the Faubourg fountain', at: null } : home);
-    case 3: if (!G.flags.militia) return { t: 'Enrol in the citizens’ militia at the Hôtel de Ville', at: LOC.hdv };
-      if (!G.done.lazare && h < 19) return { t: 'Grain is hidden at the convent of Saint-Lazare: lead 8 people to its gate, in the north' + (RT.followers.length ? ' (' + RT.followers.length + '/8)' : ''), at: LOC.lazOut };
-      if (!G.weapon) return bread() || { t: 'Paris needs arms: Gérard the smith forges pikes', at: LOC.smith };
+    case 1: if (!G.flags.prNews) return h < 10 ? (bread() || { t: 'This afternoon, if you like: hear the news read at the Palais-Royal', at: null }) : (bread() || { t: 'Optional: hear the news read at the Palais-Royal', at: LOC.orator }); return bread() || home;
+    case 2: {
+      const J = id => G.inv[id] === 'with' || G.inv[id] === 'alone';
+      if (!G.flags.necker) return h < 12.7 ? (bread() || { t: 'Sunday. All Paris walks at the Palais-Royal — if there is news from Versailles, it comes there first', at: LOC.prGarden }) : (bread() || home);
+      if (J('march') && !G.flags.charged && h < 16) return { t: 'The procession is forming at the Palais-Royal gate', at: [-149.5, 12] };
+      if (J('barriere') && !G.flags.burn_trone) return { t: h >= 20.5 ? 'Meet the men with torches at the Faubourg fountain' : 'Tonight after half past eight: the men with torches meet at the Faubourg fountain', at: h >= 20.5 ? [223.4, 2.2] : null };
       return bread() || home;
-    case 4: if (G.flags.lateBastille) return { t: 'The Bastille fell at half past five. Paris is cheering in the streets — go and see, then go home', at: h < 21 ? LOC.bastPlace : LOC.home }; if (G.flags.bastilleDone) return home;
-      if (!G.flags.armed) return near(LOC.espl, 60) ? { t: 'The Invalides: speak to the old pensioner, then go down to the cellars', at: LOC.invGate } : (lf || G.sous < D.price || bakerySold(BAKERS[1]) ? { t: 'To the Invalides for muskets! The march musters at the Faubourg fountain', at: LOC.fountain } : { t: 'Buy bread first (' + D.price + ' sous) — by noon there will be none. Then: the Invalides', at: bakerySold(BAKERS[0]) ? LOC.bakerH : LOC.bakery });
-      if (!G.flags.atBastille) return { t: 'The powder is at the Bastille. March!', at: near(LOC.espl, 80) ? LOC.espl : LOC.bastPlace };
-      return { t: 'The Bastille', at: LOC.bastPlace };
+    }
+    case 3: {
+      if ((G.inv.lazare === 'with' || G.inv.lazare === 'alone') && !G.done.lazare && h < 19) return { t: 'Grain is hidden at the convent of Saint-Lazare: lead 8 people to its gate, in the north' + (RT.followers.length ? ' (' + RT.followers.length + '/8)' : ''), at: LOC.lazOut };
+      const b = bread(); if (b) return b;
+      if (!G.flags.militia) return { t: 'Optional: your district is enrolling a citizens’ militia at the Hôtel de Ville', at: LOC.hdv };
+      if (!G.weapon) return { t: 'Optional: Gérard the smith is forging pikes', at: LOC.smith };
+      return home;
+    }
+    case 4: if (G.flags.bastilleDone) return home;
+      if (G.flags.atBastille) return { t: 'The Bastille', at: LOC.bastPlace };
+      if (G.flags.armed) return { t: 'The powder is at the Bastille. March!', at: near(LOC.espl, 80) ? LOC.espl : LOC.bastPlace };
+      if ((G.inv.invalides === 'with' || G.inv.invalides === 'alone') && h < 13) return near(LOC.espl, 60) ? { t: 'The Invalides: speak to the old pensioner, then go down to the cellars', at: LOC.invGate } : { t: 'March to the Invalides: the muster is at the Faubourg fountain', at: [224.6, 1.4] };
+      if (h >= 12) return { t: 'The whole Faubourg is marching on the Bastille. Go.', at: LOC.bastPlace };
+      return bread() || { t: 'Bread in hand. By noon the whole Faubourg will be marching on the Bastille', at: null };
   }
   return null;
 }
@@ -3850,6 +3859,9 @@ SIDE.push(
   { id: 'pamph', title: 'Pamphlets for the Street', where: 'Pamphleteers shouting on busy corners', what: 'Hand out 8 sheets. +Aura, 3 sous.', st: () => G.gigs.pamph ? 'today' : (hour() < 7 || hour() > 21) ? 'late' : 'open' },
   { id: 'posters', title: 'Down with the Royal Notices', where: 'Printed ordinances pasted on corner walls', what: 'Tear them down for Aura — out of sight of the Watch.', st: () => (G.gigs.posters || 0) >= 4 ? 'today' : 'open' },
   { id: 'horse', title: 'A Horse for Hire', where: 'Livery posts on the main streets', what: '2 sous for the day. Much faster across Paris.', st: () => 'open' });
+SIDE.push(
+  { id: 'piece', title: 'Hauling for Lacroix', where: 'The timber yard behind the Dubois workshop', what: 'Piecework, any day: 2 sous a load, up to 5 loads.', st: () => (G.gigs.piece || 0) >= 5 ? 'today' : (hour() < 6 || hour() > 19.5) ? 'late' : 'open' },
+  { id: 'tower', title: 'The Towers of Notre-Dame', where: 'The quay below the Hôtel de Ville', what: 'Climb up and watch Paris from above — and the smoke of whatever is happening.', st: () => (hour() < 6 || hour() > 21.5) ? 'late' : 'open' });
 const sideSt = id => SIDE.find(s => s.id === id).st();
 function taskListHTML() {
   let h = ''; const b = storyBeat(), m = RT.mission, tag = { open: ['Open', ''], today: ['Done today', 'ok'], done: ['Done', 'ok'], late: ['Not at this hour', ''], need: ['Not yet', ''] };
@@ -3876,8 +3888,8 @@ function setupPOIs() {
       { t: 'Nothing today' }]]]); } });
   poi({ x: LOC.catherine[0], z: LOC.catherine[1], r: 2.5, mk: 'gig', map: 'Mère Catherine: water', show: () => sideSt('water') === 'open', label: () => RT.mission ? null : sideSt('water') === 'open' ? 'Offer to fetch water for Mère Catherine' : 'Talk to Mère Catherine', use: () => { if (sideSt('water') === 'open') gigWater(); else talk([['Mère Catherine', 'The buckets are full, bless you. Go and earn your bread.']]); } });
   poi({ x: 221.8, z: 9.4, r: 2.4, mk: 'gig', map: 'Fountain: read the news', show: () => sideSt('news') === 'open', label: () => (noM() && sideSt('news') === 'open') ? 'Read your pamphlet aloud to the neighbours' : null, use: readNews });
-  poi({ x: LOC.widow[0], z: LOC.widow[1], r: 2.4, mk: 'gig', map: 'Widow Tessier', show: () => sideSt('share') === 'open', label: () => RT.mission ? null : sideSt('share') === 'open' ? 'Give a loaf to Widow Tessier' : 'Talk to Widow Tessier',
-    use: () => { if (sideSt('share') === 'open') { G.loaves--; G.gigs.share = 1; G.st.shared++; UI.dirty = true; talk([['Widow Tessier', 'A whole loaf? Jean-Baptiste, I cannot… I have had nothing since Tuesday but what the sisters gave. God see this and remember it.']], () => { addAura(8, 'bread shared when you had little'); deed('Gave a loaf to a starving neighbour'); save(); }); } else talk([['Widow Tessier', G.gigs.share ? 'I have told everyone on the stair what you did.' : 'My husband was a mason. Twenty-five years on the scaffolds — and when he fell, the guild paid for the coffin and nothing after. Have you a crust to spare, child?']]); } });
+  poi({ x: LOC.widow[0] + 0, z: LOC.widow[1], r: 2.4, mk: 'gig', map: 'Widow Tessier', show: () => sideSt('share') === 'open', label: () => RT.mission ? null : sideSt('share') === 'open' ? 'Give a loaf to Widow Tessier' : 'Talk to Widow Tessier',
+    use: () => { if (sideSt('share') === 'open') { G.loaves--; G.gigs.share = 1; G.st.shared++; UI.dirty = true; talk([['Widow Tessier', 'A whole loaf? Jean-Baptiste, I cannot… I have had nothing since Tuesday but what the sisters gave. God see this and remember it.']], () => { addAura(8, 'bread shared when you had little'); deed('Gave a loaf to a starving neighbour'); save(); }); } else talk([...(G.kid && G.kid.k >= 2 && !G.kid.wounded ? [['Widow Tessier', 'You take my Toinot into these riots, Jean-Baptiste. He is all I have left. Bring him back to me in one piece.']] : G.kid && G.kid.wounded ? [['Widow Tessier', 'Go away. Just go away.']] : []), ['Widow Tessier', G.gigs.share ? 'I have told everyone on the stair what you did.' : 'My husband was a mason. Twenty-five years on the scaffolds — and when he fell, the guild paid for the coffin and nothing after. Have you a crust to spare, child?']]); } });
   poi({ x: LOC.fouine[0], z: LOC.fouine[1], r: 2.5, mk: 'gig', map: 'La Fouine: smuggling (+22)', show: () => sideSt('smuggle') === 'open', label: () => (noM() && sideSt('smuggle') !== 'closed' && hour() >= 19) ? (sideSt('smuggle') === 'open' ? 'Hear La Fouine’s offer (+22 sous)' : 'Talk to La Fouine') : null, use: () => { if (sideSt('smuggle') === 'open') gigSmuggle(); else talk([['La Fouine', 'One run a night, joiner. Greedy men get hanged.']]); } });
   poi({ x: LOC.angel[0], z: LOC.angel[1], r: 2.5, mk: 'gig', map: 'Mère Angélique: the hoarder', show: () => sideSt('wagon') === 'open', label: () => (noM() && G.day >= 1 && G.day <= 3) ? (sideSt('wagon') === 'open' ? 'Hear what Mère Angélique is shouting about' : 'Talk to Mère Angélique') : null, use: () => { if (sideSt('wagon') === 'open') gigWagon(); else talk([['Mère Angélique', G.done.wagon ? 'Six sacks to the Halle! They are still talking about it.' : 'Come back by daylight and I will tell you something about flour.']]); } });
   poi({ x: LOC.depotLady[0], z: LOC.depotLady[1], r: 2.5, mk: 'gig', map: 'Jeanne: free the Gardes', show: () => sideSt('gardes') === 'open', label: () => (noM() && sideSt('gardes') === 'open') ? 'Ask the laundress what is wrong' : null, use: gigGardes });
@@ -3896,15 +3908,15 @@ function setupPOIs() {
   poi({ x: LOC.camille[0] + 1.6, z: LOC.camille[1], r: 2.8, label: () => (noM() && G.day >= 1 && G.day <= 3 && !(G.day === 2 && !G.flags.necker)) ? 'Talk to Camille Desmoulins' : null,
     use: () => talk([['Camille Desmoulins', G.day === 1 ? 'I am a l-lawyer without clients, citizen, which leaves me a great deal of time to read the newspapers. What I read frightens me.' : G.day === 2 ? 'I climbed onto that table choked with ideas — and for once I did not stammer. To arms, citizen! Have you your cockade?' : 'Blue and red now, I see. Good. Green was hope — but it was also the colour of the Count of Artois, and we want nothing of his.']]) });
   poi({ x: LOC.leaf[0], z: LOC.leaf[1], r: 2.8, mk: 'story', map: 'A green leaf', show: () => G.day === 2 && G.flags.necker && !G.cock, label: () => (noM() && G.day === 2 && G.flags.necker && !G.cock) ? 'Pluck a leaf for your cap' : null,
-    use: () => { G.cock = 1; SFX.good(); addAura(8, 'a green cockade: the colour of hope'); toast('With a cockade, more people will answer when you rally them (' + keyName('rally') + ').', ''); save(); marchMission(); } });
-  poi({ x: -149.5, z: 12, r: 4, mk: 'story', map: 'The procession', show: () => G.day === 2 && G.cock && !G.flags.charged, label: () => (noM() && G.day === 2 && G.cock && !G.flags.charged && G.flags.necker) ? 'Join the procession' : null, use: marchMission });
+    use: () => { G.cock = 1; SFX.good(); addAura(8, 'a green cockade: the colour of hope'); toast('With a cockade, more people will answer when you rally them (' + keyName('rally') + ').', ''); save(); } });
+  poi({ x: -149.5, z: 12, r: 4, mk: 'story', map: 'The procession', show: () => G.day === 2 && G.flags.necker && !G.flags.charged && hour() < 16 && (G.inv.march === 'with' || G.inv.march === 'alone'), label: () => (noM() && G.day === 2 && !G.flags.charged && G.flags.necker && hour() < 16) ? 'Join the procession' : null, use: marchMission });
   fixture(223.4, 2.2, .6, () => { const a = mkNpc('A journeyman with a torch', 223.4, 2.2, .6, outfit('artisan')); a.lantern = true; return a; }, () => G.day === 2 && hour() >= 20.5 && !G.flags.burn_trone);
-  poi({ x: 223.4, z: 2.2, r: 2.8, mk: 'story', map: 'The barrières', show: () => G.day === 2 && hour() >= 20.5 && !G.flags.burn_trone, label: () => (noM() && G.day === 2 && hour() >= 20.5 && !G.flags.burn_trone) ? 'Hear the man with the torch' : null, use: barriereMission });
+  poi({ x: 223.4, z: 2.2, r: 2.8, mk: 'story', map: 'The barrières', show: () => G.day === 2 && hour() >= 20.5 && !G.flags.burn_trone && (G.inv.barriere === 'with' || G.inv.barriere === 'alone'), label: () => (noM() && G.day === 2 && hour() >= 20.5 && !G.flags.burn_trone) ? 'Hear the man with the torch' : null, use: barriereMission });
   poi({ x: LOC.hdv[0] - 1.6, z: LOC.hdv[1], r: 2.8, mk: 'story', map: 'Enrol in the militia', show: () => G.day === 3 && !G.flags.militia, label: () => (noM() && G.day >= 3) ? (G.flags.militia ? 'Talk to the Elector' : 'Enrol in the citizens’ militia') : null,
     use: () => { if (!G.flags.militia) electorTalk(); else talk([['Elector of Paris', G.day === 4 ? 'The Governor of the Bastille will not give up his powder. We have sent a third delegation. Pray God he sees sense before the crowd loses patience.' : 'Arms? The Provost of the Merchants keeps promising muskets. I have seen none. Find them where you can.']]); } });
-  poi({ x: LOC.lazOut[0], z: LOC.lazOut[1], r: 5, mk: 'story', map: 'Saint-Lazare', show: () => G.day === 3 && !G.done.lazare && G.flags.militia && hour() < 19, label: () => (noM() && G.day === 3 && !G.done.lazare && hour() < 19) ? (RT.followers.length >= 8 ? 'Lead the crowd against the convent gate' : 'Saint-Lazare: you need 8 followers (' + RT.followers.length + '/8' + (crowdCap() < 8 ? ', Aura holds ' + crowdCap() : '') + ')') : null,
+  poi({ x: LOC.lazOut[0], z: LOC.lazOut[1], r: 5, mk: 'story', map: 'Saint-Lazare', show: () => G.day === 3 && !G.done.lazare && hour() < 19 && (G.inv.lazare === 'with' || G.inv.lazare === 'alone'), label: () => (noM() && G.day === 3 && !G.done.lazare && hour() < 19) ? (RT.followers.length >= 8 ? 'Lead the crowd against the convent gate' : 'Saint-Lazare: you need 8 followers (' + RT.followers.length + '/8' + (crowdCap() < 8 ? ', Aura holds ' + crowdCap() : '') + ')') : null,
     use: () => { if (RT.followers.length >= 8) lazareMission(); else toast(crowdCap() < 8 ? 'One man does not open a convent. Your Aura holds only ' + crowdCap() + ' followers — earn more trust.' : 'One man does not open a convent. Rally neighbours with ' + keyName('rally') + '.'); } });
-  const muster = (x, z) => { fixture(x, z, 0, () => { const a = mkNpc('A militia sergeant', x, z, 0, outfit('militia')); a.cock = 2; return a; }, () => G.day === 4 && !G.flags.armed); poi({ x, z, r: 3, mk: 'story', map: 'Muster for the Invalides', show: () => G.day === 4 && !G.flags.armed, label: () => (noM() && G.day === 4 && !G.flags.armed) ? 'March with the Faubourg to the Invalides' : null, use: () => talk([['A militia sergeant', 'Thirty thousand muskets in the cellars of the Invalides, citizen, and the old pensioners will not lift a finger to stop us. It is an hour’s march across Paris. Are you coming?', [{ t: 'March to the Invalides', sub: 'About an hour and a quarter. Your followers come with you.', fn: () => travel('<b>Across Paris</b>Down the rue Saint-Antoine, past the Hôtel de Ville, over the Pont Royal — ten thousand, twenty thousand people, more at every corner.', LOC.espl[0], LOC.espl[1], 0, 75, () => { RT.invCrowd = spawnCrowd(26, -252, 180, 16, { fx: -252, fz: 204, cock: 2, cheer: false }); RT.invCrowd.forEach(a => { a.ttl = 500; }); banner('Les Invalides', 'Thirty thousand muskets in the cellars'); }) }, { t: 'Not yet', sub: G.loaves + G.flour ? '' : 'You have no bread for tonight. There will be none by afternoon.' }]]]) }); };
+  const muster = (x, z) => { fixture(x, z, 0, () => { const a = mkNpc('A militia sergeant', x, z, 0, outfit('militia')); a.cock = 2; return a; }, () => G.day === 4 && !G.flags.armed && hour() < 13); poi({ x, z, r: 3, mk: 'story', map: 'Muster for the Invalides', show: () => G.day === 4 && !G.flags.armed && hour() < 13, label: () => (noM() && G.day === 4 && !G.flags.armed && hour() < 13) ? 'March with the Faubourg to the Invalides' : null, use: () => talk([['A militia sergeant', 'Thirty thousand muskets in the cellars of the Invalides, citizen, and the old pensioners will not lift a finger to stop us. It is an hour’s march across Paris. Are you coming?', [{ t: 'March to the Invalides', sub: 'About an hour and a quarter. Your followers come with you.', fn: () => travel('<b>Across Paris</b>Down the rue Saint-Antoine, past the Hôtel de Ville, over the Pont Royal — ten thousand, twenty thousand people, more at every corner.', LOC.espl[0], LOC.espl[1], 0, 75, () => { RT.invCrowd = spawnCrowd(26, -252, 180, 16, { fx: -252, fz: 204, cock: 2, cheer: false }); RT.invCrowd.forEach(a => { a.ttl = 500; }); banner('Les Invalides', 'Thirty thousand muskets in the cellars'); }) }, { t: 'Not yet', sub: G.loaves + G.flour ? '' : 'You have no bread for tonight. There will be none by afternoon.' }]]]) }); };
   muster(224.6, 1.4); muster(57, 66);
   poi({ x: LOC.pensioner[0], z: LOC.pensioner[1], r: 2.6, label: () => noM() ? 'Talk to the old pensioner' : null, use: () => talk([['An old pensioner', G.day === 4 ? 'The Governor ordered us to draw the hammers from the muskets so they could never fire. Twenty of us, six hours’ work — and we managed twenty muskets. Old hands are slow, citizen. Terribly slow.' : G.day === 3 ? 'They have been carting powder out of here by night. To the Bastille, I hear. Somebody up there is frightened.' : 'Fontenoy. That is where I left the leg. The King gives us soup and a bed here — and expects us to keep his muskets oiled. Thirty thousand of them, down below.']]) });
   poi({ x: LOC.invGate[0], z: LOC.invGate[1], r: 3.2, mk: 'story', map: 'The Invalides cellars', show: () => G.day === 4 && !G.flags.armed, label: () => (noM() && G.day === 4 && !G.flags.armed) ? 'Go down into the cellars' : (noM() && G.day === 4 && G.flags.armed && !G.flags.atBastille) ? 'March on the Bastille' : null,
@@ -3917,15 +3929,218 @@ function updateStory(dt) {
   RT.beatT = (RT.beatT || 0) - dt; if (RT.beatT <= 0) { RT.beatT = .4; RT.beat = storyBeat(); if (!RT.mission) setObjective(RT.beat ? RT.beat.t : ''); }
   if (RT.mission || RT.mode !== 'play') return;
   if (G.day === 2 && !G.flags.necker && near(LOC.prGarden, 24) && P.z < -12 && P.z > -68 && P.x > -146 && P.x < -108) neckerScene();
-  if (G.day === 4 && !G.flags.bastilleDone && !G.flags.atBastille && hour() >= 17.6) {
-    G.flags.fallen = G.flags.chains = G.flags.bastilleDone = G.flags.lateBastille = 1; applyDay(); SFX.tocsin(4);
-    banner('The Bastille has fallen', 'Half past five — and you were not there', 'pass'); deed('Was elsewhere when the Bastille fell'); save();
-  }
   if (G.day === 4 && !G.flags.bastilleDone && (G.flags.armed || hour() >= 11) && near(LOC.bastPlace, 26)) { if (!G.flags.armed && !G.flags.atBastille) { G.flags.atBastille = 1; toast('You come to the Bastille without a musket — like most of the crowd.'); } bastilleMission(); }
   if (G.day === 3 && !G.flags.gun && !BRK.some(b => b.gun) && near(LOC.gunsmith, 60)) addBreakable({ x: LOC.gunsmith[0], z: LOC.gunsmith[1] - .3, r: 1, hp: 6, kind: 'door', gun: true, label: 'Break in the gunsmith’s door', onBreak: () => { G.flags.gun = 1; G.weapon = 1; addHeat(1.2); deed('Looted a gunsmith’s shop for arms'); talk([['', 'The crowd behind you strips the racks in a minute: fowling-pieces, old pistols, a halberd from the reign of Louis XIV. You come away with a boar-spear as good as any pike — and not one grain of powder.'], ['', 'All over Paris on July 13, gunsmiths’ shops were emptied like this. The new militia called it looting, and hanged a few men for it.']]); } });
   const c = W.camp; if (P.x > c[0] && P.x < c[2] && P.z > c[1] && P.z < c[3]) { if (!(RT.campT > RT.time)) { RT.campT = RT.time + 6; toast('This is the army’s camp. The sentries have orders to fire.', 'bad'); crime('trespass'); } }
 }
 
+/* ============ HOW INVOLVED DO YOU WANT TO BE? ============
+   Bread, the news of Necker and the Bastille happen to you. Four other events are invitations: Toinot,
+   the thirteen-year-old apprentice from your stair, runs up with the news and you choose whether to go,
+   to go without him, or to stay out of it. Take him along to three or four of them and the Bastille,
+   where he follows you either way, will cost him. */
+OUTF.toinot = { top: K(0x8a6a48), legs: K(0x5a4632), skin: COLS.skin[0], hair: COLS.hair[3], hat: 2, hatC: K(0x3a5a7a), scale: .76, stripe: K(0xd9c9a3), apron: K(0x7a5a38) };
+const KID_HOME = [213.6, 7.6];
+const INVITES = [
+  { id: 'march', day: 2, from: 12.7, to: 15.5, ok: () => G.flags.necker && !G.flags.charged,
+    lines: ['Jean-Baptiste! They took the busts of Necker and the Duke of Orléans out of Curtius’s waxworks — they are carrying them down the rue Saint-Honoré in black crêpe! Everybody is following!'],
+    why: 'Nothing in it for your purse. But it is your city — and Necker was the one minister who kept grain coming.', title: 'the procession' },
+  { id: 'barriere', day: 2, from: 20.6, to: 23.3, ok: () => !G.flags.burn_trone,
+    lines: ['They are going to burn the Barrière du Trône tonight! The customs men are scared stiff — and Pierrot says the office is stuffed with food they confiscated!'],
+    why: 'Every tollhouse is a tax on your supper — and a share of what is inside would feed the household tonight.', title: 'the burning of the barrière' },
+  { id: 'lazare', day: 3, from: 7.2, to: 16.5, ok: () => !G.done.lazare,
+    lines: ['The monks of Saint-Lazare have their barns full of grain while we queue since four in the morning! The whole Faubourg Saint-Denis is going to open them up!'],
+    why: 'Grain for the market — and a porter’s share of flour for the man who carries it.', title: 'Saint-Lazare' },
+  { id: 'invalides', day: 4, from: 7.3, to: 11, ok: () => !G.flags.armed,
+    lines: ['They are marching to the Invalides for muskets — thirty thousand of them! The old soldiers there won’t even fight!'],
+    why: 'A musket of your own. And the Bastille’s cannon are pointed down your street.', title: 'the Invalides' }
+];
+const KID_GLEE = ['Did you see it? Wait till I tell Grand-mère! …No — I won’t tell Grand-mère.', 'That was the best day of my life! Next time I want a pike of my own!', 'I’m not scared of anything now. Not soldiers, not horses — nothing!', 'Where next, Jean-Baptiste? Wherever you go, I go.'];
+const kidName = 'Toinot';
+function kidInit() { G.inv = G.inv || {}; G.kid = G.kid || { k: 0, with: [] }; G.part = G.part || {}; }
+function newKid(x, z) { const a = mkNpc(kidName, x, z, 0, OUTF.toinot); a.fixed = false; a.keep = true; a.fix = null; RT.kidAgent = a; return a; }
+function kidGoHome(a, line) {
+  if (!a || a.dead) return; if (line) say(a, line);
+  a.escort = false; a.keep = false; a.route = true; a.pspd = 4.4; goTo(a, KID_HOME[0], KID_HOME[1]); a.onArrive = x => { x.dead = true; };
+  if (RT.kid === a) RT.kid = null;
+}
+function startInvite(v) {
+  let a = RT.kidAgent && !RT.kidAgent.dead ? RT.kidAgent : null;
+  if (a && a.fix) { a.fix.a = null; a.fix = null; }
+  if (!a || a.dp > 70) { if (a) a.dead = true; const p = NAV.randomNear(P.x, P.z, 18, 28) || NAV.randomNear(P.x, P.z, 6, 14) || [P.x + 6, P.z]; a = newKid(p[0], p[1]); }
+  a.route = null; a.path = null; a.escort = true; a.espd = 7.4; a.keep = true; a.fixed = false; a.noFace = false;
+  RT.invite = { v, a, t: 0, called: false };
+}
+function deliverInvite(v, a) {
+  kidInit(); a.escort = false; a.fx = P.x; a.fz = P.z;
+  if (v.news) { neckerByKid(a); return; }
+  if (v.bastille) {
+    talk([[kidName, 'Jean-Baptiste! They are all at the Bastille — the whole Faubourg! They want the powder, and the Governor won’t give it up. I’m going too, whatever anyone says!', [
+      { t: 'Then stay close to me.', fn: () => { G.inv.bastille = 'with'; kidJoin(a, 'Right behind you!'); } },
+      { t: 'Go home, Toinot!', sub: 'He won’t. Not today.', fn: () => { G.inv.bastille = 'with'; kidJoin(a, 'Not today, Jean-Baptiste. Not today.'); } }]]]);
+    return;
+  }
+  const L = v.lines.map(l => [kidName, l]);
+  L.push(['', v.why, [
+    { t: 'Let’s go!', sub: 'Toinot comes with you.', fn: () => { G.inv[v.id] = 'with'; kidJoin(a, 'Allons-y!'); } },
+    { t: 'Go home, Toinot. I’ll go.', sub: 'He sulks, but he does as he is told.', fn: () => { G.inv[v.id] = 'alone'; kidGoHome(a, 'It’s not fair…'); } },
+    { t: 'We should both stay out of this.', sub: 'It will happen without you.', fn: () => { G.inv[v.id] = 'skip'; kidGoHome(a, 'Fine. Fine!'); toast('You stay out of ' + v.title + '. Paris will go on without you.', '', 'choice'); } }]]);
+  talk(L);
+}
+function kidJoin(a, line) { a.escort = true; a.espd = 6.6; a.keep = true; RT.kid = a; if (line) say(a, line); }
+function neckerByKid(a) {
+  talk([[kidName, 'Jean-Baptiste! Necker is dismissed! The King sent him away — a rider came from Versailles at noon!'],
+    [kidName, 'A young lawyer jumped up on a table at the Café de Foy with a pistol in each hand and shouted “To arms!” Everyone is pulling leaves off the chestnut trees for cockades — green, for hope. Here, I brought you one!']], () => {
+    G.flags.necker = 1; if (!G.cock) G.cock = 1; addAura(4, 'you wear the green leaf'); deed('Heard of Necker’s dismissal from Toinot'); banner('Necker is dismissed', 'Sunday, July 12 — the news reaches Paris', 'pass'); save();
+    const m = INVITES[0]; if (hour() < m.to && !G.flags.charged) deliverInvite(m, a); else kidGoHome(a);
+  });
+}
+// a mission (or the Invalides) has just ended; Toinot reacts
+function kidAfter(id, failed) {
+  kidInit(); const a = RT.kid; if (!a || a.dead) return;
+  if (failed) { kidGoHome(a, 'Let’s go home, Jean-Baptiste.'); return; }
+  if (['march', 'barriere', 'lazare', 'invalides'].includes(id) && !G.kid.with.includes(id)) { G.kid.with.push(id); G.kid.k = G.kid.with.length; }
+  if (id === 'bastille') { kidGoHome(a, 'We took the Bastille! Wait till I tell Grand-mère!'); return; }
+  const line = KID_GLEE[Math.min(KID_GLEE.length - 1, G.kid.k - 1)];
+  if (id === 'invalides') { say(a, line); return; }             // he marches on with you
+  talk([[kidName, line]], () => kidGoHome(a));
+}
+function kidAtBastille() {
+  kidInit(); let a = RT.kid && !RT.kid.dead ? RT.kid : null;
+  if (!a) { const p = NAV.randomNear(P.x, P.z, 3, 7) || [P.x + 2, P.z]; a = newKid(p[0], p[1]); say(a, G.kid.k ? 'You didn’t think I’d miss this one?' : 'Grand-mère can’t keep me home today. Nobody can!'); }
+  kidJoin(a); G.inv.bastille = 'with';
+}
+function kidAtChains() {
+  const a = RT.kid; if (!a || a.dead) return;
+  if (G.kid.k >= 3) {
+    a.escort = false; a.down = 999; a.fall = .01; a.ttl = 7; RT.kid = null; G.kid.wounded = 1;
+    say(a, 'Jean-Bap—!'); toast('Toinot is hit! Men drag him back out of the line of fire.', 'bad'); SFX.bad(); deed('Toinot was wounded at the Bastille');
+  } else say(a, 'I’m right behind you!');
+}
+function kidBastilleNote() {
+  kidInit();
+  if (G.kid.wounded) return '<p class="bad">Toinot is among the wounded: a musket ball through the arm. The surgeon says he will keep it. He is thirteen. Before today you had taken him into ' + G.kid.k + ' of this week’s troubles.</p>';
+  return '<p>Toinot stayed at your back all afternoon, white as chalk and grinning. ' + (G.kid.k ? 'He has been at your side more than once this week. Today his luck held.' : 'You kept him out of the worst of this week — and today his luck held.') + '</p>';
+}
+function forcedBastille() {
+  travel('<b>The Faubourg marches</b>You cannot stay away. The whole street is going — the bakers’ boys, the Widow Tessier’s neighbours, men you have known all your life — and the crowd carries you down the rue Saint-Antoine.', LOC.bastPlace[0], 27, Math.PI, 15, () => { if (RT.invCrowd) { RT.invCrowd.forEach(a => { a.dead = true; }); RT.invCrowd = null; } });
+}
+
+/* ---- watching from a distance: smoke over the city, gunfire carried on the wind ---- */
+function eventPlumes() {
+  const d = G.day, h = hour(), L = [];
+  if (d === 2 && h >= 14.9 && h < 16.3) L.push([-205, 60, .5, .78, 1]);                                  // dust over the Tuileries
+  if (d === 2 && h >= 20.8) for (const k in W.barr) L.push([W.barr[k].box[0], W.barr[k].box[1], 1.3, .2, 7]);   // the barrières burn
+  if (d === 3) for (const k in W.barr) L.push([W.barr[k].box[0], W.barr[k].box[1], .45, .3, 7]);
+  if (d === 4 && h >= 13.4 && !G.flags.fallen) L.push([158, -45, 1.8, .55, 30]);                          // powder smoke over the Bastille
+  if (d === 4 && G.flags.fallen && h < 21) L.push([158, -45, .7, .45, 30]);
+  return L;
+}
+function drawPlumes(dt) {
+  if (!dt) return; const cx = R.cam.position.x, cz = R.cam.position.z;
+  for (const p of eventPlumes()) {
+    const dd = hyp(p[0] - cx, p[1] - cz); if (dd < 50 || dd > 760) continue;
+    if (Math.random() < dt * 3.2 * p[2]) { const k = p[3] + rnd(-.06, .06); FX.spawn(p[0] + rnd(-5, 5), p[4] + rnd(0, 5), p[1] + rnd(-5, 5), rnd(-.5, 1.4), rnd(3, 6), rnd(-.8, .8), rnd(9, 13), rnd(6, 10), 3.4, k, k * .97, k * .95, .5, false, 0); }
+  }
+  // the battle can be heard across the Faubourg and the Marais
+  if (G.day === 4 && hour() >= 13.4 && !G.flags.fallen && !G.flags.atBastille && RT.mode === 'play') {
+    RT.distT = (RT.distT || 3) - dt; const dd = hyp(158 - P.x, -40 - P.z);
+    if (RT.distT <= 0 && dd < 420) { RT.distT = rnd(3, 8); SFX.musket(true); if (rnd() < .25) setTimeout(() => SFX.drum(), 300); }
+  }
+}
+
+/* ---- the towers of Notre-Dame ---- */
+function towerTarget() {
+  const d = G.day, h = hour();
+  if (d === 2 && h >= 20.8) return [342, 20];
+  if (d === 2 && h >= 14.5 && h < 16.5) return [-205, 60];
+  return [158, -40];
+}
+function towerView() {
+  fadeDo('<b>Notre-Dame</b>You cross to the Cité and climb three hundred and eighty-seven steps to the top of the north tower.', () => {
+    passTime(35); const nz = rivZ(74), t = towerTarget();
+    CAM.tp = [62, 44, nz - 2.6]; CAM.vyaw = Math.atan2(t[0] - 62, t[1] - (nz - 2.6)); CAM.vp = -.2;   // the real towers stand 69 m over a much lower city CAM.mode = 'tower';
+    R.cam.far = 900; R.cam.updateProjectionMatrix(); setMode('view'); setPrompt('act', 'Climb back down (look around with the mouse, stick or arrows)');
+    if (!G.seen.tower) { G.seen.tower = 1; addAura(1, null, true); }
+  }, 900);
+}
+function leaveTower() {
+  setMode('play');
+  fadeDo('You climb back down.', () => { CAM.mode = 'follow'; R.cam.far = 460; R.cam.updateProjectionMatrix(); passTime(20); snapCamera(); setSky(hour(), DAYS[G.day].oc); });
+}
+function towerCamera(dt) {
+  if (IN.camDX || IN.camDY) { CAM.vyaw -= IN.camDX * .004; CAM.vp = clamp(CAM.vp + IN.camDY * .003, -.6, .25); IN.camDX = IN.camDY = 0; }
+  CAM.vyaw -= IN.mx * dt * .9; CAM.vp = clamp(CAM.vp - IN.my * dt * .5, -.6, .25);
+  const p = CAM.tp; R.cam.position.set(p[0], p[1], p[2]); R.cam.lookAt(p[0] + Math.sin(CAM.vyaw) * 100, p[1] + CAM.vp * 100, p[2] + Math.cos(CAM.vyaw) * 100);
+  R.scene.fog.near = 180; R.scene.fog.far = 820;
+}
+
+/* ---- the grind: piecework at the timber yard, any day ---- */
+function pieceworkMission() {
+  const drop = NAV.nearestFree(283, 41) || [283, 41];
+  startMission({ id: 'piece', title: 'Hauling for Lacroix', steps: [
+    ST_.say([['Lacroix, timber merchant', pick(['Two sous a load, joiner: three planks to the cart by the workshop.', 'The world may be ending, but the Faubourg still needs oak. Two sous a load.', 'Back again? Three planks, two sous. My back thanks you.'])]]),
+    ST_.carry('Haul planks from the timber pile to the cart', LOC.timber, drop, 3, 'plank', { spd: 4.5 })
+  ], onDone: () => { G.gigs.piece = (G.gigs.piece || 0) + 1; passTime(70); addSous(2, 'honest', 'a load hauled'); if (G.gigs.piece === 1) deed('Hauled timber by the load at Lacroix’s yard'); save(); } });
+}
+
+/* ---- the frame ---- */
+function updChoices(dt) {
+  if (RT.mode !== 'play') return; kidInit();
+  const h = hour(), d = G.day;
+  if (RT.kidAgent && RT.kidAgent.dead) { if (RT.kid === RT.kidAgent) RT.kid = null; RT.kidAgent = null; }
+  if (RT.kidPending && !RT.mission) { const p = RT.kidPending; RT.kidPending = null; kidAfter(p.id, p.failed); if (RT.mode !== 'play') return; }
+  // invitations that were never answered close; the events go ahead without you
+  for (const v of INVITES) if (v.day === d && h >= v.to && G.inv[v.id] === undefined) { G.inv[v.id] = 'missed'; if (RT.invite && RT.invite.v === v) { kidGoHome(RT.invite.a); RT.invite = null; } }
+  if (d === 2 && h >= 16 && !G.flags.charged) { G.flags.charged = 1; toast('Word runs through the streets: the Royal-Allemand charged the crowd in the Tuileries gardens.', '', 'news'); }
+  // the boy you took along wanders home if the thing you were going to do is over
+  if (RT.kid && !RT.mission) { const v = INVITES.find(x => G.inv[x.id] === 'with' && x.day === d && !G.kid.with.includes(x.id)); if (!v && !(d === 4 && !G.flags.bastilleDone)) kidGoHome(RT.kid, 'I’d better go home.'); else if (v && !v.ok()) kidGoHome(RT.kid, 'It’s all over. I’m going home.'); }
+  if (RT.kid && !RT.kid.dead && RT.kid.dp > 60) { const p = NAV.randomNear(P.x, P.z, 4, 10); if (p) { RT.kid.x = p[0]; RT.kid.z = p[1]; RT.kid.path = null; } }
+  if (!RT.invite && !RT.mission && !P.mount) {
+    if (d === 2 && !G.flags.necker && h >= 12.75) startInvite({ news: true });
+    else if (d === 4 && !G.flags.atBastille && !G.flags.armed && h >= 12 && !G.inv.bastille) startInvite({ bastille: true });
+    else for (const v of INVITES) if (v.day === d && h >= v.from && h < v.to && G.inv[v.id] === undefined && v.ok() && !RT.kid) { startInvite(v); break; }
+  }
+  const I = RT.invite;
+  if (I) {
+    const a = I.a; I.t += dt;
+    if (!a || a.dead || RT.mission) { if (a && !a.dead && RT.mission) kidGoHome(a); RT.invite = null; }
+    else {
+      if (!I.called && a.dp < 26) { I.called = true; say(a, 'Jean-Baptiste! Jean-Baptiste!', 3); SFX.shout(); }
+      if (a.dp < 2.8) { RT.invite = null; deliverInvite(I.v, a); }
+      else if (I.t > 80 && !I.v.news && !I.v.bastille) { RT.invite = null; kidGoHome(a, 'Fine — be like that!'); }
+    }
+  }
+  if (d === 4 && !G.flags.bastilleDone && !G.flags.atBastille && h >= 16.5 && !RT.mission) forcedBastille();
+}
+function setupChoices() {
+  // Toinot about the stair and the fountain when he is not off somewhere with you
+  const f = fixture(KID_HOME[0], KID_HOME[1], .4, () => { const a = mkNpc(kidName, KID_HOME[0], KID_HOME[1], .4, OUTF.toinot); RT.kidAgent = a; return a; },
+    () => hour() > 7 && hour() < 21 && !RT.kid && !RT.invite && !(G.kid && G.kid.wounded));
+  poi({ x: KID_HOME[0], z: KID_HOME[1], r: 2.4, label: () => (!RT.mission && f.a && !f.a.dead && f.a.dp < 3) ? 'Talk to Toinot' : null, use: () => {
+    kidInit(); const d = G.day, k = G.kid.k;
+    const L = [['Bonjour, Jean-Baptiste! Maître Dubois let me sweep the shop again. One day I’ll make an armoire as fine as yours!', 'Grand-mère says the bread used to be eight sous. Was it really?'],
+      ['Grand-mère says the soldiers on the Champ de Mars are Germans. Have you ever seen a German, Jean-Baptiste?', 'Pierrot says the King is going to close the Assembly. What is the Assembly, exactly?'],
+      [G.flags.necker ? 'Necker! Necker! Everyone is wearing a leaf — look, I have two!' : 'Grand-mère made me promise to stay home. It’s Sunday, she says. As if that matters.'],
+      ['They are handing out pikes at the district! I asked for one and the sergeant laughed at me.', 'Did you hear the bells all night? I counted to four hundred and fell asleep.'],
+      ['Everyone says today is the day.']][d];
+    const lines = [[kidName, pick(L)]]; if (k >= 2) lines.push([kidName, 'Grand-mère cried when I told her where we went. But you’ll take me next time, won’t you?']);
+    talk(lines);
+  } });
+  const t = NAV.nearestFree(70, 102) || [70, 102];
+  poi({ x: t[0], z: t[1], r: 3, mk: 'gig', map: 'Notre-Dame: the lookout', show: () => hour() > 6 && hour() < 21.5, label: () => (!RT.mission && hour() > 6 && hour() < 21.5) ? 'Cross to the Cité and climb the towers of Notre-Dame' : null, use: towerView });
+  const lp = NAV.nearestFree(293.5, 48.5) || [293.5, 48.5];
+  fixture(lp[0], lp[1], -1.2, () => mkNpc('Lacroix, timber merchant', lp[0], lp[1], -1.2, Object.assign(outfit('artisan'), { top: K(0x5a4030), hat: 5, hatC: K(0x3a2a1c) })), () => hour() > 6 && hour() < 19.6);
+  poi({ x: lp[0], z: lp[1], r: 2.6, mk: 'gig', map: 'Timber yard: piecework (+2 a load)', show: () => (G.gigs.piece || 0) < 5 && hour() > 6 && hour() < 19.5,
+    label: () => RT.mission || hour() < 6 || hour() > 19.5 ? null : (G.gigs.piece || 0) < 5 ? 'Haul timber for Lacroix — 2 sous a load (' + (G.gigs.piece || 0) + '/5 today)' : 'Talk to Lacroix',
+    use: () => { if ((G.gigs.piece || 0) < 5) pieceworkMission(); else talk([['Lacroix, timber merchant', 'That is all the hauling there is today, joiner. Come back tomorrow.']]); } });
+}
+function participationText() {
+  kidInit();
+  const ev = [['march', 'the procession on July 12', () => G.part.march], ['barriere', 'the burning of the barrière', () => G.flags.burnedByYou], ['lazare', 'Saint-Lazare', () => G.done.lazare], ['invalides', 'the Invalides', () => G.flags.armed]];
+  return ev.map(e => e[1] + ': ' + (e[2]() ? (G.kid.with.includes(e[0]) ? 'took part, with Toinot' : 'took part') : G.inv[e[0]] === 'skip' ? 'chose to stay out' : 'not there'));
+}
+function toinotText() { kidInit(); const n = G.kid.k + ' time' + (G.kid.k === 1 ? '' : 's'); return G.kid.wounded ? 'wounded at the Bastille, after being taken along ' + n + ' before' : 'came through unhurt (taken along ' + n + ' before the Bastille)'; }
 /* ============================ 11 · DEBRIEF ============================ */
 const QUESTIONS = [
   'For two days in this game nothing “happens” except the price of bread. Using your own ledger as evidence, explain why a Parisian worker might have been ready to revolt before Necker was dismissed. What actually changed on July 12 — people’s conditions, or something else?',
@@ -3955,7 +4170,7 @@ function summaryText() {
     '• Districts where people rallied to me: ' + (s.rallied.length ? s.rallied.join(', ') : 'none'),
     '• Neighbours I struck: ' + s.civHits + ' · soldiers I struck: ' + s.solHits + ' · Gardes Françaises won over: ' + s.defect + ' · followers shot down: ' + s.lost + ' · times arrested: ' + s.arrests,
     '• The gouging baker: ' + (G.choice.baker === 'paid' ? 'I paid his price' : G.choice.baker === 'taxed' ? 'I led a taxation populaire (bread at the people’s price)' : 'no encounter'),
-    '• Governor de Launay: ' + launayText(), '');
+    '• Governor de Launay: ' + launayText(), '• Toinot, the boy from my stair: ' + toinotText(), '• How involved I was: ' + participationText().join('; '), '');
   L.push('DAY BY DAY');
   for (const r of s.days) { const D = DAYS[r.d]; L.push(D.dow + ' ' + D.date + ' — bread ' + D.price + ' sous · earned: honest ' + r.honest + ', smuggling ' + r.shadow + ', street ' + r.street + ' · household ' + (r.fed ? 'FED' : 'HUNGRY') + ' · purse at night ' + r.sous + ' sous'); for (const a of s.acts) if (a[0] === r.d) L.push('    – ' + a[1]); }
   L.push('', 'MY ANSWERS');
@@ -3969,7 +4184,7 @@ function showDebrief() {
   let h = '<div class="kick" style="text-align:center">Liberté City · Paris, July 10–14, 1789</div><h1>Historical Record &amp; Debrief</h1><div class="tri"><i></i><i></i><i></i></div>';
   h += '<p class="verdict">Your path: <b>' + pf[0] + '</b></p><p style="text-align:center;max-width:640px;margin:0 auto 6px">' + pf[1] + '</p>';
   h += '<h2>1 · Your record</h2><div class="grid">' + stat(s.hungry + ' of ' + Math.max(1, s.days.length), 'nights your household went hungry') + stat(e.honest + ' s', 'earned by honest labour') + stat(e.shadow + ' s', 'earned by smuggling') + stat(e.street + ' s', 'earned by street action') + stat(s.spentBread + ' s', 'spent on bread (' + s.bought + ' bought)') + stat(Math.round(s.peakAura) + '/100', 'peak Aura') + stat(s.peakCrowd, 'largest crowd you led') + stat(s.rallied.length, 'districts rallied') + stat(s.civHits, 'neighbours you struck') + stat(s.defect, 'Gardes Françaises won over') + stat(s.lost, 'followers shot down') + stat(s.seized, 'loaves got by crowd action') + '</div>';
-  h += '<p><b>Districts where people rallied to you:</b> ' + (s.rallied.length ? esc(s.rallied.join(', ')) : 'none') + '.<br><b>The gouging baker:</b> ' + (G.choice.baker === 'paid' ? 'you paid his price.' : G.choice.baker === 'taxed' ? 'you led a <i>taxation populaire</i> — bread at the people’s price.' : 'you never faced him.') + '<br><b>Governor de Launay:</b> ' + esc(launayText()) + '.</p>';
+  h += '<p><b>Districts where people rallied to you:</b> ' + (s.rallied.length ? esc(s.rallied.join(', ')) : 'none') + '.<br><b>The gouging baker:</b> ' + (G.choice.baker === 'paid' ? 'you paid his price.' : G.choice.baker === 'taxed' ? 'you led a <i>taxation populaire</i> — bread at the people’s price.' : 'you never faced him.') + '<br><b>Governor de Launay:</b> ' + esc(launayText()) + '.<br><b>Toinot:</b> ' + esc(toinotText()) + '.</p><p><b>How involved you chose to be:</b></p><ul>' + participationText().map(t => '<li>' + esc(t) + '</li>').join('') + '<li>the Bastille: you were there (no one in the Faubourg could stay away)</li></ul>';
   h += '<table class="tl">'; for (const r of s.days) { const D = DAYS[r.d], acts = s.acts.filter(a => a[0] === r.d).map(a => esc(a[1])).join('; '); h += '<tr><td>' + D.date.replace(', 1789', '') + '</td><td>Bread ' + D.price + ' sous. Earned ' + (r.honest + r.shadow + r.street) + ' (honest ' + r.honest + ', smuggling ' + r.shadow + ', street ' + r.street + '). Household <b class="' + (r.fed ? 'good' : 'bad') + '">' + (r.fed ? 'fed' : 'hungry') + '</b>.' + (acts ? ' ' + acts + '.' : '') + '</td></tr>'; } h += '</table>';
   if (tot) h += '<p>Of every 100 sous you earned, <b>' + Math.round(e.honest / tot * 100) + '</b> came from wages, <b>' + Math.round(e.shadow / tot * 100) + '</b> from smuggling and <b>' + Math.round(e.street / tot * 100) + '</b> from street action. You spent <b>' + s.spentBread + '</b> sous on bread — ' + Math.round(s.spentBread / Math.max(1, tot + 12) * 100) + '% of everything you had.</p>';
   h += '<h2>2 · What really happened</h2><table class="tl">' +
@@ -3980,7 +4195,7 @@ function showDebrief() {
     '<tr><td>July 14</td><td>A huge crowd took some 30,000 muskets from the Invalides, then marched on the Bastille for powder. After hours of negotiation and about four hours of fighting — and the arrival of Gardes Françaises with cannon — the fortress surrendered around 5:30 p.m. Ninety-eight attackers died. Governor de Launay was killed on the way to the Hôtel de Ville. Seven prisoners were freed.</td></tr>' +
     '<tr><td>After</td><td>The King withdrew his troops, recalled Necker, and on July 17 came to Paris to accept the new cockade. The official list of 954 “Conquerors of the Bastille” is mostly working people from the Faubourg Saint-Antoine; according to historian George Rudé, joiners and cabinetmakers — men like Jean-Baptiste — were the largest groups among them.</td></tr></table>';
   h += '<h2>3 · What this game changed or simplified</h2><ul>' +
-    '<li><b>Jean-Baptiste Moreau and his family are invented.</b> So are Dubois, Lebrun, La Fouine and the rest. Desmoulins, Hulin, de Launay, Necker and the events around them are real. The word <i>sans-culotte</i> for working Parisians like him only became common a year or two later.</li>' +
+    '<li><b>Jean-Baptiste Moreau and his family are invented.</b> So are Toinot, Dubois, Lebrun, La Fouine and the rest. Desmoulins, Hulin, de Launay, Necker and the events around them are real. The word <i>sans-culotte</i> for working Parisians like him only became common a year or two later.</li>' +
     '<li><b>The money is scaled down.</b> A real labourer earned perhaps 20–30 sous a day and a skilled journeyman somewhat more — but a household ate two loaves or more, so bread could swallow well over half of a family’s income, and for the poorest most of it. The game halves both sides: one loaf, one short wage.</li>' +
     '<li><b>The price did not really climb every day.</b> Officially the loaf stayed near 14½ sous. The game’s rising price (14 → 20) and its sold-out bakeries stand in for what Parisians actually faced: queues, shortages and the fear that tomorrow there would be none.</li>' +
     '<li><b>Paris is squeezed</b> to about a tenth of its size, with a handful of landmarks, and the streets are a sketch. Real Paris held some 600,000 people.</li>' +
@@ -4015,7 +4230,7 @@ function showHowTo() {
 function showTeacher() {
   card({ kick: 'For teachers', title: 'Using Liberté City', html:
     '<p><b>What it is.</b> A 35–50 minute open-world simulation of Paris from July 10 to 14, 1789, built as homework or a supplement, not as a lesson in itself. Students play a journeyman joiner of the Faubourg Saint-Antoine who must bring home a loaf of bread every night.</p>' +
-    '<p><b>What it is meant to teach.</b></p><ul><li>The revolution of July 1789 grew out of a subsistence crisis: two deliberately uneventful days establish the wage-and-bread squeeze <i>before</i> Necker’s dismissal.</li><li>Crowds were not random: the Aura meter makes collective action depend on trust, and punishes violence against neighbours.</li><li>The sequence and geography of July 12–14: Palais-Royal, the barrières, Saint-Lazare, the militia, the Invalides, the Bastille.</li><li>Popular ideas of justice (<i>taxation populaire</i>) and their dark edge (the death of de Launay).</li></ul>' +
+    '<p><b>How much of the story is optional.</b> Bread every day, the news of Necker\u2019s dismissal and the Bastille are compulsory. The procession, the burning of the barrière, Saint-Lazare and the Invalides are invitations a student may accept, accept without the neighbour boy, or refuse — and the debrief records which. Taking the boy along to three or more of them gets him wounded at the Bastille.</p><p><b>What it is meant to teach.</b></p><ul><li>The revolution of July 1789 grew out of a subsistence crisis: two deliberately uneventful days establish the wage-and-bread squeeze <i>before</i> Necker’s dismissal.</li><li>Crowds were not random: the Aura meter makes collective action depend on trust, and punishes violence against neighbours.</li><li>The sequence and geography of July 12–14: Palais-Royal, the barrières, Saint-Lazare, the militia, the Invalides, the Bastille.</li><li>Popular ideas of justice (<i>taxation populaire</i>) and their dark edge (the death of de Launay).</li></ul>' +
     '<p><b>What students hand in.</b> The game ends with a <i>Historical Record &amp; Debrief</i>: their choices and ledger, what really happened, what the game simplified, and three discussion questions with answer boxes. One button copies everything as plain text for your LMS.</p>' +
     '<p><b>Good to know.</b> Progress saves in the browser (one save per device). Violence is not graphic, but the killing of de Launay is described. Prices and wages are scaled; the debrief says exactly how. It runs from a single HTML file and needs an internet connection only to load the 3D library.</p>' });
 }
@@ -4065,7 +4280,7 @@ function update(dt) {
     for (const a of AG) { if (a.dead) continue; if (a.kind === 'sol' && a.hostile) { if (a.mount) nw = true; else nf = true; } else if (a.escort || a.lead) nf = true; }
     if (nf) NAV.flood(NAV.field, P.x, P.z, false, 150); if (nw) NAV.flood(NAV.fieldW, P.x, P.z, true, 190);
   }
-  updateAgents(dt); POP.update(dt); updateHeat(dt); updateMission(dt); if (RT.mode !== 'play') return; updateStory(dt); crowdSmash(dt); updBarks(dt); updRats(dt); updStreet(dt); updatePrompt();
+  updateAgents(dt); POP.update(dt); updateHeat(dt); updateMission(dt); if (RT.mode !== 'play') return; updateStory(dt); crowdSmash(dt); updBarks(dt); updRats(dt); updStreet(dt); updChoices(dt); updatePrompt();
   _slow -= dt;
   if (_slow <= 0) {
     _slow = .5; updFixtures(); setSky(hour(), DAYS[G.day].oc);
@@ -4078,7 +4293,7 @@ function update(dt) {
 const _fw = new THREE.Vector3();
 function render(dt) {
   const m = RT.mode;
-  if (m === 'play' || m === 'title' || m === 'debrief') updateCamera(dt); else { R.cam.position.set(CAM.x, CAM.y, CAM.z); }
+  if (m === 'view') towerCamera(dt); else if (m === 'play' || m === 'title' || m === 'debrief') updateCamera(dt); else { R.cam.position.set(CAM.x, CAM.y, CAM.z); }
   const cam = R.cam; cam.getWorldDirection(_fw);
   R.sky.position.copy(cam.position); R.stars.position.copy(cam.position); R.sunSpr.position.copy(cam.position).addScaledVector(R.sunDir, 400);
   { // shadow box centred on the player (or the orbit target), snapped to whole shadow-map texels so edges don't crawl
@@ -4093,7 +4308,7 @@ function render(dt) {
     if (a.kind === 'wagon') drawWagon(a); else if (a.kind === 'horse') drawHorse(a); else drawPerson(a);
   }
   if (m !== 'title' && m !== 'debrief') drawPerson(P);
-  drawDynamic(m === 'play' ? dt : 0); if (m !== 'title' && m !== 'debrief') { drawRats(); drawStreet(m === 'play' ? dt : 0); } FX.update(m === 'play' || m === 'title' || m === 'debrief' ? dt : 0);
+  drawDynamic(m === 'play' ? dt : 0); if (m !== 'title' && m !== 'debrief') { drawRats(); drawStreet(m === 'play' ? dt : 0); drawPlumes(m === 'play' || m === 'view' ? dt : 0); } FX.update(m === 'play' || m === 'view' || m === 'title' || m === 'debrief' ? dt : 0);
   R.B.end(); R.Cy.end(); R.Wh.end(); R.D.end(); R.Ring.end(); R.Mk.end(); R.Hd.end(); R.Hs.end(); R.Tp.end();
   if ((R.frameN = (R.frameN || 0) + 1) % 2 === 0 || m !== 'play') R.renderer.shadowMap.needsUpdate = true;
   R.renderer.render(R.scene, cam);
@@ -4124,7 +4339,7 @@ function beginGame(resume) {
   }
 }
 function init() {
-  try { buildWorld(); buildBarricades(); NAV.build(); initRender(); buildMapImage(); setupFixtures(); setupPOIs(); setupStreet(); }
+  try { buildWorld(); buildBarricades(); NAV.build(); initRender(); buildMapImage(); setupFixtures(); setupPOIs(); setupStreet(); setupChoices(); }
   catch (e) { console.error(e); $('loadMsg').textContent = 'Paris could not be built on this device: ' + e.message; return; }
   G = newGame(); RT.props = [];
   CAM.mode = 'orbit'; CAM.otx = 168; CAM.otz = -22; CAM.oty = 9; CAM.oy = 56; CAM.odist = 138; CAM.yaw = 2.3; P.x = 168; P.z = -22;
