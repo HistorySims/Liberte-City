@@ -331,6 +331,7 @@ body.touch #hMeter{bottom:calc(74px + var(--sab))}
       <button class="btn hide" id="bNew">New Game</button>
       <button class="btn hide" id="bHow">How to Play</button>
       <button class="btn hide" id="bTeach">For Teachers</button>
+      <button class="btn hide" id="bCode">Enter a code</button>
     </div>
     <div class="rule" style="margin-top:16px"></div>
     <div class="foot">De l'imprimerie de la Liberté · Palais-Royal · MDCCLXXXIX</div>
@@ -4919,6 +4920,90 @@ function resetBoat() {                       // a new day: the bachot is back at
   if (P.boat) { P.boat = null; P.y = 0; } BOAT.mine = null;
   for (let i = RIVERLIFE.length - 1; i >= 0; i--) { const L = RIVERLIFE[i]; if (L.fixed) continue; if (L.man) L.man.dead = true; RIVERLIFE.splice(i, 1); }
 }
+/* ============ SAVE CODES AND SECRET CODES ============
+   "Save code" turns the whole game (place, time, purse, Aura, story so far) into a block of scrambled text to copy
+   anywhere: another computer, an email, a notebook. Pasting it back under "Enter a code" puts you right there.
+   The same box takes a few secret words. Any code used is noted in the Historical Record, so a teacher can see it. */
+
+const CODE_HEAD = 'LC', CODE_KEY = [76, 105, 98, 101, 114, 116, 233, 49, 55, 56, 57];      // "Liberté1789"
+function scramble(b) { for (let i = 0; i < b.length; i++) b[i] ^= (CODE_KEY[i % CODE_KEY.length] + i * 31) & 255; return b; }
+function b64(b) { let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode.apply(null, b.subarray(i, i + 8192)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+function unb64(s) { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; const t = atob(s), b = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) b[i] = t.charCodeAt(i); return b; }
+async function squeeze(b, inflate) {
+  const S = inflate ? window.DecompressionStream : window.CompressionStream;
+  return new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new S('deflate-raw'))).arrayBuffer());
+}
+function checkOf(s) { let h = 7; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 1296; return h.toString(36).padStart(2, '0'); }
+async function makeCode() {
+  const g = JSON.parse(JSON.stringify(G)), sh = P.boat && BOAT.shore;
+  g.x = sh ? sh[0] : P.x; g.z = sh ? sh[1] : P.z; g.h = P.h; g.hp = P.hp;
+  let b = new TextEncoder().encode(JSON.stringify(g)), ver = 'A';
+  if (window.CompressionStream) { try { b = await squeeze(b); ver = 'B'; } catch (e) { b = new TextEncoder().encode(JSON.stringify(g)); } }
+  const body = b64(scramble(b));
+  return (CODE_HEAD + ver + checkOf(body) + body).replace(/(.{48})/g, '$1 ').trim();   // in lines, so it wraps and copies cleanly
+}
+async function readCode(text) {
+  const s = text.replace(/\s+/g, ''); if (s.slice(0, 2) !== CODE_HEAD || s.length < 20) return null;
+  const ver = s[2], chk = s.slice(3, 5), body = s.slice(5); if (checkOf(body) !== chk) return null;
+  let b = scramble(unb64(body));
+  if (ver === 'B') { if (!window.DecompressionStream) return null; b = await squeeze(b, true); }
+  const g = JSON.parse(new TextDecoder().decode(b));
+  return g && g.v === 1 && g.st ? g : null;
+}
+
+/* ---- the secret words ---- */
+function noteCode(c) { (G.codes || (G.codes = [])).includes(c) || G.codes.push(c); }
+// jump to a day of the story, as if you had lived the days before it quietly at home
+function jumpDay(d) {
+  const keep = { sous: G.sous, aura: G.aura, codes: G.codes };
+  if (RT.mission) failMission(null, true);
+  G = newGame(); G.sous = keep.sous; G.aura = keep.aura; G.codes = keep.codes;
+  if (d >= 3) { G.cock = 1; G.flags.necker = 1; G.flags.charged = 1; }
+  if (d >= 4) { G.cock = 2; G.weapon = 1; G.flags.militia = 1; G.flags.pikes = 1; }
+  G.inv = G.inv || {}; for (const iv of INVITES) if (iv.day < d) G.inv[iv.id] = 'missed';
+  noteCode('###day' + (d + 1)); startDay(d);
+}
+function applyCheat(t) {
+  const w = t.replace(/\s+/g, '').toLowerCase(), day = w.match(/^###day([1-5])$/);
+  if (w === 'rosebud') { G.sous += 1000; noteCode('rosebud'); SFX.coin(); toast('+1000 sous. Somewhere, a tax-farmer weeps.', 'coin'); return true; }
+  if (w === 'maincharacter') { G.aura = 100; G.st.peakAura = 100; noteCode('maincharacter'); SFX.good(); toast('Full Aura. The whole street knows your name.', ''); return true; }
+  if (day) { jumpDay(+day[1] - 1); return true; }
+  return false;
+}
+
+/* ---- the cards ---- */
+function showSaveCode(back) {
+  card({ kick: 'Save code', title: 'Copy this somewhere safe', html: '<p>This code holds your whole game: where you are, the day and the hour, your purse, your Aura and everything you have done so far. Paste it into <b>Enter a code</b> (in the pause menu or on the title screen) to come straight back here, on this computer or any other.</p><textarea id="codeOut" readonly rows="7" style="width:100%;font:12px/1.4 ui-monospace,monospace;word-break:break-all;resize:none">Writing your code…</textarea><p id="codeMsg" style="text-align:center;min-height:1.2em"></p>',
+    buttons: [{ label: 'Copy', pri: true, stay: true, fn: copySaveCode }, { label: 'Back', fn: back || showPause }] });
+  makeCode().then(c => { const el = $('codeOut'); if (el) el.value = c; }).catch(() => { const el = $('codeOut'); if (el) el.value = 'Sorry: this browser could not write a code.'; });
+}
+function copySaveCode() {
+  const el = $('codeOut'), msg = $('codeMsg'); if (!el) return;
+  const done = ok => { if (msg) msg.textContent = ok ? 'Copied. Paste it into a note or an email.' : 'Select the text above and copy it by hand.'; };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(el.value).then(() => done(true), () => { el.select(); done(document.execCommand && document.execCommand('copy')); });
+  else { el.select(); done(document.execCommand && document.execCommand('copy')); }
+}
+function showEnterCode(fromTitle) {
+  card({ kick: 'Enter a code', title: fromTitle ? 'Pick up where you left off' : 'Enter a code', html: '<p>Paste a save code to return to that moment.</p><textarea id="codeIn" rows="5" placeholder="Paste your code here" style="width:100%;font:12px/1.4 ui-monospace,monospace;word-break:break-all;resize:none"></textarea><p id="codeMsg" style="text-align:center;min-height:1.2em"></p>',
+    buttons: [{ label: 'Go', pri: true, stay: true, fn: () => useCode(fromTitle) }, { label: 'Back', fn: fromTitle ? () => { setMode('title'); } : showPause }] });
+  const el = $('codeIn'); if (el) { el.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); useCode(fromTitle); } }; setTimeout(() => el.focus(), 50); }
+}
+async function useCode(fromTitle) {
+  const el = $('codeIn'), msg = $('codeMsg'), t = el ? el.value : ''; if (!t.trim()) return;
+  const isWord = /^\s*(rosebud|maincharacter|###day[1-5])\s*$/i.test(t);
+  if (isWord) {
+    closeCard();
+    if (fromTitle) { $('title').classList.add('hide'); SFX.init(); CAM.mode = 'follow'; G = newGame(); store.del(SAVE_KEY); setMode('play'); if (!/###day/i.test(t)) startDay(0); }
+    applyCheat(t); return;
+  }
+  let g = null; try { g = await readCode(t); } catch (e) { g = null; }
+  if (!g) { if (msg) msg.textContent = 'That code does not look right. Check you copied all of it.'; return; }
+  closeCard(); g.ended = false; store.set(SAVE_KEY, JSON.stringify(g));
+  if (fromTitle) { beginGame(g); return; }
+  if (RT.mission) failMission(null, true);
+  G = g; if (G.day === 4 && !G.flags.bastilleDone) { G.flags.chains = G.flags.fallen = G.flags.atBastille = 0; G.ammo = 0; }
+  startDay(G.day, true);
+}
 /* ============================ 10 · MISSIONS ============================ */
 // A mission is a list of steps: { obj, mark, enter(m), tick(m, dt) -> true when finished, exit(m) }.
 function startMission(def) {
@@ -5708,6 +5793,7 @@ function summaryText() {
     '• Districts where people rallied to me: ' + (s.rallied.length ? s.rallied.join(', ') : 'none'),
     '• Neighbours I struck: ' + s.civHits + ' · soldiers I struck: ' + s.solHits + ' · Gardes Françaises won over: ' + s.defect + ' · followers shot down: ' + s.lost + ' · times arrested: ' + s.arrests,
     '• The gouging baker: ' + (G.choice.baker === 'paid' ? 'I paid his price' : G.choice.baker === 'taxed' ? 'I led a taxation populaire (bread at the people’s price)' : 'no encounter'),
+    ...(G.codes && G.codes.length ? ['• Codes used: ' + G.codes.join(', ')] : []),
     '• Governor de Launay: ' + launayText(), '• Toinot, the boy from my stair: ' + toinotText(), '• How involved I was: ' + participationText().join('; '), '');
   L.push('DAY BY DAY');
   for (const r of s.days) { const D = DAYS[r.d]; L.push(D.dow + ' ' + D.date + ' — bread ' + D.price + ' sous · earned: honest ' + r.honest + ', smuggling ' + r.shadow + ', street ' + r.street + ' · household ' + (r.fed ? 'FED' : 'HUNGRY') + ' · purse at night ' + r.sous + ' sous'); for (const a of s.acts) if (a[0] === r.d) L.push('    – ' + a[1]); }
@@ -5776,6 +5862,7 @@ function showPause() {
   card({ kick: 'Paused', title: 'Liberté City', html: '<p style="text-align:center">' + DAYS[G.day].dow + ', ' + DAYS[G.day].date + ' · ' + clockLabel() + '</p>', buttons: [
     { label: 'Resume', pri: true }, { label: 'How to play', fn: showHowTo }, { label: SFX.muted ? 'Sound: off' : 'Sound: on', fn: () => { toggleMute(); showPause(); } },
     { label: 'Graphics: ' + GFX_LABEL[R.gfx], fn: () => { cycleGfx(); showPause(); } }, { label: 'Performance readout: ' + (R.showPerf ? 'on' : 'off') + ' (F)', fn: () => { togglePerf(); showPause(); } },
+    { label: 'Save code', fn: () => showSaveCode() }, { label: 'Enter a code', fn: () => showEnterCode() },
     { label: 'Save & quit to title', fn: () => { if (RT.mission) failMission(null, true); save(); location.reload(); } }] });
 }
 function toggleMute() { const m = SFX.toggle(); $('bMute').style.opacity = m ? .45 : 1; $('bMute').textContent = m ? '×' : '♪'; }
@@ -5896,7 +5983,7 @@ function init() {
   setSky(19.35, 0); R.outerBridge.rotation.x = R.mainBridge.rotation.x = -Math.PI / 2;
   const sv = loadSave();
   $('loadMsg').textContent = sv ? 'Saved game: ' + DAYS[sv.day].dow + ', ' + DAYS[sv.day].date + ' · ' + sv.sous + ' sous' : ''; if (!sv) $('loadMsg').classList.add('hide');
-  ['bNew', 'bHow', 'bTeach'].forEach(id => $(id).classList.remove('hide')); if (sv) $('bContinue').classList.remove('hide'); else $('bNew').classList.add('pri');
+  ['bNew', 'bHow', 'bTeach', 'bCode'].forEach(id => $(id).classList.remove('hide')); $('bCode').onclick = () => { SFX.init(); showEnterCode(true); }; if (sv) $('bContinue').classList.remove('hide'); else $('bNew').classList.add('pri');
   $('bContinue').onclick = () => beginGame(sv);
   $('bNew').onclick = () => { SFX.init(); if (sv) { UI.prevMode = 'title'; card({ kick: 'New game', title: 'Start Again?', html: '<p style="text-align:center">This replaces your saved game (' + DAYS[sv.day].dow + ', ' + DAYS[sv.day].date + ').</p>', buttons: [{ label: 'Start a new game', pri: true, fn: () => beginGame(null) }, { label: 'Cancel' }] }); } else beginGame(null); };
   $('bHow').onclick = () => { SFX.init(); showHowTo(); }; $('bTeach').onclick = () => { SFX.init(); showTeacher(); };
