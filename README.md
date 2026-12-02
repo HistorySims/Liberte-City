@@ -1,1 +1,54 @@
-# Liberte-City
+# Liberté City
+
+*Paris, July 10–14, 1789 — a street-level simulation of the storming of the Bastille.*
+
+A low-poly, third-person open-world game in a single HTML file. You play **Jean-Baptiste Moreau**, a 26-year-old journeyman joiner from the Faubourg Saint-Antoine who has to bring home a four-pound loaf of bread every night while Paris slides into revolution around him.
+
+It is meant as **homework or a supplement**, not a lesson by itself: there is a lot to explore, and one playthrough takes about 35–50 minutes.
+
+## Running it
+
+- **Online:** open `index.html` from GitHub Pages (Settings → Pages → deploy from this branch), or any static web host.
+- **Offline file:** double-click `index.html`. The 3D library (Three.js r128) is loaded from `cdnjs.cloudflare.com`, so the computer needs an internet connection the first time it opens the game. Everything else (the city, characters, sound) is generated in code; there are no other files.
+- Works in current Chrome, Edge, Firefox and Safari, on Chromebooks, tablets and phones. Graphics quality adjusts itself to keep the frame rate up.
+
+## Controls
+
+| Action | Keyboard | Touch |
+|---|---|---|
+| Walk / run | `W A S D` or arrows, hold `Shift` to run | Left stick (push to the edge to run) |
+| Talk, buy, enter, take a job | `E` or `Enter` | **ACT** |
+| Strike, smash, fire | `Space` | **STRIKE** |
+| Rally people to you | `Q` | **RALLY** |
+| Pocket map and ledger | `M` or `Tab` | **MAP** |
+| Look around | Drag with the mouse, wheel to zoom | Drag on the picture |
+| Pause | `P` or `Esc` | **II** button |
+
+## How it plays
+
+- **Bread.** A loaf costs 14 sous on July 10 and 11, then 16, 18 and 20. Honest work (the cabinetmaker's bench, the flour barges, the printer's press) pays 10–13 sous for a whole day, so wages alone never quite cover it. Smuggling wine past the customs wall pays more; so does the street. Three hungry nights and the household is turned out.
+- **Aura** (the gold bar) is how far the street trusts you. It decides how many people follow you when you rally them. It grows when you work beside your neighbours, share bread, read the news aloud and stand up for people. **Strike a neighbour and it collapses and your crowd walks away**, so beating people up is a dead end. Several key events (the barrière, Saint-Lazare, the Abbaye) need a crowd.
+- **Heat** (the fleurs-de-lis) is the garrison's interest in you: the Watch, then the Gardes Françaises (who may come over to your side if you rally them), the Royal-Allemand cavalry (they can't follow you into narrow lanes), and finally the Swiss Guards. You lose them by breaking line of sight, hiding in alleys, or lying low in a tavern. A large armed crowd fights soldiers alongside you, and makes most of them lose their nerve.
+
+## The five days
+
+1. **Friday, July 10: An Ordinary Day.** Nothing happens except the price of bread. This is the baseline.
+2. **Saturday, July 11: Rumours.** Troops around Paris; the news-reader at the Palais-Royal. That afternoon at Versailles the King dismisses Necker, and Paris doesn't know yet.
+3. **Sunday, July 12: To Arms!** The news arrives; Camille Desmoulins on the café table; the green leaf cockade; the procession with the busts of Necker and Orléans; the Royal-Allemand charge; the barrières burn at night.
+4. **Monday, July 13: The Paris Militia.** The tocsin, the blue-and-red cockade, gunsmiths looted, pikes forged, the grain of Saint-Lazare carried to Les Halles.
+5. **Tuesday, July 14: Powder and Stone.** Muskets from the Invalides, then the Bastille: the drawbridge chains, the cannon of the Gardes Françaises, the Governor's note, and a choice about the Marquis de Launay.
+
+Side activities (14 in all): the cabinetmaker's shift, unloading the flour barge, the hand-press, the water-carrier's yoke, reading the news aloud, bread for the widow, midnight wine smuggling, the hoarder's wagon, the underground press run, freeing the Gardes from the Abbaye, the price-gouging baker (pay, or lead a *taxation populaire*), rescuing a wounded orator, ringing the tocsin at Saint-Gervais, and forging pikes. The pocket map (`M`) lists what is open at the moment.
+
+## For teachers
+
+- **What students hand in:** the game ends with a *Historical Record & Debrief*: the student's choices and day-by-day ledger, what really happened on each day, what the game changed or simplified, and three discussion questions with answer boxes. **Copy Summary** puts all of it, answers included, on the clipboard as plain text for an LMS. There is also a Print button.
+- **What it is meant to teach:** that July 1789 grew out of a subsistence crisis (two deliberately uneventful days establish the wage-and-bread squeeze before Necker's dismissal); that revolutionary crowds formed through trust and had their own ideas of justice; the sequence and geography of July 12–14; and the hard edge of popular justice in the death of de Launay.
+- **Saving:** progress saves automatically in the browser (`localStorage`, one save per browser) and the title screen offers **Continue**. If a household is turned out, the student can retry that day.
+- **Content note:** violence is stylised and not graphic, but the killing of de Launay is described in words, as in the historical record.
+- **Simplifications** (also listed in the debrief): the money is scaled down; the official bread price stayed near 14½ sous, and the rising price stands in for shortages and queues; Paris is compressed to about a tenth of its size; one man takes part in events that involved different crowds in different quarters; the Abbaye jailbreak really happened on June 30; and the player can change what happened to de Launay, which history did not allow.
+
+## Technical notes
+
+- One file, `index.html`: HTML, CSS and JavaScript, with procedural geometry, textures (canvas) and Web Audio sound effects. The only external request is Three.js r128 from cdnjs.
+- Save key: `liberte-city-save-v1`. Mute preference: `liberte-city-mute`.
