@@ -10,7 +10,21 @@ It is meant as **homework or a supplement**, not a lesson by itself: there is a 
 
 - **Online:** open `index.html` from GitHub Pages (Settings → Pages → deploy from this branch), or any static web host.
 - **Offline file:** double-click `index.html`. The 3D library (Three.js r128) is loaded from `cdnjs.cloudflare.com`, so the computer needs an internet connection the first time it opens the game. Everything else (the city, characters, sound) is generated in code; there are no other files.
-- Works in current Chrome, Edge, Firefox and Safari, on Chromebooks, tablets and phones. Graphics quality adjusts itself to keep the frame rate up.
+- Works in current Chrome, Edge, Firefox and Safari, on Chromebooks, tablets and phones. Graphics quality adjusts itself to keep the frame rate up (see below).
+
+## If it runs slowly
+
+Out of the box (**Graphics: Auto**) the game watches its own frame rate. Below 42 frames a second it lowers the resolution; below 30 it turns the shadows off. When the computer catches up, it puts them back.
+
+- **Pause → Graphics** cycles through **Auto**, **High** (shadows always on) and **Low** (no shadows, plain walls, resolution capped at ¾, a quarter fewer people in the street, no chimney smoke). The choice is remembered on that computer.
+- **Press `F`** (or Pause → Performance readout) for a live line in the corner showing:
+  - frames per second;
+  - the graphics level and resolution;
+  - whether shadows are on;
+  - draw calls and triangles;
+  - how many people are being drawn.
+
+  About 30 fps or more plays smoothly. If a Chromebook stays under 20, switch to Low.
 
 ## Controls
 
@@ -23,6 +37,7 @@ It is meant as **homework or a supplement**, not a lesson by itself: there is a 
 | Pocket map and ledger | `M` or `Tab` | **MAP** |
 | Look around | Drag with the mouse, wheel to zoom | Drag on the picture |
 | Pause | `P` or `Esc` | **II** button |
+| Performance readout | `F` | Pause → Performance readout |
 
 ## How it plays
 
@@ -60,4 +75,4 @@ Side activities (14 in all): the cabinetmaker's shift, unloading the flour barge
 ## Technical notes
 
 - One file, `index.html`: HTML, CSS and JavaScript, with procedural geometry, textures (canvas) and Web Audio sound effects. The only external request is Three.js r128 from cdnjs.
-- Save key: `liberte-city-save-v1`. Mute preference: `liberte-city-mute`.
+- Save key: `liberte-city-save-v1`. Mute preference: `liberte-city-mute`. Graphics level: `liberte-city-gfx`.
