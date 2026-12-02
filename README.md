@@ -14,13 +14,22 @@ It is meant as **homework or a supplement**, not a lesson by itself: there is a 
 
 ## If it runs slowly
 
-Out of the box (**Graphics: Auto**) the game watches its own frame rate. Below 42 frames a second it lowers the resolution; below 30 it turns the shadows off. When the computer catches up, it puts them back.
+Out of the box (**Graphics: Auto**) the game watches its own frame rate and steps down in this order:
 
-- **Pause → Graphics** cycles through **Auto**, **High** (shadows always on) and **Low** (no shadows, plain walls, resolution capped at ¾, a quarter fewer people in the street, no chimney smoke). The choice is remembered on that computer.
+1. Below 50 frames a second it swaps its sharp shadows for softer ones.
+2. Below 42 it lowers the resolution.
+3. Below 30 it turns the shadows off.
+
+When the computer catches up, it puts them back.
+
+- **Pause → Graphics** cycles through three levels, and the choice is remembered on that computer:
+  - **Auto**, as above;
+  - **High**, with sharp shadows always on;
+  - **Low**, which removes the shadows, wall and roof texture, window frames, cloud shadows, glints on the river and chimney smoke, caps resolution at ¾, and puts a quarter fewer people in the street.
 - **Press `F`** (or Pause → Performance readout) for a live line in the corner showing:
   - frames per second;
   - the graphics level and resolution;
-  - whether shadows are on;
+  - the shadows (2048 = sharp, 1024 = soft, or off);
   - draw calls and triangles;
   - how many people are being drawn.
 
