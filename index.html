@@ -487,6 +487,7 @@ const SFX = (() => {
       g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v, t + .025); g.gain.setValueAtTime(v, t + d * .75); g.gain.exponentialRampToValueAtTime(.0001, t + d);
       os.connect(fl); fl.connect(g); g.connect(out); os.start(t); lf.start(t); os.stop(t + d + .05); lf.stop(t + d + .05);
     },
+    plop() { tone(330, .08, { to: 150, v: .06 }); noise(.07, { f: 1400, type: 'bandpass', q: 1.5, v: .05 }); },
     laugh() { for (let i = 0; i < 5; i++) tone(rnd(230, 300), .09, { to: rnd(180, 220), type: 'sawtooth', v: .03, at: i * .13 }); },
     tocsin(n) { for (let i = 0; i < (n || 4); i++) setTimeout(() => S.bell(262, .2), i * 420); }
   };
@@ -2097,6 +2098,7 @@ function drawPerson(a) {
   let ra = -sw * .6, la = sw * .6, rb = -.42 - Math.max(0, -sw) * .3, lb = -.42 - Math.max(0, sw) * .3;
   if (!moving) { ra = -.06 + Math.sin(t * 2.1 + a.id) * .02; la = -.06; rb = lb = -.3; }
   if (sit) { ra = la = -.85; rb = lb = -.45; }
+  if (a.fishing) { ra = -.95; rb = -.5; la = -.78; lb = -.72; }                // both hands on a rod held out over the water
   if (a.chat && !moving) {                                                     // two neighbours take turns talking with their hands
     const speak = ((t / 2.6) | 0) % 2 === (a.id < a.chat.id ? 0 : 1);
     if (speak) { ra = -.55 + Math.sin(t * 2.2 + a.id) * .25; rb = -1.1 + Math.sin(t * 5.3 + a.id) * .35; la = -.25; lb = -.55; } else if (!sit) { ra = la = .12; rb = lb = -.25; }
@@ -3443,7 +3445,7 @@ function setupStreet() {
 function resetStreet() {
   for (const b of CLUTTER) { b.alive = true; b.hp = b.max; b.ccol.off = false; BRK.push(b); }
   for (const p of POSTERS) p.torn = false;
-  RT.fav = null; RT.favT = 20; RT.myHorse = null; P.mount = 0; resetLittle(); resetTalk();
+  RT.fav = null; RT.favT = 20; RT.myHorse = null; P.mount = 0; resetLittle(); resetTalk(); resetFish();
 }
 
 /* ---- horses ---- */
@@ -3834,8 +3836,8 @@ function voiceNear(x, z, r) {
   return best || voiceAt(x, z, -.3);
 }
 function splashFX(x, z, n, y) { for (let i = 0; i < n; i++) FX.spawn(x + rnd(-.25, .25), (y || 0) + .1, z + rnd(-.25, .25), rnd(-1.4, 1.4), rnd(1, 2.6), rnd(-1.4, 1.4), rnd(.35, .6), rnd(.07, .14), 0, .62, .66, .64, .8, false, -11); }
-function isWater(x, z) {
-  const zc = rivZ(x); if (Math.abs(z - zc) > rivHW(x) - 1.2) return false;
+function isWater(x, z, margin) {          // open water, keeping a margin off the quay walls (ducks keep well clear)
+  const zc = rivZ(x); if (Math.abs(z - zc) > rivHW(x) - (margin === undefined ? 1.2 : margin)) return false;
   if (((x - 62) / 41) ** 2 + ((z - zc) / 9) ** 2 < 1) return false;                       // the Cité
   for (const b of BRIDGES) if (Math.abs(x - b.x) < b.w / 2 + 1) return false;
   return Math.abs(x + 31) > 4.5 || Math.abs(z - rivZ(-31)) > 4.5;                          // the statue on its pier
@@ -4587,6 +4589,133 @@ function drawSingers() {
 function resetTalk() { HEARD.clear(); TQ.length = 0; RT.gosBusy = 0; for (const S of SINGERS) { S.next = 0; S.vi = 0; } }
 function updTalk(dt) { updGossip(dt); updShows(dt); updSingers(dt); }
 function drawShows() { const cx = R.cam.position.x, cz = R.cam.position.z; for (const bo of BOOTHS) if (d2(bo.x, bo.z, cx, cz) < 8100) drawBooth(bo); drawSingers(); }
+/* ============ FISHING THE SEINE ============
+   Paris lived off its river. Licensed fishermen worked it with nets and boats (the rights were the Crown's, leased out);
+   poor Parisians tried their luck from the quays with a line and a worm. The water through the city was foul with
+   sewage and tannery waste, and the catch was mostly small fry. Slow, patient, honest, and a whole day of it will not
+   buy the loaf: like the other honest work in this game. Fish are priced in liards (four to the sou). */
+
+const CATCH = [   // kind, weight, liards, what you see on the hook
+  ['gudgeon', 46, 1, 'A gudgeon, no longer than your finger.'], ['bleak', 14, 1, 'A bleak, thin as a knife blade.'], ['roach', 18, 2, 'A roach, red-eyed and slippery.'],
+  ['perch', 7, 4, 'A perch! Striped and spiny: a proper fish.'], ['eel', 4, 8, 'An eel, twisting round your wrist!'], ['carp', 2, 12, 'A fat carp! The fishwives will want this one.'],
+  ['boot', 4, 0, 'An old boot, full of mud. You throw it back.'], ['pamphlet', 3, 0, 'A sodden pamphlet. You can still make out “Third Estate”.'], ['weed', 2, 0, 'A tangle of weed and a rusted buckle.']];
+const CATCH_W = CATCH.reduce((s, c) => s + c[1], 0), CREEL_MAX = 15;
+const cLine = K(0xd8d4c8), cFloatR = K(0xc02a2a), cRod = K(0x8a6a40);
+const FISH = { on: false, next: 0, bite: 0, nib: 0, tug: 0, fd: 3.2, h: 0 }, ANGLERS = [];
+let FPOI = null, MATH = null;
+
+function creel() { return G.creel || (G.creel = []); }
+function liardsOf(k) { const c = CATCH.find(f => f[0] === k); return c ? c[2] : 0; }
+function nearRiver(x, z) { return Math.abs(z - rivZ(x)) < rivHW(x) + 5; }
+// the direction of open water within a long arm's reach (quay edge, bridge parapet, the Cité), or null
+function waterDir(x, z) {
+  if (!nearRiver(x, z)) return null;
+  for (const r of [2, 3, 4]) for (let k = 0; k < 16; k++) { const a = k / 16 * TAU; if (isWater(x + Math.sin(a) * r, z + Math.cos(a) * r, .3)) return [a, r]; }
+  return null;
+}
+function canCast() { const h = hour(); return !RT.mission && !P.mount && !FISH.on && G.flags.rod && h > 5 && h < 21.5 && !!waterDir(P.x, P.z); }
+function biteWait() { return rnd(18, 44) * (1 + .12 * G.day); }               // game minutes; more lines in the water as the city goes hungry
+
+function startFish() {
+  const w = waterDir(P.x, P.z); if (!w) return;
+  FISH.on = true; P.fishing = true; P.h = w[0]; FISH.h = w[0]; CAM.yaw = P.h + Math.PI;
+  let fd = w[1] + 1; while (fd > 2 && !isWater(P.x + Math.sin(w[0]) * fd, P.z + Math.cos(w[0]) * fd, .3)) fd -= .3; FISH.fd = Math.min(4.4, fd);
+  FISH.next = G.clock + biteWait(); FISH.bite = 0; FISH.nib = 0; FISH.tug = .4;
+  SFX.swing(); setTimeout(() => SFX.plop(), 450);
+  if (!G.flags.fishTip) { G.flags.fishTip = 1; toast('Watch the float. When it is pulled under, strike (' + keyName('strike') + '). Move or press ' + keyName('act') + ' to stop.', '', 'fish'); }
+}
+function stopFish(msg) { FISH.on = false; P.fishing = false; FISH.bite = 0; if (msg) toast(msg, '', 'fish'); }
+function landFish() {
+  FISH.bite = 0; FISH.tug = .6; FISH.next = G.clock + biteWait();
+  let r = rnd(CATCH_W), c = CATCH[0]; for (const f of CATCH) { r -= f[1]; if (r <= 0) { c = f; break; } }
+  const fx = P.x + Math.sin(FISH.h) * FISH.fd, fz = P.z + Math.cos(FISH.h) * FISH.fd; splashFX(fx, fz, 7); SFX.splash(.4);
+  if (!c[2]) { toast(c[3], '', 'fish'); return; }
+  const cr = creel(); if (cr.length >= CREEL_MAX) { toast('Your creel is full. Sell the catch at the Halle before you keep any more.', '', 'fish'); return; }
+  cr.push(c[0]); G.creelDay = G.day; G.st.fish = (G.st.fish || 0) + 1;
+  toast(c[3] + ' (' + cr.length + ' in the creel)', '', 'fish');
+  if (G.st.fish === 1) setTimeout(() => toast('The fishwives at Les Halles buy fish by the liard, a quarter of a sou. A gudgeon fetches one.', '', 'fish2'), 2600);
+}
+// while fishing the line takes the keys: strike to pull, act or move to stop
+function fishInput() {
+  if (hyp(IN.mx, IN.my) > .3 || RT.mission || P.down > 0 || P.mount || RT.mode !== 'play') { stopFish(); return; }
+  const st = IN.take('strike'), ac = IN.take('act'); IN.take('rally');
+  if (FISH.bite > 0 && (st || ac)) { landFish(); return; }
+  if (st) { FISH.tug = .4; if (FISH.nib > 0) { FISH.next = G.clock + biteWait() * .6; FISH.nib = 0; toast('Too soon. Whatever it was has gone.', '', 'fish'); } return; }
+  if (ac) stopFish();
+}
+function updFish(dt) {
+  if (FPOI) { const w = canCast() && waterDir(P.x, P.z); FPOI.x = w ? P.x + Math.sin(w[0]) * w[1] * .9 : 1e6; FPOI.z = w ? P.z + Math.cos(w[0]) * w[1] * .9 : 1e6; }   // at the water's edge, so anyone you are standing beside comes first
+  for (const a of ANGLERS) { const g = a.fix.a; if (!g || g.dead || g.dp > 30) continue; g.tug = Math.max(0, (g.tug || 0) - dt); if ((g.fishT = (g.fishT === undefined ? rnd(8, 30) : g.fishT) - dt) <= 0) { g.fishT = rnd(25, 70); g.tug = .6; if (rnd() < .6) say(g, pick(['Ha! A gudgeon.', 'Supper for the cat.', 'Nothing all morning, and now this!', 'Another one. They are small this year.'])); } }
+  if (!FISH.on) return;
+  P.fishing = true; P.amp *= .8; FISH.tug = Math.max(0, FISH.tug - dt);
+  passTime(dt * 4);                                                          // a watched float: time slips by
+  if (hour() > 21.5) { stopFish('Too dark to see the float.'); return; }
+  if (FISH.bite > 0) {
+    FISH.bite -= dt;
+    if (FISH.bite <= 0) { toast(pick(['Something stole the bait.', 'Too slow: the float bobs up and the hook is bare.', 'Gone, and the worm with it.']), '', 'fish'); FISH.next = G.clock + biteWait(); }
+    return;
+  }
+  if (FISH.nib > 0) FISH.nib -= dt;
+  if (!FISH.nib && G.clock >= FISH.next - 6 && G.clock < FISH.next - 2) FISH.nib = .5;          // a nibble first
+  if (G.clock >= FISH.next) { FISH.bite = 1.1; FISH.nib = 0; SFX.plop(); const fx = P.x + Math.sin(FISH.h) * FISH.fd, fz = P.z + Math.cos(FISH.h) * FISH.fd; splashFX(fx, fz, 4); }
+}
+// a rod held out over the water, the line, and a red-capped cork float
+function drawRod(x, z, h, fd, dip, tug) {
+  const B = R.B, c = Math.cos(h), s = Math.sin(h), ang = -.96 + tug * .5, ty = 1.1 + 2.6 * Math.cos(ang), tz = .35 - 2.6 * Math.sin(ang);
+  B.part(x, 0, z, c, s, 0, .2, 1.1, .35, ang, 1.3, .035, 2.6, .035, cRod);
+  const fy = .09 + Math.sin(RT.time * 2.2 + x) * .015 - dip, dy = ty - fy, dz = tz - fd, L = hyp(dy, dz);
+  B.part(x, 0, z, c, s, 0, .2, fy, fd, Math.atan2(-dz, dy), L / 2, .012, L, .012, cLine);
+  B.part(x, 0, z, c, s, 0, .2, fy, fd, 0, 0, .06, .05, .06, COLS.white); B.part(x, 0, z, c, s, 0, .2, fy + .04, fd, 0, 0, .05, .04, .05, cFloatR);
+}
+function drawFish() {
+  if (FISH.on) drawRod(P.x, P.z, P.h, FISH.fd, FISH.bite > 0 ? .1 : FISH.nib > 0 ? Math.abs(Math.sin(RT.time * 30)) * .03 : 0, FISH.tug);
+  for (const a of ANGLERS) { const g = a.fix.a; if (g && !g.dead && g.dp < 70) drawRod(g.x, g.z, g.h, a.fd, (g.tug || 0) > .3 ? .06 : 0, g.tug || 0); }
+}
+// the fishwives of the Halle: they buy anything with fins, and tell you what they think of it
+function sellFish() {
+  const cr = creel(), li = cr.reduce((s, k) => s + liardsOf(k), 0), sous = Math.floor(li / 4);
+  const first = !G.flags.fishwife; G.flags.fishwife = 1;
+  const note = first ? [['', 'The fishwives of the Halle were famous for their sharp tongues and their nerve. In October 1789 they led the women’s march to Versailles that brought the King back to Paris.']] : [];
+  if (!cr.length) { talk([['A fishwife of the Halle', pick(['Bring me fish, citizen, not your pretty face.', 'Gudgeon, roach, eels: if it swims, I sell it. What have you got?'])]].concat(note)); return; }
+  const best = cr.slice().sort((a, b) => liardsOf(b) - liardsOf(a))[0];
+  const remark = best === 'carp' ? 'A carp! Now that is a fish.' : best === 'eel' ? 'An eel, good. The rest is cat food.' : best === 'perch' ? 'A perch, at least. And the rest of it?' : 'Gudgeon and roach! Is that all the Seine gives a man now?';
+  talk(note.concat([['A fishwife of the Halle', remark + ' ' + (sous ? sous + (sous === 1 ? ' sou' : ' sous') + ' for the lot, and the odd liards are for my trouble.' : 'Not worth a sou, that. I will take it for the cat.'), [
+    { t: sous ? 'Sell the catch (' + sous + (sous === 1 ? ' sou)' : ' sous)') : 'Give it to her for the cat', fn: () => { G.creel = []; if (sous) { addSous(sous, 'honest', 'fish sold at the Halle'); deed('Sold ' + cr.length + ' fish from the Seine at the Halle for ' + sous + ' sous'); } } },
+    { t: 'Keep them' }]]]));
+}
+function talkMathurin() {
+  if (G.flags.rod) { talk([['Old Mathurin', pick(['Strike when the float goes under. Not before, not after.', 'Gudgeon bite best in the morning, before the barges stir the mud.', 'The fishwives at the Halle will give you a liard a gudgeon. Nobody gets rich on the river.', 'Forty years I have fished this quay. The fish get smaller and the bread dearer.'])]]); return; }
+  talk([['Old Mathurin', 'Fishing, is it? The river is the King’s, they say: the licensed fishermen pay for their stretches with their nets. But nobody chases an old man with a line.'],
+    ['Old Mathurin', 'Mind, the river through Paris is foul with the sewers and the tanneries. You will catch small fry, and be glad of it.'],
+    ['Old Mathurin', 'A line, three hooks and a cork float: two sous. The rod you can cut from any willow.', [
+      { t: 'Buy the line (2 sous)', sub: G.sous < 2 ? 'You have not got 2 sous.' : 'Fish from any quay or bridge.', off: G.sous < 2, fn: () => { addSous(-2, 'other'); G.flags.rod = 1; SFX.coin(); deed('Bought a fishing line from old Mathurin on the quay'); toast('Stand at the edge of a quay or bridge and press ' + keyName('act') + ' to cast.', '', 'fish'); } },
+      { t: 'Not now' }]]]);
+}
+function setupFish() {
+  FPOI = poi({ x: 1e6, z: 1e6, r: 2.8, label: () => canCast() ? 'Cast a line into the Seine' : null, use: startFish });
+  const bank = (x, side) => { const q = NAV.nearestFree(x, rivZ(x) + side * (rivHW(x) + 1.7)); if (!q) return null; const w = waterDir(q[0], q[1]); return w ? [q[0], q[1], w[0], w[1]] : null; };
+  // old Mathurin on the quay by the Port Saint-Paul, the stretch of river nearest the faubourg
+  const m = bank(128, -1);
+  if (m) {
+    MATH = { x: m[0], z: m[1] };
+    const f = fixture(m[0], m[1], m[2], () => mkCiv('artisan', m[0], m[1], { state: 'idle', t: 9, fishing: true, name: 'Old Mathurin' }), () => { const h = hour(); return h > 5.5 && h < 20.5; });
+    ANGLERS.push({ fix: f, fd: Math.min(4.4, m[3] + 1) });
+    poi({ x: m[0] + Math.sin(m[2] + Math.PI) * 1.3, z: m[1] + Math.cos(m[2] + Math.PI) * 1.3, r: 2.4, mk: 'shop', map: 'Old Mathurin (fishing line)', label: () => RT.mission ? null : G.flags.rod ? 'Talk to old Mathurin' : 'Ask old Mathurin about fishing', use: talkMathurin });
+  }
+  // two more anglers on the quays while the city is still at peace
+  for (const [x, side] of [[-62, -1], [-118, 1]]) {
+    const b = bank(x, side); if (!b) continue;
+    ANGLERS.push({ fix: fixture(b[0], b[1], b[2], () => mkCiv(pick(['artisan', 'artisan', 'woman']), b[0], b[1], { state: 'idle', t: 9, fishing: true }), () => { const h = hour(); return G.day < 3 && h > 6 && h < 19.5; }), fd: Math.min(4.4, b[3] + 1) });
+  }
+  // the fishwives' stall at the Halle
+  const st = W.stalls.slice().sort((a, b) => d2(a[0], a[1], -30, -20) - d2(b[0], b[1], -30, -20))[0];
+  if (st) {
+    const q = NAV.nearestFree(st[0] + (st[2] ? 0 : 2), st[1] + (st[2] ? 2 : 0)) || [st[0], st[1]];
+    fixture(q[0], q[1], Math.atan2(st[0] - q[0], st[1] - q[1]) + Math.PI, () => mkCiv('woman', q[0], q[1], { state: 'idle', t: 9, name: 'Fishwife' }), () => { const h = hour(); return G.day < 4 && h > 5 && h < 19; });
+    poi({ x: q[0], z: q[1], r: 2.6, mk: 'shop', map: 'Fishwives (sell your catch)', label: () => { if (RT.mission || G.day >= 4) return null; const n = creel().length; return n ? 'Sell your catch to the fishwives (' + n + ' fish)' : 'Talk to the fishwives'; }, use: sellFish });
+  }
+}
+function resetFish() { stopFish(); const cr = G.creel; if (cr && cr.length && G.creelDay !== G.day) { G.creel = []; setTimeout(() => toast('Yesterday’s fish has gone bad in the creel.', '', 'fish'), 2500); } }
 /* ============================ 10 · MISSIONS ============================ */
 // A mission is a list of steps: { obj, mark, enter(m), tick(m, dt) -> true when finished, exit(m) }.
 function startMission(def) {
@@ -5459,6 +5588,7 @@ function tryStrike() {
 }
 function updatePrompt() {
   if (RT.mg) { RT.near = null; setPrompt('strike', RT.mg.label); return; }
+  if (FISH.on) { RT.near = null; if (FISH.bite > 0) setPrompt('strike', 'Strike! Pull it in!'); else setPrompt('act', 'Stop fishing (or just walk away)'); return; }
   const sp = RT.stepPOI;
   if (sp && d2(sp.x, sp.z, P.x, P.z) < sp.r * sp.r) { RT.near = sp; setPrompt('act', typeof sp.label === 'function' ? sp.label() : sp.label); return; }
   const p = nearestPOI(); if (p) { RT.near = p; setPrompt('act', p._l); return; }
@@ -5475,6 +5605,7 @@ let _slow = 0, _save = 0, _mini = 0;
 function update(dt) {
   updateClock(dt); if (RT.mode !== 'play') return;
   if (RT.mg) updTiming(dt);
+  else if (FISH.on) fishInput();                               // the line has the keys while you fish
   else {
     if (IN.take('act') && RT.near) { SFX.ui(); RT.near.use(); if (RT.mode !== 'play') return; }
     if (IN.take('rally') && P.down <= 0) playerRally();
@@ -5487,7 +5618,7 @@ function update(dt) {
     for (const a of AG) { if (a.dead) continue; if (a.kind === 'sol' && a.hostile) { if (a.mount) nw = true; else nf = true; } else if (a.escort || a.lead) nf = true; }
     if (nf) NAV.flood(NAV.field, P.x, P.z, false, 150); if (nw) NAV.flood(NAV.fieldW, P.x, P.z, true, 190);
   }
-  updateAgents(dt); POP.update(dt); updateHeat(dt); updateMission(dt); if (RT.mode !== 'play') return; updateStory(dt); crowdSmash(dt); updBarks(dt); updRats(dt); updStreet(dt); updChoices(dt); updPigeons(dt); updLittle(dt); updTalk(dt); updatePrompt();
+  updateAgents(dt); POP.update(dt); updateHeat(dt); updateMission(dt); if (RT.mode !== 'play') return; updateStory(dt); crowdSmash(dt); updBarks(dt); updRats(dt); updStreet(dt); updChoices(dt); updPigeons(dt); updLittle(dt); updTalk(dt); updFish(dt); updatePrompt();
   _slow -= dt;
   if (_slow <= 0) {
     _slow = .5; updFixtures(); setSky(hour(), DAYS[G.day].oc);
@@ -5523,7 +5654,7 @@ function render(dt) {
     if (a.kind === 'wagon') drawWagon(a); else if (a.kind === 'horse') drawHorse(a); else drawPerson(a);
   }
   if (m !== 'title' && m !== 'debrief') drawPerson(P);
-  drawDynamic(m === 'play' ? dt : 0); if (m !== 'title' && m !== 'debrief') { drawRats(); drawStreet(m === 'play' ? dt : 0); drawPlumes(m === 'play' || m === 'view' ? dt : 0); drawChimneys(m === 'play' || m === 'view' ? dt : 0); drawPigeons(); drawLittle(); drawShows(); } FX.update(m === 'play' || m === 'view' || m === 'title' || m === 'debrief' ? dt : 0);
+  drawDynamic(m === 'play' ? dt : 0); if (m !== 'title' && m !== 'debrief') { drawRats(); drawStreet(m === 'play' ? dt : 0); drawPlumes(m === 'play' || m === 'view' ? dt : 0); drawChimneys(m === 'play' || m === 'view' ? dt : 0); drawPigeons(); drawLittle(); drawShows(); drawFish(); } FX.update(m === 'play' || m === 'view' || m === 'title' || m === 'debrief' ? dt : 0);
   R.B.end(); R.Cy.end(); R.Wh.end(); R.D.end(); R.Ring.end(); R.Mk.end(); R.Hd.end(); R.Hs.end(); R.Tp.end();
   if ((R.frameN = (R.frameN || 0) + 1) % 2 === 0 || m !== 'play') R.renderer.shadowMap.needsUpdate = true;
   R.renderer.render(R.scene, cam);
@@ -5554,7 +5685,7 @@ function beginGame(resume) {
   }
 }
 function init() {
-  try { buildWorld(); buildBarricades(); NAV.build(); initRender(); buildMapImage(); setupFixtures(); setupPOIs(); setupStreet(); setupChoices(); setupLife(); setupLittle(); setupShows(); applyGfx(store.get('liberte-city-gfx') || 'auto'); }
+  try { buildWorld(); buildBarricades(); NAV.build(); initRender(); buildMapImage(); setupFixtures(); setupPOIs(); setupStreet(); setupChoices(); setupLife(); setupLittle(); setupShows(); setupFish(); applyGfx(store.get('liberte-city-gfx') || 'auto'); }
   catch (e) { console.error(e); $('loadMsg').textContent = 'Paris could not be built on this device: ' + e.message; return; }
   G = newGame(); RT.props = [];
   CAM.mode = 'orbit'; CAM.otx = 168; CAM.otz = -22; CAM.oty = 9; CAM.oy = 56; CAM.odist = 138; CAM.yaw = 2.3; P.x = 168; P.z = -22;

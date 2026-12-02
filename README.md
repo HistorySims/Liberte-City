@@ -80,6 +80,11 @@ Between jobs there is a whole city to poke at:
   - splash through the gutter;
   - take a swing at a lamp post and the lantern breaks (the Watch won't like it).
 - **Mind your head:** a shout of *"Gare l'eau !"* means a pail is about to be emptied from an upper window.
+- **Fishing:**
+  - Old Mathurin on the quay by the Port Saint-Paul sells a line for 2 sous.
+  - Cast from any quay or bridge, strike when the float goes under, and sell the catch to the fishwives at Les Halles.
+  - Fish are priced in liards (a quarter of a sou), so a dawn-to-dusk day on the river earns about half a loaf: honest, patient, and not enough.
+  - Fishing rights on the Seine belonged to the Crown, but nobody chased a poor man with a line.
 - **Listening:** neighbours chatting in the street trade the day's news and rumours as you pass, and old folk on their doorsteps remember worse times. The rumours are drawn from what actually happened, and what people believed, that week.
 - **Shows:**
   - a Polichinelle puppet booth at the Palais-Royal and another on the Boulevard du Temple;
