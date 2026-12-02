@@ -513,9 +513,19 @@ function isTyping(e) { const t = e.target; return t && (t.tagName === 'TEXTAREA'
   document.addEventListener('touchmove', e => { if (e.touches.length > 1 && !typing(e.target)) e.preventDefault(); }, { passive: false });   // pinch
   // and if the page is zoomed anyway (an older browser, an accessibility setting), put it back
   const vv = window.visualViewport, meta = document.querySelector('meta[name=viewport]');
-  if (vv && meta) vv.addEventListener('resize', () => {
-    if (vv.scale > 1.01 && !typing(document.activeElement)) { const c = meta.content; meta.content = c + ', minimum-scale=1'; setTimeout(() => { meta.content = c; }, 60); }
-  });
+  // iOS will not re-fit to an identical setting, so nudge the scale limits a hair, then put them back; and keep checking,
+  // because a half-undone zoom or a sideways pan can sit there without firing any event at all
+  if (vv && meta) {
+    const base = meta.content; let busy = false;
+    const unzoom = () => {
+      if (busy || typing(document.activeElement)) return;
+      if (vv.scale < 1.01 && Math.abs(vv.offsetLeft) < 1 && Math.abs(vv.offsetTop) < 1) return;
+      busy = true; meta.content = 'width=device-width, initial-scale=1.0001, minimum-scale=1.0001, maximum-scale=1.0001, user-scalable=no, viewport-fit=cover';
+      window.scrollTo(0, 0);
+      setTimeout(() => { meta.content = base; window.scrollTo(0, 0); busy = false; }, 350);
+    };
+    vv.addEventListener('resize', unzoom); vv.addEventListener('scroll', unzoom); setInterval(unzoom, 1500);
+  }
 }
 addEventListener('keydown', e => {
   if (isTyping(e)) return;
@@ -5943,7 +5953,15 @@ function updatePrompt() {
   const p = nearestPOI(); if (p) { RT.near = p; setPrompt('act', p._l); return; }
   if (P.mount) { RT.near = DISMOUNT; setPrompt('act', 'Get down from the horse'); return; }
   RT.near = null; const reach = weaponReach() + 1.2;
-  for (const b of BRK) if (b.alive && hyp(b.x - P.x, b.z - P.z) - b.r < reach) { setPrompt('strike', b.label); return; }
+  // street clutter: the reminder that it can be smashed only shows now and then (every few hours of game time), and stays
+  // up while you are at that crate; anything a mission wants broken is always marked
+  const now = G.day * 1440 + G.clock;
+  for (const b of BRK) if (b.alive && hyp(b.x - P.x, b.z - P.z) - b.r < reach) {
+    if (!b.clutter) { setPrompt('strike', b.label); return; }
+    if (RT.smashHint === b || now - (G.smashHintAt === undefined ? -1e9 : G.smashHintAt) > 180) { if (RT.smashHint !== b) { RT.smashHint = b; G.smashHintAt = now; } setPrompt('strike', b.label); return; }
+    continue;
+  }
+  if (RT.smashHint && (!RT.smashHint.alive || hyp(RT.smashHint.x - P.x, RT.smashHint.z - P.z) - RT.smashHint.r > reach + 1)) RT.smashHint = null;
   for (const a of AG) if (a.kind === 'sol' && a.unit === 'garde' && a.hostile && a.dp < 15 && a.down <= 0) { setPrompt('rally', 'Call on the Gardes Françaises to join the people'); return; }
   if (G.ammo > 0 && RT.towerFire) { setPrompt('strike', 'Fire at the towers (' + G.ammo + ' cartridges)'); return; }
   if (RT.mission && RT.mission.id === 'bastille' && RT.rallyHook) { setPrompt('rally', 'Calm the crowd'); return; }
