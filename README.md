@@ -26,7 +26,7 @@ It is meant as **homework or a supplement**, not a lesson by itself: there is a 
 
 ## How it plays
 
-- **Bread.** A loaf costs 14 sous on July 10 and 11, then 16, 18 and 20. Honest work (the cabinetmaker's bench, the flour barges, the printer's press) pays 10–13 sous for a whole day, so wages alone never quite cover it. Smuggling wine past the customs wall pays more; so does the street. Three hungry nights and the household is turned out.
+- **Bread.** A loaf costs 14 sous on July 10 and 11, then 16, 18 and 20. Honest work (the cabinetmaker's bench, the flour barges, the printer's press) pays 10–13 sous for a whole day at first, and less as the city seizes up. Smuggling wine past the customs wall pays more; so does the street. Three hungry nights and the household is turned out.
 - **Aura** (the gold bar) is how far the street trusts you. It decides how many people follow you when you rally them. It grows when you work beside your neighbours, share bread, read the news aloud and stand up for people. **Strike a neighbour and it collapses and your crowd walks away**, so beating people up is a dead end. Several key events (the barrière, Saint-Lazare, the Abbaye) need a crowd.
 - **Heat** (the fleurs-de-lis) is the garrison's interest in you: the Watch, then the Gardes Françaises (who may come over to your side if you rally them), the Royal-Allemand cavalry (they can't follow you into narrow lanes), and finally the Swiss Guards. You lose them by breaking line of sight, hiding in alleys, or lying low in a tavern. A large armed crowd fights soldiers alongside you, and makes most of them lose their nerve.
 
@@ -37,7 +37,7 @@ You are living in a city in the middle of a revolution, and you choose how much 
 - **Compulsory:** bread every night; the news of Necker's dismissal on July 12 (it reaches you wherever you are); and the Bastille on July 14 (by late afternoon the whole Faubourg carries you there).
 - **Optional:** the procession and the cavalry charge, burning the barrière, Saint-Lazare, and the Invalides. For each, Toinot, a 13-year-old apprentice from your stair, runs up with the news. You can go with him, go and send him home, or both stay out of it. Skipped events still happen; you can watch the smoke from the towers of Notre-Dame, or hear the guns from across the city.
 - **Toinot** follows you to the Bastille whatever you chose before. If you took him along to three or four of the optional events, he is wounded there.
-- **Or keep your head down:** piecework at the timber yard (2 sous a load, up to 5 loads a day), favours for neighbours, pamphlets.
+- **Or keep your head down:** piecework at the timber yard (1 sou a load, about 1½ hours each, up to 5 a day), favours for neighbours, pamphlets. Honest work is deliberately a losing game: wages fall as bread rises (the barges, the press and the timber trade all slow down as Paris seizes up). A dawn-to-dusk honest day covers the loaf on July 10–11, falls short from July 12, and pays a quarter of the loaf on July 14.
 
 ## The five days
 

@@ -3435,6 +3435,7 @@ const ST_ = {
 function crowdSmash(dt) {            // a crowd makes short work of a door
   for (const b of BRK) { if (!b.alive || !b.crowd) continue; const n = crowdNear(b.x, b.z, 10); if (n < 2) continue; b.acc = (b.acc || 0) + n * .2 * dt; if (b.acc >= 1) { b.acc = 0; hitBreakable(b, 1); } }
 }
+const BARGE_PAY = [12, 12, 10, 8, 0], PRESS_PAY = [10, 10, 8, 7, 0];
 function gigDone(id, pay, cat, mins, auraGain, text) { G.gigs[id] = 1; G.st.gigCount++; passTime(mins); if (pay) addSous(pay, cat, text); if (auraGain) addAura(auraGain, null, true); UI.dirty = true; save(); }
 function mis(a) { a.mis = true; a.keep = true; return a; }
 function travel(html, x, z, h, mins, after) {
@@ -3459,16 +3460,16 @@ function gigAtelier() {
 }
 function gigBarge() {
   startMission({ id: 'barge', title: 'Seine Barge Unloading', steps: [
-    ST_.say([['Thibault, barge master', 'Flour from the mills of Corbeil, and the bakers screaming for it. Four sacks to the granary door, twelve sous — and mind the plank.'], ['Thibault', 'Funny thing, citizen. You will carry enough flour today for a thousand loaves. Tonight you will be lucky to afford one.']]),
+    ST_.say([['Thibault, barge master', 'Flour from the mills of Corbeil, and the bakers screaming for it. Four sacks to the granary door, ' + BARGE_PAY[G.day] + ' sous — and mind the plank.' + (G.day >= 2 ? ' Less than last week, I know. Half the barges are stuck at the barrières and the merchants are holding back.' : '')], ['Thibault', 'Funny thing, citizen. You will carry enough flour today for a thousand loaves. Tonight you will be lucky to afford one.']]),
     ST_.carry('Carry flour sacks from the barge to the granary', LOC.barge, LOC.grenier, 4, 'sack', { spd: 4.2 })
-  ], onDone: () => { gigDone('barge', 12, 'honest', 360, 2, 'a day unloading the flour barge'); deed('Unloaded a flour barge at the Port au Blé (12 sous)'); } });
+  ], onDone: () => { gigDone('barge', BARGE_PAY[G.day], 'honest', 360, 2, 'a day unloading the flour barge'); deed('Unloaded a flour barge at the Port au Blé (' + BARGE_PAY[G.day] + ' sous)'); } });
 }
 function gigPress() {
   startMission({ id: 'press', title: 'The Hand-Press', steps: [
     ST_.say([['Citizen Brune, printer', 'Ink the forme, lay the sheet, pull the bar. Two hundred and fifty pulls an hour, until evening, if you want your wage.'], ['Brune', 'Do you know why every printer in Paris wants a shop here? The Palais-Royal belongs to the Duke of Orléans. The police may not set foot in it. Here, we print what we please.']]),
     ST_.mini('Pull the bar of the press', 'Pull!', 10, { speed: 1.3, onHit: () => { SFX.door(); } })
   ], onDone: m => {
-    const pay = 10 + Math.min(3, Math.floor(m.q.perfect / 2)); gigDone('press', pay, 'honest', 380, 2, 'a day at the press'); G.pamphlet++;
+    const pay = PRESS_PAY[G.day] + Math.min(G.day >= 2 ? 1 : 3, Math.floor(m.q.perfect / 2)); if (G.day >= 2) toast('Brune pays less than last week: “Everyone prints now, and half of it is pasted up for nothing.”', '', 'wage'); gigDone('press', pay, 'honest', 380, 2, 'a day at the press'); G.pamphlet++;
     deed('Worked the press at the Palais-Royal (' + pay + ' sous)'); toast('Brune lets you keep a pamphlet. People in the Faubourg would hear it read — try the fountain.', '');
   } });
 }
@@ -3840,8 +3841,8 @@ function storyBeat() {
 function objectiveMarker() { const m = RT.mission; if (m) return m.mark; const b = RT.beat; return b && b.at ? [b.at[0], b.at[1], 2.4] : null; }
 const SIDE = [
   { id: 'atelier', title: 'The Cabinetmaker’s Shift', where: 'Dubois workshop, Faubourg', what: 'A day\u2019s work at the bench, hired before 10 am. +11 sous.', st: () => G.day >= 2 ? 'closed' : G.gigs.atelier ? 'today' : hour() >= 10 ? 'late' : 'open' },
-  { id: 'barge', title: 'Seine Barge Unloading', where: 'Port au Blé, Place de Grève', what: 'A day carrying flour sacks, hired before 10:30 am. +12 sous.', st: () => G.day >= 4 ? 'closed' : G.gigs.barge ? 'today' : hour() >= 10.5 ? 'late' : 'open' },
-  { id: 'press', title: 'The Hand-Press', where: 'Print shop, Palais-Royal', what: 'A day pulling the bar, hired 8 am to noon. +10–13 sous and a pamphlet.', st: () => G.day >= 4 ? 'closed' : G.gigs.press ? 'today' : (hour() < 8 || hour() >= 12) ? 'late' : 'open' },
+  { id: 'barge', title: 'Seine Barge Unloading', where: 'Port au Blé, Place de Grève', get what() { return 'A day carrying flour sacks, hired before 10:30 am. +' + BARGE_PAY[G.day] + ' sous.'; }, st: () => G.day >= 4 ? 'closed' : G.gigs.barge ? 'today' : hour() >= 10.5 ? 'late' : 'open' },
+  { id: 'press', title: 'The Hand-Press', where: 'Print shop, Palais-Royal', get what() { return 'A day pulling the bar, hired 8 am to noon. +' + PRESS_PAY[G.day] + '–' + (PRESS_PAY[G.day] + (G.day >= 2 ? 1 : 3)) + ' sous and a pamphlet.'; }, st: () => G.day >= 4 ? 'closed' : G.gigs.press ? 'today' : (hour() < 8 || hour() >= 12) ? 'late' : 'open' },
   { id: 'water', title: 'The Water-Carrier’s Yoke', where: 'Mère Catherine, rue de Charonne', what: 'Carry water for a neighbour. +Aura.', st: () => G.gigs.water ? 'today' : hour() >= 20 ? 'late' : 'open' },
   { id: 'news', title: 'Read the News Aloud', where: 'Trogneux fountain, Faubourg', what: 'Needs a pamphlet from the Palais-Royal. +Aura.', st: () => G.gigs.news ? 'today' : G.pamphlet > 0 ? 'open' : 'need' },
   { id: 'share', title: 'Bread for the Widow', where: 'Widow Tessier, by the fountain', what: 'Give away a loaf you can hardly spare. +Aura.', st: () => G.gigs.share ? 'today' : G.loaves > 0 ? 'open' : 'need' },
@@ -3860,7 +3861,7 @@ SIDE.push(
   { id: 'posters', title: 'Down with the Royal Notices', where: 'Printed ordinances pasted on corner walls', what: 'Tear them down for Aura — out of sight of the Watch.', st: () => (G.gigs.posters || 0) >= 4 ? 'today' : 'open' },
   { id: 'horse', title: 'A Horse for Hire', where: 'Livery posts on the main streets', what: '2 sous for the day. Much faster across Paris.', st: () => 'open' });
 SIDE.push(
-  { id: 'piece', title: 'Hauling for Lacroix', where: 'The timber yard behind the Dubois workshop', what: 'Piecework, any day: 2 sous a load, up to 5 loads.', st: () => (G.gigs.piece || 0) >= 5 ? 'today' : (hour() < 6 || hour() > 19.5) ? 'late' : 'open' },
+  { id: 'piece', title: 'Hauling for Lacroix', where: 'The timber yard behind the Dubois workshop', what: 'Piecework, any day: 1 sou a load (about 1½ hours each), up to 5 loads.', st: () => (G.gigs.piece || 0) >= 5 ? 'today' : (hour() < 6 || hour() > 19.5) ? 'late' : 'open' },
   { id: 'tower', title: 'The Towers of Notre-Dame', where: 'The quay below the Hôtel de Ville', what: 'Climb up and watch Paris from above — and the smoke of whatever is happening.', st: () => (hour() < 6 || hour() > 21.5) ? 'late' : 'open' });
 const sideSt = id => SIDE.find(s => s.id === id).st();
 function taskListHTML() {
@@ -3879,11 +3880,11 @@ function setupPOIs() {
   poi({ x: LOC.mother[0], z: LOC.mother[1], r: 2.4, label: () => (noM() && (hour() < 9 || hour() > 18.5)) ? 'Talk to your mother' : null, use: () => { const lf = G.loaves + G.flour; talk([['Marguerite', lf ? 'You have bread! Bring it up, my son, bring it up.' : hour() > 18 ? 'Nothing? …Then we will manage. We have managed before.' : G.sous >= DAYS[G.day].price ? 'You have the price of a loaf in your purse. Go to Lebrun before he sells out.' : 'A loaf is ' + DAYS[G.day].price + ' sous and you have ' + G.sous + '. I do not ask how you find the rest. Only come home.']]); } });
   poi({ x: LOC.atelier[0], z: LOC.atelier[1], mk: 'gig', map: 'Workshop: a day\u2019s work (+11)', show: () => sideSt('atelier') === 'open', label: () => { if (RT.mission) return null; return sideSt('atelier') === 'open' ? 'Work the day for Maître Dubois (+11 sous)' : 'Talk to Maître Dubois'; },
     use: () => { const s = sideSt('atelier'); if (s === 'open') gigAtelier(); else talk([['Maître Dubois', G.day === 2 ? 'It is Sunday, Jean-Baptiste. The shop is shut — and the way orders are, it may as well stay shut on Monday.' : G.day >= 3 ? 'No work. The district has called out every man, and I have locked up the tools. God knows when anyone will order a commode again.' : s === 'today' ? 'That is all the work I have. Nobody is buying furniture; the gentry are frightened and the rest are hungry.' : 'The day\u2019s work was given out hours ago. Come at first light — I take on hands before ten.']]); } });
-  poi({ x: LOC.bargeMaster[0], z: LOC.bargeMaster[1], mk: 'gig', map: 'Barge: a day\u2019s work (+12)', show: () => sideSt('barge') === 'open', label: () => RT.mission || G.day >= 4 ? null : sideSt('barge') === 'open' ? 'Unload the flour barge for the day (+12 sous)' : 'Talk to the barge master',
+  poi({ x: LOC.bargeMaster[0], z: LOC.bargeMaster[1], mk: 'gig', map: 'Barge: a day\u2019s work (+12)', show: () => sideSt('barge') === 'open', label: () => RT.mission || G.day >= 4 ? null : sideSt('barge') === 'open' ? 'Unload the flour barge for the day (+' + BARGE_PAY[G.day] + ' sous)' : 'Talk to the barge master',
     use: () => { const s = sideSt('barge'); if (s === 'open') gigBarge(); else talk([['Thibault, barge master', s === 'today' ? 'You have done your share, joiner. Leave some sacks for the next hungry man.' : 'The gang was hired at dawn, joiner. Be on the quay before half past ten tomorrow.']]); } });
   poi({ x: LOC.printer[0], z: LOC.printer[1], mk: 'gig', map: 'Print shop: press work', show: () => sideSt('press') === 'open' || sideSt('pressrun') === 'open', label: () => RT.mission || G.day >= 4 ? null : 'Talk to Brune the printer',
     use: () => { const a = sideSt('press'), b = sideSt('pressrun'); talk([['Citizen Brune', a === 'open' || b === 'open' ? 'You have the shoulders for the bar. What will it be?' : 'Nothing for you now, citizen. Come back in working hours.', [
-      { t: 'Work the day on the press (+10 to 13 sous)', sub: a === 'open' ? 'Honest work — it will take most of the day.' : a === 'today' ? 'You have done your day\u2019s work here.' : 'He hires pressmen between eight and noon.', off: a !== 'open', fn: gigPress },
+      { t: 'Work the day on the press (+' + PRESS_PAY[G.day] + ' to ' + (PRESS_PAY[G.day] + (G.day >= 2 ? 1 : 3)) + ' sous)', sub: a === 'open' ? 'Honest work — it will take most of the day.' : a === 'today' ? 'You have done your day\u2019s work here.' : 'He hires pressmen between eight and noon.', off: a !== 'open', fn: gigPress },
       { t: 'Guard the shop and post the broadsides (+15 sous)', sub: b === 'open' ? 'Not strictly legal. Paris will read what you paste up.' : b === 'done' ? 'Done.' : G.day < 1 ? 'Brune does not know you well enough yet. Try tomorrow.' : 'Not at this hour.', off: b !== 'open', fn: gigPressRun },
       { t: 'Nothing today' }]]]); } });
   poi({ x: LOC.catherine[0], z: LOC.catherine[1], r: 2.5, mk: 'gig', map: 'Mère Catherine: water', show: () => sideSt('water') === 'open', label: () => RT.mission ? null : sideSt('water') === 'open' ? 'Offer to fetch water for Mère Catherine' : 'Talk to Mère Catherine', use: () => { if (sideSt('water') === 'open') gigWater(); else talk([['Mère Catherine', 'The buckets are full, bless you. Go and earn your bread.']]); } });
@@ -4079,9 +4080,9 @@ function towerCamera(dt) {
 function pieceworkMission() {
   const drop = NAV.nearestFree(283, 41) || [283, 41];
   startMission({ id: 'piece', title: 'Hauling for Lacroix', steps: [
-    ST_.say([['Lacroix, timber merchant', pick(['Two sous a load, joiner: three planks to the cart by the workshop.', 'The world may be ending, but the Faubourg still needs oak. Two sous a load.', 'Back again? Three planks, two sous. My back thanks you.'])]]),
+    ST_.say([['Lacroix, timber merchant', G.day >= 2 ? pick(['Still a sou a load, joiner. Bread is ' + DAYS[G.day].price + ' and I know it — but nobody is ordering furniture in a week like this.', 'One sou. The carters won\u2019t come through the barrières, the shops are shut. I can\u2019t pay what I don\u2019t take in.']) : pick(['A sou a load, joiner: three planks to the cart by the workshop. Mind your back.', 'The world may be ending, but the Faubourg still needs oak. A sou a load.'])]]),
     ST_.carry('Haul planks from the timber pile to the cart', LOC.timber, drop, 3, 'plank', { spd: 4.5 })
-  ], onDone: () => { G.gigs.piece = (G.gigs.piece || 0) + 1; passTime(70); addSous(2, 'honest', 'a load hauled'); if (G.gigs.piece === 1) deed('Hauled timber by the load at Lacroix’s yard'); save(); } });
+  ], onDone: () => { G.gigs.piece = (G.gigs.piece || 0) + 1; passTime(85); addSous(1, 'honest', 'a load hauled'); if (G.gigs.piece === 1) deed('Hauled timber by the load at Lacroix’s yard'); save(); } });
 }
 
 /* ---- the frame ---- */
@@ -4131,8 +4132,8 @@ function setupChoices() {
   poi({ x: t[0], z: t[1], r: 3, mk: 'gig', map: 'Notre-Dame: the lookout', show: () => hour() > 6 && hour() < 21.5, label: () => (!RT.mission && hour() > 6 && hour() < 21.5) ? 'Cross to the Cité and climb the towers of Notre-Dame' : null, use: towerView });
   const lp = NAV.nearestFree(293.5, 48.5) || [293.5, 48.5];
   fixture(lp[0], lp[1], -1.2, () => mkNpc('Lacroix, timber merchant', lp[0], lp[1], -1.2, Object.assign(outfit('artisan'), { top: K(0x5a4030), hat: 5, hatC: K(0x3a2a1c) })), () => hour() > 6 && hour() < 19.6);
-  poi({ x: lp[0], z: lp[1], r: 2.6, mk: 'gig', map: 'Timber yard: piecework (+2 a load)', show: () => (G.gigs.piece || 0) < 5 && hour() > 6 && hour() < 19.5,
-    label: () => RT.mission || hour() < 6 || hour() > 19.5 ? null : (G.gigs.piece || 0) < 5 ? 'Haul timber for Lacroix — 2 sous a load (' + (G.gigs.piece || 0) + '/5 today)' : 'Talk to Lacroix',
+  poi({ x: lp[0], z: lp[1], r: 2.6, mk: 'gig', map: 'Timber yard: piecework (+1 a load)', show: () => (G.gigs.piece || 0) < 5 && hour() > 6 && hour() < 19.5,
+    label: () => RT.mission || hour() < 6 || hour() > 19.5 ? null : (G.gigs.piece || 0) < 5 ? 'Haul timber for Lacroix — 1 sou a load (' + (G.gigs.piece || 0) + '/5 today)' : 'Talk to Lacroix',
     use: () => { if ((G.gigs.piece || 0) < 5) pieceworkMission(); else talk([['Lacroix, timber merchant', 'That is all the hauling there is today, joiner. Come back tomorrow.']]); } });
 }
 function participationText() {
