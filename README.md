@@ -85,6 +85,11 @@ Between jobs there is a whole city to poke at:
   - Cast from any quay or bridge, strike when the float goes under, and sell the catch to the fishwives at Les Halles.
   - Fish are priced in liards (a quarter of a sou), so a dawn-to-dusk day on the river earns about half a loaf: honest, patient, and not enough.
   - Fishing rights on the Seine belonged to the Crown, but nobody chased a poor man with a line.
+- **Boating:**
+  - The boatman at the Port Saint-Paul hires out a *bachot*, a little flat-bottomed boat, for 2 sous a day.
+  - Scull it from the stern (steer as you walk; the current carries you downstream), fish from it, and step ashore at any quay or on the Cité.
+  - The bridges' arches are too dangerous for a bachot, and customs men watch the river at the city's edge.
+  - On the water you'll pass firewood rafts drifting down from the Morvan, a fisherman casting his net, and washerwomen beating linen on a floating wash-house near the Pont-Neuf.
 - **Listening:** neighbours chatting in the street trade the day's news and rumours as you pass, and old folk on their doorsteps remember worse times. The rumours are drawn from what actually happened, and what people believed, that week.
 - **Shows:**
   - a Polichinelle puppet booth at the Palais-Royal and another on the Boulevard du Temple;

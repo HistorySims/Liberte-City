@@ -2098,7 +2098,8 @@ function drawPerson(a) {
   let ra = -sw * .6, la = sw * .6, rb = -.42 - Math.max(0, -sw) * .3, lb = -.42 - Math.max(0, sw) * .3;
   if (!moving) { ra = -.06 + Math.sin(t * 2.1 + a.id) * .02; la = -.06; rb = lb = -.3; }
   if (sit) { ra = la = -.85; rb = lb = -.45; }
-  if (a.fishing) { ra = -.95; rb = -.5; la = -.78; lb = -.72; }                // both hands on a rod held out over the water
+  if (a.fishing) { ra = -.95; rb = -.5; la = -.78; lb = -.72; }
+  else if (a === P && P.boat) { const k = Math.sin(t * 2.6) * Math.min(1, P.boat.v / 1.2 + .1); ra = -1.05 + k * .3; la = -.85 + k * .3; rb = lb = -.55; }   // working the stern oar                // both hands on a rod held out over the water
   if (a.chat && !moving) {                                                     // two neighbours take turns talking with their hands
     const speak = ((t / 2.6) | 0) % 2 === (a.id < a.chat.id ? 0 : 1);
     if (speak) { ra = -.55 + Math.sin(t * 2.2 + a.id) * .25; rb = -1.1 + Math.sin(t * 5.3 + a.id) * .35; la = -.25; lb = -.55; } else if (!sit) { ra = la = .12; rb = lb = -.25; }
@@ -2642,7 +2643,8 @@ function updatePlayer(dt) {
   if (P.aimT > 0) P.aimT -= dt;
   P.x += P.kx * dt; P.z += P.kz * dt; P.kx *= Math.pow(.02, dt); P.kz *= Math.pow(.02, dt);
   let moving = false;
-  if (P.down > 0) { P.down -= dt; P.fall = Math.min(1, P.fall + dt * 6); P.amp = 0; P.speed = 0; }
+  if (P.boat) { boatControl(dt); moving = P.speed > .3; }                  // afloat: the boat moves, not his feet
+  else if (P.down > 0) { P.down -= dt; P.fall = Math.min(1, P.fall + dt * 6); P.amp = 0; P.speed = 0; }
   else {
     P.fall = Math.max(0, P.fall - dt * 3.5);
     const mx = IN.mx, my = IN.my, mag = Math.min(1, hyp(mx, my));
@@ -2662,7 +2664,7 @@ function updatePlayer(dt) {
   }
   if (!moving || !IN.sprint) { P.stWait -= dt; if (P.stWait <= 0) P.st = Math.min(100, P.st + 14 * dt); }
   P.regenWait = (P.regenWait || 0) - dt; if (P.regenWait <= 0 && P.hp < 100 && P.hp > 0) P.hp = Math.min(100, P.hp + 2.5 * dt);
-  const r = COL.resolve(P.x, P.z, P.mount ? .8 : .45); P.x = r.x; P.z = r.z; clampWorld(P);
+  if (!P.boat) { const r = COL.resolve(P.x, P.z, P.mount ? .8 : .45); P.x = r.x; P.z = r.z; clampWorld(P); }
   P.cock = G.cock; P.prop = G.flags.armed ? PROP.musket : G.weapon ? PROP.pike : PROP.club; P.aim = P.aimT > 0;
 }
 function updateCamera(dt) {
@@ -2676,7 +2678,7 @@ function updateCamera(dt) {
   CAM.manual -= dt;
   if (CAM.manual <= 0 && P.speed > .5) { const df = angDiff(CAM.yaw, P.h + Math.PI); CAM.yaw += Math.sin(df) * Math.min(1, P.speed / 6) * 2.1 * dt; }
   // in a narrow lane the camera drops in close and low and widens, so the houses lean in overhead
-  const cl = NAV.clear[NAV.idx(P.x, P.z)], laneT = cl <= 1 ? 1 : cl === 2 ? .45 : 0;
+  const cl = P.boat ? 9 : NAV.clear[NAV.idx(P.x, P.z)], laneT = cl <= 1 ? 1 : cl === 2 ? .45 : 0;   // (the river is not a narrow lane)
   CAM.lane += (laneT - CAM.lane) * Math.min(1, dt * 1.6); const LN = CAM.lane, dist = CAM.dist * (1 - .4 * LN);
   const fov = 56 + 8 * LN; if (Math.abs(R.cam.fov - fov) > .05) { R.cam.fov = fov; R.cam.updateProjectionMatrix(); R.pU.uScale.value = R.h * R.pr / (2 * Math.tan(fov * Math.PI / 360)); }
   // pull the camera in when a building stands between it and Jean-Baptiste
@@ -2710,7 +2712,7 @@ function newGame() {
     snap: { honest: 0, shadow: 0, street: 0, spent: 0, aura: 10 }
   };
 }
-function save() { if (!G || G.ended) return; G.x = P.x; G.z = P.z; G.h = P.h; G.hp = P.hp; store.set(SAVE_KEY, JSON.stringify(G)); }
+function save() { if (!G || G.ended) return; const sh = P.boat && BOAT.shore && (NAV.nearestFree(BOAT.shore[0], BOAT.shore[1]) || BOAT.shore); G.x = sh ? sh[0] : P.x; G.z = sh ? sh[1] : P.z; G.h = P.h; /* never saved standing in the river */ G.hp = P.hp; store.set(SAVE_KEY, JSON.stringify(G)); }
 function loadSave() { try { const s = JSON.parse(store.get(SAVE_KEY)); if (s && s.v === 1 && s.st && !s.ended) return s; } catch (e) { } return null; }
 const hour = () => G.clock / 60;
 function clockLabel() {
@@ -3163,7 +3165,7 @@ function updateHeat(dt) {
 }
 
 /* ---- the day ---- */
-function placeAt(x, z, h) { P.x = x; P.z = z; if (h !== undefined) P.h = h; P.kx = P.kz = 0; P.down = 0; P.fall = 0; snapCamera(); RT.flowT = 0; }
+function placeAt(x, z, h) { if (P.boat) { P.boat = null; P.y = 0; } P.x = x; P.z = z; if (h !== undefined) P.h = h; P.kx = P.kz = 0; P.down = 0; P.fall = 0; snapCamera(); RT.flowT = 0; }
 function applyDay() {
   // barrières that burned without you
   if (G.day >= 3) for (const k in W.barr) G.flags['burn_' + k] = G.flags['burn_' + k] || 1;
@@ -3445,7 +3447,7 @@ function setupStreet() {
 function resetStreet() {
   for (const b of CLUTTER) { b.alive = true; b.hp = b.max; b.ccol.off = false; BRK.push(b); }
   for (const p of POSTERS) p.torn = false;
-  RT.fav = null; RT.favT = 20; RT.myHorse = null; P.mount = 0; resetLittle(); resetTalk(); resetFish();
+  RT.fav = null; RT.favT = 20; RT.myHorse = null; P.mount = 0; resetLittle(); resetTalk(); resetFish(); resetBoat();
 }
 
 /* ---- horses ---- */
@@ -4618,7 +4620,7 @@ function biteWait() { return rnd(18, 44) * (1 + .12 * G.day); }               //
 
 function startFish() {
   const w = waterDir(P.x, P.z); if (!w) return;
-  FISH.on = true; P.fishing = true; P.h = w[0]; FISH.h = w[0]; CAM.yaw = P.h + Math.PI;
+  FISH.on = true; P.fishing = true; if (P.boat) w[0] = P.boat.h; P.h = w[0]; FISH.h = w[0]; CAM.yaw = P.h + Math.PI;   // from a boat, over the bow
   let fd = w[1] + 1; while (fd > 2 && !isWater(P.x + Math.sin(w[0]) * fd, P.z + Math.cos(w[0]) * fd, .3)) fd -= .3; FISH.fd = Math.min(4.4, fd);
   FISH.next = G.clock + biteWait(); FISH.bite = 0; FISH.nib = 0; FISH.tug = .4;
   SFX.swing(); setTimeout(() => SFX.plop(), 450);
@@ -4627,7 +4629,8 @@ function startFish() {
 function stopFish(msg) { FISH.on = false; P.fishing = false; FISH.bite = 0; if (msg) toast(msg, '', 'fish'); }
 function landFish() {
   FISH.bite = 0; FISH.tug = .6; FISH.next = G.clock + biteWait();
-  let r = rnd(CATCH_W), c = CATCH[0]; for (const f of CATCH) { r -= f[1]; if (r <= 0) { c = f; break; } }
+  const roll = () => { let r = rnd(CATCH_W); for (const f of CATCH) { r -= f[1]; if (r <= 0) return f; } return CATCH[0]; };
+  let c = roll(); if (P.boat && c[2] <= 1 && rnd() < .3) c = roll();          // out in the stream the fish run a little bigger
   const fx = P.x + Math.sin(FISH.h) * FISH.fd, fz = P.z + Math.cos(FISH.h) * FISH.fd; splashFX(fx, fz, 7); SFX.splash(.4);
   if (!c[2]) { toast(c[3], '', 'fish'); return; }
   const cr = creel(); if (cr.length >= CREEL_MAX) { toast('Your creel is full. Sell the catch at the Halle before you keep any more.', '', 'fish'); return; }
@@ -4660,15 +4663,16 @@ function updFish(dt) {
   if (G.clock >= FISH.next) { FISH.bite = 1.1; FISH.nib = 0; SFX.plop(); const fx = P.x + Math.sin(FISH.h) * FISH.fd, fz = P.z + Math.cos(FISH.h) * FISH.fd; splashFX(fx, fz, 4); }
 }
 // a rod held out over the water, the line, and a red-capped cork float
-function drawRod(x, z, h, fd, dip, tug) {
-  const B = R.B, c = Math.cos(h), s = Math.sin(h), ang = -.96 + tug * .5, ty = 1.1 + 2.6 * Math.cos(ang), tz = .35 - 2.6 * Math.sin(ang);
-  B.part(x, 0, z, c, s, 0, .2, 1.1, .35, ang, 1.3, .035, 2.6, .035, cRod);
+function drawRod(x, z, h, fd, dip, tug, y0) {          // y0: standing in a boat
+  y0 = y0 || 0;
+  const B = R.B, c = Math.cos(h), s = Math.sin(h), ang = -.96 + tug * .5, ty = y0 + 1.1 + 2.6 * Math.cos(ang), tz = .35 - 2.6 * Math.sin(ang);
+  B.part(x, 0, z, c, s, 0, .2, y0 + 1.1, .35, ang, 1.3, .035, 2.6, .035, cRod);
   const fy = .09 + Math.sin(RT.time * 2.2 + x) * .015 - dip, dy = ty - fy, dz = tz - fd, L = hyp(dy, dz);
   B.part(x, 0, z, c, s, 0, .2, fy, fd, Math.atan2(-dz, dy), L / 2, .012, L, .012, cLine);
   B.part(x, 0, z, c, s, 0, .2, fy, fd, 0, 0, .06, .05, .06, COLS.white); B.part(x, 0, z, c, s, 0, .2, fy + .04, fd, 0, 0, .05, .04, .05, cFloatR);
 }
 function drawFish() {
-  if (FISH.on) drawRod(P.x, P.z, P.h, FISH.fd, FISH.bite > 0 ? .1 : FISH.nib > 0 ? Math.abs(Math.sin(RT.time * 30)) * .03 : 0, FISH.tug);
+  if (FISH.on) drawRod(P.x, P.z, P.h, FISH.fd, FISH.bite > 0 ? .1 : FISH.nib > 0 ? Math.abs(Math.sin(RT.time * 30)) * .03 : 0, FISH.tug, P.y);
   for (const a of ANGLERS) { const g = a.fix.a; if (g && !g.dead && g.dp < 70) drawRod(g.x, g.z, g.h, a.fd, (g.tug || 0) > .3 ? .06 : 0, g.tug || 0); }
 }
 // the fishwives of the Halle: they buy anything with fins, and tell you what they think of it
@@ -4716,6 +4720,190 @@ function setupFish() {
   }
 }
 function resetFish() { stopFish(); const cr = G.creel; if (cr && cr.length && G.creelDay !== G.day) { G.creel = []; setTimeout(() => toast('Yesterday’s fish has gone bad in the creel.', '', 'fish'), 2500); } }
+/* ============ ON THE RIVER ============
+   The Seine was the city's busiest street: barges unloading flour, wine and hay at the ports along the quays, firewood
+   floated down from the Morvan in huge rafts, washerwomen beating linen on floating wash-houses, ferrymen rowing people
+   across where there was no bridge. Boatmen hired out little flat-bottomed bachots, worked standing at the stern
+   with a single oar. Here you can hire one for the day, scull it about, fish from it, and step ashore at any quay. */
+
+const BOAT = { mine: null, dock: null, shore: null, msgT: 0 }, RIVERLIFE = [];
+const cHull = K(0x54402c), cHullS = K(0x6a5238), cThwart = K(0x7a6040), cOar = K(0xa08058), cLog = K(0x6e5a40), cLogEnd = K(0xb09a72), cRoof = K(0x8a7a60), cLinen = K(0xeee8dc);
+let BPOI = null, APOI = null, HPOI = null, CITY_X0 = -400, CITY_X1 = 400;
+
+function boatFits(x, z, h) {               // bow, waist and stern all on open water, inside the city
+  const s = Math.sin(h) * 1.7, c = Math.cos(h) * 1.7;
+  return isWater(x, z, .7) && isWater(x + s, z + c, .5) && isWater(x - s, z - c, .5) && x > CITY_X0 && x < CITY_X1;
+}
+function blockedWhy(x, z) {
+  if (x <= CITY_X0 || x >= CITY_X1) return 'The customs men watch the river where it leaves the city. Better turn back.';
+  for (const b of BRIDGES) if (Math.abs(x - b.x) < b.w / 2 + 3.5) return 'You cannot shoot the ' + b.name + ' in a bachot: the current under the arches would have you over.';
+  return null;
+}
+// where a man could step ashore from here: a free spot on a quay or the Cité within a stride or two
+function shoreNear(x, z) {
+  for (const r of [1.6, 2.4, 3.2, 4, 4.8]) for (let k = 0; k < 16; k++) { const a = k / 16 * TAU, px = x + Math.sin(a) * r, pz = z + Math.cos(a) * r; if (NAV.free(px, pz) && !isWater(px, pz, -1) && insideWalls(px, pz)) return [px, pz]; }
+  return null;
+}
+function boardBoat() {
+  const B = BOAT.mine; if (!B) return;
+  BOAT.shore = [P.x, P.z]; P.boat = B; B.v = 0; P.mount = 0; if (FISH.on) stopFish();
+  placeOnBoat(B); CAM.yaw = B.h + Math.PI; SFX.wood();
+  if (!G.flags.boatTip) { G.flags.boatTip = 1; toast('Steer as you would walk; the current carries you downstream. Press ' + keyName('act') + ' near a quay to step ashore.', '', 'boat'); }
+}
+function leaveBoat(at) {
+  const B = P.boat; if (!B) return; P.boat = null; P.y = 0; B.v = 0;
+  const p = at || shoreNear(P.x, P.z) || shoreNear(B.x, B.z) || BOAT.shore || [BOAT.dock[3], BOAT.dock[4]];
+  P.x = p[0]; P.z = p[1]; P.speed = 0; SFX.wood();
+}
+function placeOnBoat(B) { P.x = B.x - Math.sin(B.h) * 1.15; P.z = B.z - Math.cos(B.h) * 1.15; P.h = B.h; P.y = .14 + Math.sin(RT.time * 1.7 + B.x) * .02; }
+// sculling: the boat turns toward the stick and pushes on; the current takes it down toward the sea
+function boatControl(dt) {
+  const B = P.boat, mag = Math.min(1, hyp(IN.mx, IN.my));
+  if (mag > .08 && !RT.freeze && !FISH.on) {
+    const fx = -Math.sin(CAM.yaw), fz = -Math.cos(CAM.yaw), rx = Math.cos(CAM.yaw), rz = -Math.sin(CAM.yaw);
+    const wx = fx * -IN.my + rx * IN.mx, wz = fz * -IN.my + rz * IN.mx, want = Math.atan2(wx, wz), df = angDiff(B.h, want);
+    const nh = B.h + clamp(df, -1.5 * dt, 1.5 * dt); if (boatFits(B.x, B.z, nh)) B.h = nh;
+    const top = (IN.sprint && P.st > 1 ? 3.4 : 2.5) * mag; if (IN.sprint) { P.st = Math.max(0, P.st - 8 * dt); P.stWait = .7; }
+    B.v += (top * Math.max(0, Math.cos(df)) - B.v) * Math.min(1, dt * .9);
+    if ((B.stroke = (B.stroke || 0) - dt) <= 0) { B.stroke = .55; SFX.splosh(.25); }
+  } else B.v *= Math.pow(.45, dt);
+  const cur = .22;                                                          // the Seine flows west through Paris
+  const mx = Math.sin(B.h) * B.v * dt - cur * dt, mz = Math.cos(B.h) * B.v * dt; let moved = false;
+  for (const tn of [0, .35, -.35, .8, -.8, 1.3, -1.3]) {                // glance off the bank rather than stick to it
+    const c = Math.cos(tn), s = Math.sin(tn), k = tn ? .7 : 1, nx = B.x + (mx * c + mz * s) * k, nz = B.z + (-mx * s + mz * c) * k;
+    if (boatFits(nx, nz, B.h)) { B.x = nx; B.z = nz; moved = true; if (tn) B.v *= Math.pow(.55, dt); break; }
+  }
+  if (!moved) {
+    const why = blockedWhy(B.x + Math.sin(B.h) * 3, B.z + Math.cos(B.h) * 3); if (why && RT.time > BOAT.msgT) { BOAT.msgT = RT.time + 6; toast(why, '', 'boat'); }
+    if (B.v > 1.2) SFX.thump(.4); B.v *= .3;
+  }
+  placeOnBoat(B); P.speed = B.v; P.amp = 0;
+  if (B.v > .6 && (B.wakeT = (B.wakeT || 0) - dt) <= 0) { B.wakeT = .18; FX.spawn(B.x - Math.sin(B.h) * 1.9 + rnd(-.3, .3), .1, B.z - Math.cos(B.h) * 1.9 + rnd(-.3, .3), rnd(-.3, .3), rnd(.2, .5), rnd(-.3, .3), rnd(.5, .9), rnd(.1, .2), .4, .8, .84, .82, .5, false, -2); }
+}
+// a bachot: flat bottom, low sides, a raked bow, and the stern oar in its notch
+function drawBachot(x, z, h, scull) {
+  const B = R.B, c = Math.cos(h), s = Math.sin(h), y = .02 + Math.sin(RT.time * 1.7 + x) * .02, bp = Math.sin(RT.time * 1.1 + z) * .015;
+  const P_ = (ox, oy, oz, sx, sy, sz, col, ang, ly) => B.part(x, y, z, c, s, bp, ox, oy, oz, ang || 0, ly || 0, sx, sy, sz, col);
+  P_(0, .07, 0, 1.0, .08, 3.3, cHull);
+  for (const sd of [-1, 1]) P_(sd * .52, .22, 0, .07, .3, 3.45, cHullS);
+  P_(0, .14, 1.68, 1.04, .32, .07, cHullS, -.55, .12);                     // the raked bow
+  P_(0, .22, -1.74, 1.04, .3, .07, cHullS);                                // transom
+  P_(0, .3, .35, 1.0, .05, .26, cThwart);
+  const sw = Math.sin(RT.time * 2.6) * scull;
+  P_(sw * .22, .42, -1.78, .055, 2.6, .055, cOar, 2.45, 1.2);            // the scull, sweeping side to side
+}
+function drawBoats() {
+  const cx = R.cam.position.x, cz = R.cam.position.z;
+  const B = BOAT.mine; if (B && d2(B.x, B.z, cx, cz) < 14400) drawBachot(B.x, B.z, B.h, P.boat === B ? Math.min(1, B.v / 1.2) : 0);
+  if (!B && BOAT.dock && d2(BOAT.dock[0], BOAT.dock[1], cx, cz) < 14400) drawBachot(BOAT.dock[0], BOAT.dock[1], BOAT.dock[2], 0);   // tied up at the steps
+  for (const L of RIVERLIFE) if (d2(L.x, L.z, cx, cz) < 16900) L.draw(L);
+}
+
+/* ---- the river's own traffic ---- */
+function setRiverman(L, a, ox, oz, y) { const c = Math.cos(L.h), s = Math.sin(L.h); a.x = L.x + s * oz + c * ox; a.z = L.z + c * oz - s * ox; a.y = y; }
+function riverman(type, x, z, h, extra) { return mkCiv(type, x, z, Object.assign({ state: 'river', t: 9, fixed: true, keep: true, nohit: true, scripted: true, h }, extra || {})); }
+// a raft of firewood from the Morvan, drifting down to the wood ports with a raftsman on it poling
+function spawnRaft() {
+  const x = Math.min(P.x + rnd(60, 90), CITY_X1 - 8), z = rivZ(x) - rivHW(x) * .35;
+  if (!boatFits(x, z, -Math.PI / 2) || dPl(x, z) < 40) return;
+  const L = { kind: 'raft', x, z, h: -Math.PI / 2, v: .55, draw: drawRaft, t: 0 };
+  L.man = riverman('artisan', x, z, L.h); RIVERLIFE.push(L);
+}
+function drawRaft(L) {
+  const B = R.B, c = Math.cos(L.h), s = Math.sin(L.h), y = .04 + Math.sin(RT.time * .9 + L.x) * .015;
+  for (let i = 0; i < 7; i++) { const ox = (i - 3) * .5; R.Cy.part(L.x, y, L.z, c, s, Math.PI / 2, ox, .12, 0, 0, 0, .44, 9, .44, i % 2 ? cLog : K(0x7a6648)); }
+  for (const oz of [-4.2, 0, 4.2]) B.part(L.x, y, L.z, c, s, 0, 0, .34, oz, 0, 0, 3.6, .08, .12, cLogEnd);   // the withies that bind it
+  const a = L.man; if (a && !a.dead) { const k = Math.sin(RT.time * .8); B.part(a.x, a.y || 0, a.z, c, s, 0, .5, 1.2, .4, 2.6 + k * .2, 2.1, .05, 4.4, .05, COLS.wood); }   // his pole
+}
+// a fisherman anchored mid-river, casting his net
+function spawnNetter() {
+  const x = clamp(P.x + rnd(-50, 50), CITY_X0 + 20, CITY_X1 - 20), z = rivZ(x) + rnd(-.35, .35) * rivHW(x);
+  if (!boatFits(x, z, 0) || dPl(x, z) < 25) return;
+  const L = { kind: 'net', x, z, h: rnd(TAU), draw: L2 => drawBachot(L2.x, L2.z, L2.h, 0), castT: rnd(4, 9) };
+  L.man = riverman('artisan', x, z, L.h); RIVERLIFE.push(L);
+}
+// a floating wash-house moored at the quay: a roofed barge, washerwomen at its edge beating linen
+function setupWashBoat() {
+  const x = -12, z = rivZ(x) - rivHW(x) + 3.4; if (!isWater(x, z, .2)) return;
+  const L = { kind: 'wash', x, z, h: Math.PI / 2, draw: drawWash, fixed: true, women: [], beatT: 1 };
+  for (const ox of [-4.5, -1.5, 1.5, 4.5]) L.women.push(fixture(x + ox, z + 1.3, 0, () => mkCiv('woman', x + ox, z + 1.3, { state: 'idle', t: 9, sit: true, y: .32, nohit: true }), () => { const h = hour(); return G.day < 3 && h > 6 && h < 19; }));
+  RIVERLIFE.push(L);
+}
+function drawWash(L) {
+  const B = R.B, c = Math.cos(L.h), s = Math.sin(L.h), y = .02;
+  const P_ = (ox, oy, oz, sx, sy, sz, col) => B.part(L.x, y, L.z, c, s, 0, ox, oy, oz, 0, 0, sx, sy, sz, col);
+  P_(0, .12, 0, 3.6, .24, 13, cHull); for (const sd of [-1, 1]) P_(sd * 1.8, .32, 0, .1, .2, 13, cHullS);
+  for (const oz of [-6, -2, 2, 6]) for (const sd of [-1, 1]) P_(sd * 1.6, 1.4, oz, .1, 2.2, .1, COLS.wood);
+  P_(0, 2.55, 0, 3.9, .1, 13.4, cRoof);
+  for (const oz of [-5, -3, -1, 1, 3, 5]) P_(0, 1.75 + (oz % 2 ? .05 : 0), oz, .9, .6, .04, oz % 4 ? cLinen : K(0xd8d0c0));   // sheets on the line
+}
+function updRiver(dt) {
+  if (!BOAT.dock) return;
+  const nearRiv = Math.abs(P.z - rivZ(P.x)) < rivHW(P.x) + 60;
+  if ((BOAT.lifeT = (BOAT.lifeT || 3) - dt) <= 0) {
+    BOAT.lifeT = rnd(6, 12);
+    if (nearRiv && !RT.mission && G.day < 4 && R.night < .5) {
+      if (!RIVERLIFE.some(L => L.kind === 'raft')) spawnRaft();
+      if (!RIVERLIFE.some(L => L.kind === 'net')) spawnNetter();
+    }
+  }
+  for (let i = RIVERLIFE.length - 1; i >= 0; i--) {
+    const L = RIVERLIFE[i]; if (L.fixed) {
+      const w = L.women.map(f => f.a).filter(a => a && !a.dead);
+      if (w.length && dPl(L.x, L.z) < 30 && (L.beatT -= dt) <= 0) { L.beatT = rnd(.5, 1.1); const a = pick(w); a.wave = .35; SFX.thump(clamp(.5 - dPl(L.x, L.z) / 60, .1, .5)); }
+      continue;
+    }
+    const dp = dPl(L.x, L.z);
+    if (dp > 150 || RT.mission || (L.kind === 'raft' && L.stuck > 40)) { if (L.man) L.man.dead = true; RIVERLIFE.splice(i, 1); continue; }
+    if (L.kind === 'raft') {
+      const nx = L.x - L.v * dt; if (boatFits(nx, L.z, L.h) && boatFits(nx - 4.5, L.z, L.h)) L.x = nx; else L.stuck = (L.stuck || 0) + dt;   // tied up at a wood port
+      setRiverman(L, L.man, .5, -3.5, .3);
+    } else {                                                                // the netter: every so often a cast, a spread of splashes
+      setRiverman(L, L.man, 0, -1.15, .14);
+      if ((L.castT -= dt) <= 0) { L.castT = rnd(7, 13); L.man.wave = 1.2; if (dp < 60) setTimeout(() => { const fx = L.x + Math.sin(L.h) * 3.5, fz = L.z + Math.cos(L.h) * 3.5; for (let k = 0; k < 10; k++) { const a = k / 10 * TAU; splashFX(fx + Math.sin(a) * 1.6, fz + Math.cos(a) * 1.6, 2); } if (dPl(L.x, L.z) < 40) SFX.splash(.3); }, 700); }
+    }
+    // a boat that meets the raft is shoved aside
+    const B = BOAT.mine; if (B && L.kind === 'raft' && Math.abs(B.x - L.x) < 6 && Math.abs(B.z - L.z) < 3) { const pz = B.z < L.z ? -1 : 1; if (boatFits(B.x, B.z + pz * dt * 3, B.h)) B.z += pz * dt * 3; }
+  }
+}
+
+/* ---- the boatman at the Port Saint-Paul ---- */
+function hireBoat() {
+  if (G.flags['boat' + G.day]) { talk([['The boatman', 'She is yours till sundown, citizen. Bring her back in one piece.']]); return; }
+  talk([['The boatman', 'A bachot for the day? Two sous, and you scull her yourself: stand at the stern and work the oar side to side. Mind the current, it runs to the sea.'],
+    ['The boatman', 'And keep away from the arches of the bridges. Better men than you have gone under there.', [
+      { t: 'Hire the bachot (2 sous)', sub: G.sous < 2 ? 'You have not got 2 sous.' : 'Yours until sundown.', off: G.sous < 2, fn: () => { addSous(-2, 'other'); G.flags['boat' + G.day] = 1; BOAT.mine = { x: BOAT.dock[0], z: BOAT.dock[1], h: BOAT.dock[2], v: 0 }; SFX.coin(); deed('Hired a bachot on the Seine for the day'); } },
+      { t: 'Not today' }]]]);
+}
+function setupBoat() {
+  // the stretch of river inside the customs wall
+  let a = null, b = null; for (let x = -600; x <= 600; x += 2) { if (insideWalls(x, rivZ(x))) { if (a === null) a = x; b = x; } }
+  if (a !== null) { CITY_X0 = a + 6; CITY_X1 = b - 6; }
+  const q = NAV.nearestFree(114, rivZ(114) - rivHW(114) - 1.7), w = q && waterDir(q[0], q[1]); if (!q || !w) return;
+  let dx = q[0] + Math.sin(w[0]) * (w[1] + 1.4), dz = q[1] + Math.cos(w[0]) * (w[1] + 1.4);
+  const roomy = (x, z) => boatFits(x, z, -Math.PI / 2) && boatFits(x - 3, z, -Math.PI / 2) && boatFits(x + 3, z, -Math.PI / 2);
+  for (let k = 0; k < 30 && !roomy(dx, dz); k++) { dx += Math.sin(w[0]) * .5; dz += Math.cos(w[0]) * .5; }
+  BOAT.dock = [dx, dz, -Math.PI / 2, q[0], q[1]];
+  fixture(q[0], q[1], w[0] + Math.PI, () => mkCiv('artisan', q[0], q[1], { state: 'idle', t: 9, name: 'The boatman' }), () => { const h = hour(); return h > 5 && h < 20.5; });
+  HPOI = poi({ x: q[0], z: q[1], r: 2.4, mk: 'shop', map: 'Boats for hire', label: () => RT.mission || P.boat ? null : G.flags['boat' + G.day] ? 'Talk to the boatman' : 'Hire a bachot — 2 sous for the day', use: hireBoat });
+  BPOI = poi({ x: 1e6, z: 1e6, r: 5.4, label: () => !RT.mission && !P.boat && !P.mount && BOAT.mine ? 'Get into the bachot' : null, use: boardBoat });   // from the quay steps
+  APOI = poi({ x: 1e6, z: 1e6, r: 1, label: () => P.boat && !FISH.on && APOI.at ? 'Step ashore' : null, use: () => leaveBoat(APOI.at) });
+  setupWashBoat();
+}
+function updBoat(dt) {
+  if (!BOAT.dock) return;
+  const B = BOAT.mine;
+  if (B && !P.boat) { BPOI.x = B.x; BPOI.z = B.z; } else { BPOI.x = BPOI.z = 1e6; }
+  if (P.boat) {
+    if (RT.mission) { leaveBoat(); return; }                                  // history waits for no one
+    const sh = shoreNear(P.x, P.z); APOI.at = sh; APOI.x = sh ? P.x : 1e6; APOI.z = sh ? P.z : 1e6;      // right where he stands, so it beats casting a line
+  } else { APOI.x = APOI.z = 1e6; }
+  updRiver(dt);
+}
+function resetBoat() {                       // a new day: the bachot is back at the steps, the drifting traffic gone (the wash-house stays moored)
+  if (P.boat) { P.boat = null; P.y = 0; } BOAT.mine = null;
+  for (let i = RIVERLIFE.length - 1; i >= 0; i--) { const L = RIVERLIFE[i]; if (L.fixed) continue; if (L.man) L.man.dead = true; RIVERLIFE.splice(i, 1); }
+}
 /* ============================ 10 · MISSIONS ============================ */
 // A mission is a list of steps: { obj, mark, enter(m), tick(m, dt) -> true when finished, exit(m) }.
 function startMission(def) {
@@ -5583,6 +5771,7 @@ function meleeNear() {
 function tryStrike() {
   if (P.down > 0 || P.atk > 0 || P.carry || RT.freeze) return;
   if (P.mount) { toast('No fighting from the saddle. ' + keyName('act') + ' to get down.', '', 'horse'); return; }
+  if (P.boat) return;
   if (G.ammo > 0 && P.reload <= 0 && !meleeNear()) { playerShoot(); return; }
   P.atk = .01; P.atkHit = false; SFX.swing(); scarePigeons(P.x, P.z, 5); littleStrike();
 }
@@ -5618,7 +5807,7 @@ function update(dt) {
     for (const a of AG) { if (a.dead) continue; if (a.kind === 'sol' && a.hostile) { if (a.mount) nw = true; else nf = true; } else if (a.escort || a.lead) nf = true; }
     if (nf) NAV.flood(NAV.field, P.x, P.z, false, 150); if (nw) NAV.flood(NAV.fieldW, P.x, P.z, true, 190);
   }
-  updateAgents(dt); POP.update(dt); updateHeat(dt); updateMission(dt); if (RT.mode !== 'play') return; updateStory(dt); crowdSmash(dt); updBarks(dt); updRats(dt); updStreet(dt); updChoices(dt); updPigeons(dt); updLittle(dt); updTalk(dt); updFish(dt); updatePrompt();
+  updateAgents(dt); POP.update(dt); updateHeat(dt); updateMission(dt); if (RT.mode !== 'play') return; updateStory(dt); crowdSmash(dt); updBarks(dt); updRats(dt); updStreet(dt); updChoices(dt); updPigeons(dt); updLittle(dt); updTalk(dt); updFish(dt); updBoat(dt); updatePrompt();
   _slow -= dt;
   if (_slow <= 0) {
     _slow = .5; updFixtures(); setSky(hour(), DAYS[G.day].oc);
@@ -5654,7 +5843,7 @@ function render(dt) {
     if (a.kind === 'wagon') drawWagon(a); else if (a.kind === 'horse') drawHorse(a); else drawPerson(a);
   }
   if (m !== 'title' && m !== 'debrief') drawPerson(P);
-  drawDynamic(m === 'play' ? dt : 0); if (m !== 'title' && m !== 'debrief') { drawRats(); drawStreet(m === 'play' ? dt : 0); drawPlumes(m === 'play' || m === 'view' ? dt : 0); drawChimneys(m === 'play' || m === 'view' ? dt : 0); drawPigeons(); drawLittle(); drawShows(); drawFish(); } FX.update(m === 'play' || m === 'view' || m === 'title' || m === 'debrief' ? dt : 0);
+  drawDynamic(m === 'play' ? dt : 0); if (m !== 'title' && m !== 'debrief') { drawRats(); drawStreet(m === 'play' ? dt : 0); drawPlumes(m === 'play' || m === 'view' ? dt : 0); drawChimneys(m === 'play' || m === 'view' ? dt : 0); drawPigeons(); drawLittle(); drawShows(); drawFish(); drawBoats(); } FX.update(m === 'play' || m === 'view' || m === 'title' || m === 'debrief' ? dt : 0);
   R.B.end(); R.Cy.end(); R.Wh.end(); R.D.end(); R.Ring.end(); R.Mk.end(); R.Hd.end(); R.Hs.end(); R.Tp.end();
   if ((R.frameN = (R.frameN || 0) + 1) % 2 === 0 || m !== 'play') R.renderer.shadowMap.needsUpdate = true;
   R.renderer.render(R.scene, cam);
@@ -5685,7 +5874,7 @@ function beginGame(resume) {
   }
 }
 function init() {
-  try { buildWorld(); buildBarricades(); NAV.build(); initRender(); buildMapImage(); setupFixtures(); setupPOIs(); setupStreet(); setupChoices(); setupLife(); setupLittle(); setupShows(); setupFish(); applyGfx(store.get('liberte-city-gfx') || 'auto'); }
+  try { buildWorld(); buildBarricades(); NAV.build(); initRender(); buildMapImage(); setupFixtures(); setupPOIs(); setupStreet(); setupChoices(); setupLife(); setupLittle(); setupShows(); setupFish(); setupBoat(); applyGfx(store.get('liberte-city-gfx') || 'auto'); }
   catch (e) { console.error(e); $('loadMsg').textContent = 'Paris could not be built on this device: ' + e.message; return; }
   G = newGame(); RT.props = [];
   CAM.mode = 'orbit'; CAM.otx = 168; CAM.otz = -22; CAM.oty = 9; CAM.oy = 56; CAM.odist = 138; CAM.yaw = 2.3; P.x = 168; P.z = -22;
