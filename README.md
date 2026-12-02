@@ -63,6 +63,30 @@ You are living in a city in the middle of a revolution, and you choose how much 
 - **Toinot** follows you to the Bastille whatever you chose before. If you took him along to three or four of the optional events, he is wounded there.
 - **Or keep your head down:** piecework at the timber yard (1 sou a load, about 1½ hours each, up to 5 a day), favours for neighbours, pamphlets. Honest work is deliberately a losing game: wages fall as bread rises (the barges, the press and the timber trade all slow down as Paris seizes up). A dawn-to-dusk honest day covers the loaf on July 10–11, falls short from July 12, and pays a quarter of the loaf on July 14.
 
+## The street
+
+Between jobs there is a whole city to poke at:
+
+- **Animals:**
+  - pigeons go up and hens scatter if you run at them;
+  - cats bolt from their doorsteps, and ducks paddle away from the quay;
+  - stray dogs bark at soldiers and chase the pigeons, and one may follow you around if you stand quietly beside it;
+  - swifts scream over the rooftops at dusk.
+- **Knocking things about:**
+  - smash crates and barrels;
+  - kick the street children's ball, and they'll pass it back;
+  - run into a market stall and the apples go everywhere (gather them up and the stallholder will thank you);
+  - barge into someone and their hat flies off;
+  - splash through the gutter;
+  - take a swing at a lamp post and the lantern breaks (the Watch won't like it).
+- **Mind your head:** a shout of *"Gare l'eau !"* means a pail is about to be emptied from an upper window.
+- **Listening:** neighbours chatting in the street trade the day's news and rumours as you pass, and old folk on their doorsteps remember worse times. The rumours are drawn from what actually happened, and what people believed, that week.
+- **Shows:**
+  - a Polichinelle puppet booth at the Palais-Royal and another on the Boulevard du Temple;
+  - ballad-singers with hurdy-gurdies on the Pont-Neuf and at the Marché d'Aligre, selling song-sheets for a sou.
+
+  Paris shut its theatres on July 12 in mourning for Necker, and the puppet booths close too.
+
 ## The five days
 
 1. **Friday, July 10: An Ordinary Day.** Nothing happens except the price of bread. This is the baseline.

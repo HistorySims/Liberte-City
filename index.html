@@ -461,6 +461,33 @@ const SFX = (() => {
     flutter(v) { v = v || 1; for (let i = 0; i < 9; i++) noise(.04, { f: rnd(700, 1600), type: 'bandpass', q: .9, v: .07 * v, at: i * .05 + rnd(0, .03) }); },
     coo() { tone(300, .2, { to: 270, v: .022, a: .04 }); tone(330, .28, { to: 250, v: .026, a: .05, at: .22 }); tone(290, .18, { to: 260, v: .018, a: .04, at: .55 }); },
     door() { tone(170, .1, { to: 90, v: .2, type: 'triangle' }); noise(.09, { f: 700, v: .12 }); },
+    // the small life of the street
+    cluck() { tone(420, .06, { to: 360, v: .03, type: 'triangle' }); tone(470, .07, { to: 380, v: .028, type: 'triangle', at: .1 }); },
+    squawk(v) { v = v || 1; for (let i = 0; i < 3; i++) { tone(rnd(650, 800), .1, { to: rnd(1000, 1300), type: 'sawtooth', v: .035 * v, at: i * .11 }); noise(.08, { f: 1600, type: 'bandpass', q: 2, v: .04 * v, at: i * .11 }); } },
+    bark(v, hi) { v = v || 1; const f = hi ? 520 : 380; for (const at of [0, .17]) { tone(f, .09, { to: f * .62, type: 'sawtooth', v: .07 * v, at }); noise(.07, { f: 900, type: 'bandpass', q: 1.5, v: .07 * v, at }); } },
+    yelp() { tone(900, .18, { to: 1500, type: 'triangle', v: .06 }); tone(1300, .14, { to: 700, type: 'triangle', v: .05, at: .16 }); },
+    hiss() { noise(.4, { f: 4200, type: 'highpass', v: .07, a: .03 }); },
+    meow() { tone(560, .38, { to: 880, type: 'triangle', v: .035, a: .06 }); tone(880, .2, { to: 500, type: 'triangle', v: .03, at: .38 }); },
+    quack(v) { v = v || 1; tone(250, .11, { to: 200, type: 'sawtooth', v: .04 * v }); noise(.1, { f: 1100, type: 'bandpass', q: 4, v: .05 * v }); },
+    swifts() { for (let i = 0; i < 3; i++) tone(rnd(4200, 5200), .09, { to: rnd(5600, 6400), v: .012, at: i * .07 + rnd(0, .03) }); },
+    kick(v) { v = v || 1; tone(150, .07, { to: 85, v: .18 * v }); noise(.03, { f: 1300, type: 'bandpass', v: .08 * v }); },
+    thump(v) { v = v || 1; tone(110, .08, { to: 70, v: .12 * v }); noise(.05, { f: 500, v: .06 * v }); },
+    pick() { tone(760, .05, { v: .04, type: 'triangle' }); },
+    splash(v) { v = v || 1; noise(.3, { f: 2400, to: 600, v: .14 * v }); noise(.12, { f: 4000, type: 'highpass', v: .05 * v, at: .02 }); },
+    splosh(v) { v = v || 1; noise(.09, { f: 1800, to: 800, type: 'bandpass', q: .8, v: .07 * v }); },
+    pour() { noise(.6, { f: 900, type: 'lowpass', v: .1, a: .06 }); },
+    glass() { for (let i = 0; i < 6; i++) tone(rnd(2600, 5200), rnd(.08, .2), { v: .05, at: rnd(0, .12) }); noise(.18, { f: 5000, type: 'highpass', v: .14 }); },
+    callout() { tone(520, .35, { to: 660, type: 'sawtooth', v: .05, a: .04 }); tone(660, .3, { to: 560, type: 'sawtooth', v: .04, a: .03, at: .36 }); noise(.5, { f: 1400, type: 'bandpass', q: 2, v: .03 }); },
+    // a reedy note with a little vibrato, through a soft filter: the hurdy-gurdy and its drone strings
+    note(f, d, o) {
+      if (!ctx || muted) return; o = o || {};
+      const t = ctx.currentTime + (o.at || 0), os = ctx.createOscillator(), lf = ctx.createOscillator(), lg = ctx.createGain(), fl = ctx.createBiquadFilter(), g = ctx.createGain(), v = o.v || .05;
+      os.type = 'sawtooth'; os.frequency.setValueAtTime(f, t); lf.frequency.value = 5.5; lg.gain.value = f * .006; lf.connect(lg); lg.connect(os.frequency);
+      fl.type = 'lowpass'; fl.frequency.value = o.lp || 1500; fl.Q.value = 2;
+      g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v, t + .025); g.gain.setValueAtTime(v, t + d * .75); g.gain.exponentialRampToValueAtTime(.0001, t + d);
+      os.connect(fl); fl.connect(g); g.connect(out); os.start(t); lf.start(t); os.stop(t + d + .05); lf.stop(t + d + .05);
+    },
+    laugh() { for (let i = 0; i < 5; i++) tone(rnd(230, 300), .09, { to: rnd(180, 220), type: 'sawtooth', v: .03, at: i * .13 }); },
     tocsin(n) { for (let i = 0; i < (n || 4); i++) setTimeout(() => S.bell(262, .2), i * 420); }
   };
   return S;
@@ -918,7 +945,7 @@ Batch.prototype.build = function (mat, scene, order) {
 const SB = new Batch();        // sunlit scenery
 const LITB = new Batch();      // windows that glow after dark
 const DB = new Batch(false, 60); // fine facade detail (window frames, glazing bars, floor bands): small chunks drawn only near the camera, no shadow, none in Low
-const W = { mapRects: [], mapCircs: [], trees: [], lamps: [], res: [], stalls: [], dyn: {}, barr: {}, clutter: [], posters: [], seats: [], chimneys: [] };
+const W = { mapRects: [], mapCircs: [], trees: [], lamps: [], res: [], stalls: [], dyn: {}, barr: {}, clutter: [], posters: [], seats: [], chimneys: [], wins: [], gutters: [] };
 const RESV = (x0, z0, x1, z1) => W.res.push([x0, z0, x1, z1]);
 
 // Decoration (lanterns, laundry, dormers, graffiti...) draws from its own random stream so that adding
@@ -1001,6 +1028,7 @@ function facade(ax, az, bx, bz, nx, nz, y0, stories, sh, lit, deco, sty) {
     const gx = x + nx * .016, gz = z + nz * .016, rows = bal ? 4 : 3;
     DB.vq(gx, wy, gz, .06, wh, nx, nz, bar);
     for (let r = 1; r < rows; r++) DB.vq(gx, wy - wh / 2 + r * wh / rows, gz, 1.05, .045, nx, nz, bar);
+    if (deco && s >= 1) W.wins.push(x, wy, z, nx, nz);                              // upper windows on the street, for the odd pail emptied out of one
     if (sill) {
       const flower = DR() < .09, fc = flower ? dtint(dpick(FLOWERS), .1) : null;   // drawn either way, so later decoration never moves
       if (bal) balcony(x, z, y0 + s * sh, ux, uz, nx, nz, fc);
@@ -1056,7 +1084,7 @@ function stall(x, z, alongX, hex) {
   SB.box(x, 0, z, w, .95, d, C.wood); SB.box(x, 2.45, z, w + .7, .12, d + .9, hex, 0, 1);
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) SB.box(x + sx * (w / 2 - .1), .95, z + sz * (d / 2 - .1), .1, 1.5, .1, C.woodD, 0, 1);
   for (let i = 0; i < 3; i++) SB.box(x + (alongX ? (i - 1) * .9 : 0), .95, z + (alongX ? 0 : (i - 1) * .9), .6, .3, .6, wpick([0xb5462f, 0xd9b44a, 0x7a9a4a, 0xc98a3c, 0xe2d6ba]), 0, 1);
-  COL.rect(x - w / 2, z - d / 2, x + w / 2, z + d / 2, 1, true); W.stalls.push([x, z]);
+  COL.rect(x - w / 2, z - d / 2, x + w / 2, z + d / 2, 1, true); W.stalls.push([x, z, alongX ? 1 : 0]);
 }
 function fountain(x, z, r) {
   SB.cyl(x, 0, z, r, r, .8, C.stone, 8); SB.cyl(x, .5, z, r - .3, r - .3, .34, C.water, 8, false, 1);
@@ -1507,7 +1535,7 @@ function buildWorld() {
     }
   }
   // the ruisseau: Paris streets drained down a gutter in the middle
-  function gutter(c, a, b, nsLane, width) { if (width < 3 || width > 10 || b - a < 2) return; if (nsLane) SB.flat(c - .2, a, c + .2, b, .07, 0x56534a); else SB.flat(a, c - .2, b, c + .2, .07, 0x56534a); }
+  function gutter(c, a, b, nsLane, width) { if (width < 3 || width > 10 || b - a < 2) return; if (nsLane) SB.flat(c - .2, a, c + .2, b, .07, 0x56534a); else SB.flat(a, c - .2, b, c + .2, .07, 0x56534a); W.gutters.push(nsLane ? [c - .2, a, c + .2, b] : [a, c - .2, b, c + .2]); }
   // walk the lanes between neighbouring blocks of a district and dress them
   function streetLife(grid, nx, nz, st) {
     for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
@@ -2052,7 +2080,7 @@ function drawPerson(a) {
   }
   /* hats: a follower who is cheering waves his cap in his fist instead */
   const capInHand = a.cheer && o.hat === 2 && a.id % 2 === 0, hy = 1.82 * sc;
-  switch (capInHand ? 0 : o.hat) {
+  switch (capInHand || a.hatOff ? 0 : o.hat) {
     case 1: { const c2 = (hc - hs) * .7071, s2 = (hs + hc) * .7071; B.part(px, py, pz, c2, s2, bp, hx, hy, 0, 0, 0, .5 * sc, .07, .5 * sc, o.hatC); H_(B, 0, hy + .09, 0, 0, 0, .27 * sc, .14, .27 * sc, o.hatC); break; }
     case 2: H_(Hs, 0, hy - .02 * sc, -.01, 0, 0, .35 * sc, .2 * sc, .37 * sc, o.hatC);                                 // soft cap, slouched forward
       H_(Tp, 0, hy + .04 * sc, -.02, 1.25 + Math.PI, -.12 * sc, .2 * sc, .26 * sc, .19 * sc, o.hatC, .92); break;
@@ -2062,7 +2090,7 @@ function drawPerson(a) {
   }
   const ck = a.cock !== undefined ? a.cock : o.cock;
   if (ck) {
-    const onHat = o.hat && !capInHand, cy0 = onHat ? hy + .08 : 1.3 * sc, cz0 = (onHat ? .19 : .17) * sc, cx0 = onHat ? .1 : -.24;
+    const onHat = o.hat && !capInHand && !a.hatOff, cy0 = onHat ? hy + .08 : 1.3 * sc, cz0 = (onHat ? .19 : .17) * sc, cx0 = onHat ? .1 : -.24;
     const Q_ = onHat ? H_ : P_; Q_(R.Cy, cx0, cy0, cz0, Math.PI / 2, 0, .15, .03, .15, ck === 1 ? COLS.green : COLS.blue); if (ck === 2) Q_(R.Cy, cx0, cy0, cz0 + .02, Math.PI / 2, 0, .08, .03, .08, COLS.red);
   }
   /* arms: upper arm and forearm, bent at the elbow */
@@ -2516,6 +2544,7 @@ function updateAgents(dt) {
     }
     const dx = a.x - P.x, dz = a.z - P.z, R = ra + (P.mount ? .95 : .42), dd = dx * dx + dz * dz;
     if (dd < R * R && dd > 1e-6) {
+      bumpHat(a);                                                          // at a run, hats fly
       const d = Math.sqrt(dd), ov = R - d;
       if (a.fixed || a.kind === 'wagon' || a.mount) { P.x -= dx / d * ov; P.z -= dz / d * ov; } else { a.x += dx / d * ov * .8; a.z += dz / d * ov * .8; P.x -= dx / d * ov * .2; P.z -= dz / d * ov * .2; }
     }
@@ -3100,7 +3129,7 @@ const CRIES = [
 ];
 function updBarks(dt) {
   RT.barkT -= dt; if (RT.barkT > 0) return; RT.barkT = rnd(3.5, 7);
-  const c = AG.filter(a => !a.dead && a.kind === 'civ' && a.down <= 0 && a.dp < 11 && a.dp > 1.5 && a.state !== 'flee' && !a.scripted); if (!c.length) return;
+  const c = AG.filter(a => !a.dead && a.kind === 'civ' && a.down <= 0 && a.dp < 11 && a.dp > 1.5 && a.state !== 'flee' && !a.scripted && !(a.gosT > RT.time) && !a.singer); if (!c.length) return;   // not across a conversation
   const a = pick(c);
   if (a.crier) { say(a, pick(G.flags.fallen ? BARKS_WON : CRIES[G.day]), 4); a.wave = 1; return; }
   if (a.follow) { if (G.day >= 2 && rnd() < .7) { say(a, pick(G.day === 2 ? ['Aux armes!', 'Vive Necker!', 'Du pain!'] : G.day === 3 ? ['Des armes!', 'Vive la Nation!', 'Du pain!'] : G.flags.fallen ? BARKS_WON : ['À la Bastille!', 'Vive la Nation!', 'Nous voulons la Bastille!'])); } return; }
@@ -3414,7 +3443,7 @@ function setupStreet() {
 function resetStreet() {
   for (const b of CLUTTER) { b.alive = true; b.hp = b.max; b.ccol.off = false; BRK.push(b); }
   for (const p of POSTERS) p.torn = false;
-  RT.fav = null; RT.favT = 20; RT.myHorse = null; P.mount = 0;
+  RT.fav = null; RT.favT = 20; RT.myHorse = null; P.mount = 0; resetLittle(); resetTalk();
 }
 
 /* ---- horses ---- */
@@ -3634,7 +3663,7 @@ function flush(F, fx, fz) {
   const d = hyp(F.x - P.x, F.z - P.z); if (d < 30) SFX.flutter(clamp(1 - d / 30, .25, 1));
   for (const G2 of FLOCKS) if (G2 !== F && G2.state !== 'fly' && d2(G2.x, G2.z, F.x, F.z) < 64) flush(G2, fx, fz);
 }
-function scarePigeons(x, z, r) { for (const F of FLOCKS) if (F.state !== 'fly' && d2(F.x, F.z, x, z) < r * r) flush(F, x, z); }
+function scarePigeons(x, z, r) { for (const F of FLOCKS) if (F.state !== 'fly' && d2(F.x, F.z, x, z) < r * r) flush(F, x, z); scareLittle(x, z, r); }   // and the hens, dogs, cats, ducks
 function updPigeons(dt) {
   const maxF = R.gfx === 'low' ? 2 : 3;
   _flockT -= dt;
@@ -3770,6 +3799,794 @@ function updPerf(dt) {
   let people = 0; for (const a of AG) if (!a.dead && a.kind !== 'wagon' && a.kind !== 'horse' && d2(a.x, a.z, R.cam.position.x, R.cam.position.z) < 135 * 135) people++;
   $('perf').textContent = fps.toFixed(0) + ' fps · graphics ' + GFX_LABEL[R.gfx] + ' · resolution ' + R.pr.toFixed(2) + '× · shadows ' + (R.sun.castShadow ? R.sun.shadow.mapSize.x : 'off') + ' · ' + R.pfCalls + ' draws · ' + Math.round(R.pfTris / 1000) + 'k triangles · ' + people + ' people';
 }
+/* ============ LITTLE THINGS ============
+   Hens, dogs, cats, ducks and swifts that mind their own business until Jean-Baptiste comes running; a ball the
+   street children kick about; apples off a barrow, hats off heads, slops from a window, lanterns to smash, the
+   gutter to splash through. None of it matters to the story; all of it rewards poking at the city.
+   Each creature is a handful of instanced boxes and a little arithmetic, and they only exist near the player. */
+
+const HENS = [], DOGS = [], CATS = [], DUCKS = [], SWIFTS = [], KICKS = [], SPILLS = [], BROKEN_LAMPS = new Set();
+const cHen = [K(0xece6d8), K(0xa0522d), K(0x2e2a26), K(0x8a7a66), K(0xc08a4a)], cHenTail = K(0x1e2a24), cComb = K(0xc0282c), cBeak = K(0xe0a830);
+const cDog = [K(0x7a5230), K(0x2a2420), K(0xb08a5a), K(0x8a8680), K(0xd8cfc0), K(0x5a4030)], cDogNose = K(0x1a1614);
+const cCat = [K(0x3a3430), K(0xb8743a), K(0x8a8278), K(0xe8e0d4), K(0x5a4a3e)];
+const cDuckF = K(0x8a6a48), cDuckM = K(0xa29e94), cDuckHead = K(0x2a5a3a), cDuckBill = K(0xe0902a), cSwift = K(0x26221e);
+const cBall = K(0x8a5a32), cBucket = K(0x9a7048);
+const PRODUCE = [[.1, K(0xb0302a)], [.17, K(0x7aa04a)], [.1, K(0xc8a070)], [.11, K(0xd8c8d8)]];      // apple, cabbage, onion, turnip
+const lday = () => { const h = hour(); return h > 5.6 && h < 20.6; };
+const dPl = (x, z) => hyp(x - P.x, z - P.z);
+const LT = { hen: 2, dog: 3, cat: 2, duck: 2, ball: 14, slop: 40, splash: 0, sw: 2, drip: 0 };
+let BALL = null, SLOP = null, WINGRID = null, GUT = null;
+
+// anything that sends small creatures running: a man running at them, a horse, a blow, a shot (called with the pigeons)
+function scareLittle(x, z, r) {
+  const r2 = r * r;
+  for (const F of HENS) if (d2(F.x, F.z, x, z) < r2) henPanic(F, x, z);
+  for (const d of DOGS) if (d.st !== 'follow' && d2(d.x, d.z, x, z) < r2) dogFlee(d, x, z);
+  for (const c of CATS) if (d2(c.x, c.z, x, z) < r2) catBolt(c, x, z);
+  for (const g of DUCKS) if (d2(g.x, g.z, x, z) < r2 * 2) duckFly(g, x, z);
+}
+// a voice with no body (a window, a booth): speech bubbles hide it when it is far, so it needs a live distance
+function voiceAt(x, z, y) { return { x, z, y: y || 0, sc: 1, dead: false, get dp() { return dPl(this.x, this.z); } }; }
+// somebody to shout: the nearest bystander, or a voice from nowhere in particular
+function voiceNear(x, z, r) {
+  let best = null, bd = r * r;
+  for (const a of AG) { if (a.dead || a.kind !== 'civ' || a.follow || a.down > 0) continue; const d = d2(a.x, a.z, x, z); if (d < bd) { bd = d; best = a; } }
+  return best || voiceAt(x, z, -.3);
+}
+function splashFX(x, z, n, y) { for (let i = 0; i < n; i++) FX.spawn(x + rnd(-.25, .25), (y || 0) + .1, z + rnd(-.25, .25), rnd(-1.4, 1.4), rnd(1, 2.6), rnd(-1.4, 1.4), rnd(.35, .6), rnd(.07, .14), 0, .62, .66, .64, .8, false, -11); }
+function isWater(x, z) {
+  const zc = rivZ(x); if (Math.abs(z - zc) > rivHW(x) - 1.2) return false;
+  if (((x - 62) / 41) ** 2 + ((z - zc) / 9) ** 2 < 1) return false;                       // the Cité
+  for (const b of BRIDGES) if (Math.abs(x - b.x) < b.w / 2 + 1) return false;
+  return Math.abs(x + 31) > 4.5 || Math.abs(z - rivZ(-31)) > 4.5;                          // the statue on its pier
+}
+
+/* ---- hens: in the yards of the faubourg and round the markets; they scatter, squawking, and settle again ---- */
+function spawnHens() {
+  const p = NAV.randomNear(P.x, P.z, 16, 42); if (!p || noGo(p[0], p[1]) || !insideWalls(p[0], p[1])) return;
+  const dist = districtAt(p[0], p[1]); if (dist !== 'Faubourg Saint-Antoine' && dist !== 'Les Halles' && dist !== 'Faubourg Saint-Germain') return;
+  const F = { x: p[0], z: p[1], hens: [], t: 0 };
+  for (let i = 0, n = rndi(3, 6); i < n; i++) {
+    const q = NAV.randomNear(p[0], p[1], 0, 2.2) || p, roo = i === 0 && rnd() < .35;
+    F.hens.push({ x: q[0], z: q[1], y: 0, h: rnd(TAU), ph: rnd(TAU), t: rnd(.3, 2), mode: 'peck', peck: 0, vx: 0, vz: 0, sc: roo ? 1.25 : rnd(.9, 1.05), roo, col: roo ? cHen[1] : pick(cHen), walk: false });
+  }
+  HENS.push(F);
+}
+function henPanic(F, fx, fz) {
+  if (F.t > 0) return; F.t = 1.3;
+  for (const b of F.hens) { let a = Math.atan2(b.x - fx, b.z - fz) + rnd(-.8, .8); if (!isFinite(a)) a = rnd(TAU); const sp = rnd(3.8, 5.2); b.mode = 'run'; b.vx = Math.sin(a) * sp; b.vz = Math.cos(a) * sp; b.t = rnd(.8, 1.5); b.h = a; }
+  const d = dPl(F.x, F.z); if (d < 26) SFX.squawk(clamp(1 - d / 26, .2, 1));
+}
+function updHens(dt) {
+  const cap = R.gfx === 'low' ? 1 : 2;
+  if ((LT.hen -= dt) <= 0) { LT.hen = rnd(3, 6); if (lday() && HENS.filter(F => d2(F.x, F.z, P.x, P.z) < 3600).length < cap) spawnHens(); }
+  for (let i = HENS.length - 1; i >= 0; i--) {
+    const F = HENS[i], dp = dPl(F.x, F.z);
+    if (dp > 75 || (!lday() && dp > 30)) { HENS.splice(i, 1); continue; }
+    if (F.t > 0) F.t -= dt;
+    else if ((dp < 5 && P.speed > 6.2) || (P.mount && dp < 7) || dp < 1.7) henPanic(F, P.x, P.z);
+    else for (const d of DOGS) if (d.st === 'chase' && d2(d.x, d.z, F.x, F.z) < 16) { henPanic(F, d.x, d.z); break; }
+    let sx = 0, sz = 0;
+    for (const b of F.hens) {
+      if (b.mode === 'run') {                                           // scuttling off, wings going, a hop now and then
+        b.t -= dt; b.ph += dt * 30; b.y = Math.abs(Math.sin(b.ph * .5)) * .28;
+        const nx = b.x + b.vx * dt, nz = b.z + b.vz * dt;
+        if (NAV.free(nx, nz)) { b.x = nx; b.z = nz; } else { const a = Math.atan2(b.vx, b.vz) + rnd(1.5, 2.6), sp = hyp(b.vx, b.vz); b.vx = Math.sin(a) * sp; b.vz = Math.cos(a) * sp; b.h = a; }
+        if (b.t <= 0) { b.mode = 'peck'; b.y = 0; b.t = rnd(.4, 1.5); }
+      } else {                                                          // pecking and pottering
+        b.t -= dt; if (b.peck > 0) b.peck -= dt;
+        if (b.walk) { const dx = b.wx - b.x, dz = b.wz - b.z, d = hyp(dx, dz); if (d < .05) b.walk = false; else { b.h = Math.atan2(dx, dz); const st = Math.min(d, .55 * dt); b.x += dx / d * st; b.z += dz / d * st; b.ph += dt * 12; } }
+        if (b.t <= 0) { b.t = rnd(.4, 1.8); const r = rnd(); if (r < .5) b.peck = .35; else if (r < .9) { const q = NAV.randomNear(F.x, F.z, 0, 2.6); if (q) { b.walk = true; b.wx = q[0]; b.wz = q[1]; } } else b.h += rnd(-1.5, 1.5); }
+      }
+      sx += b.x; sz += b.z;
+    }
+    F.x = sx / F.hens.length; F.z = sz / F.hens.length;
+    if (dp < 8 && F.t <= 0 && rnd() < dt * .35) SFX.cluck();
+  }
+}
+function drawHen(b) {
+  const B = R.B, s = b.sc, c = Math.cos(b.h), sn = Math.sin(b.h), run = b.mode === 'run', x = b.x, y = b.y, z = b.z, col = b.col;
+  const bp = run ? -.12 : b.peck > 0 ? Math.sin((.35 - b.peck) / .35 * Math.PI) * .55 : 0;
+  B.part(x, y, z, c, sn, bp, 0, .2 * s, 0, 0, 0, .24 * s, .22 * s, .34 * s, col);                                       // body
+  if (b.roo) for (const t of [[.45, .24], [.95, .21], [1.4, .17]]) B.part(x, y, z, c, sn, bp, 0, .26 * s, -.15 * s, t[0], .1 * s, .03 * s, t[1] * s, .06 * s, cHenTail);   // a cock's sickle feathers
+  else B.part(x, y, z, c, sn, bp, 0, .28 * s, -.15 * s, .75, .07 * s, .06 * s, .17 * s, .15 * s, col);                                   // a hen's tail, cocked up
+  B.part(x, y, z, c, sn, bp, 0, .3 * s, .13 * s, -.25, .07 * s, .1 * s, .16 * s, .1 * s, col);                          // neck
+  B.part(x, y, z, c, sn, bp, 0, .43 * s, .17 * s, 0, 0, .1 * s, .1 * s, .12 * s, col);                                   // head
+  B.part(x, y, z, c, sn, bp, 0, .5 * s, .17 * s, 0, 0, .025 * s, (b.roo ? .09 : .05) * s, .09 * s, cComb);              // comb
+  B.part(x, y, z, c, sn, bp, 0, .42 * s, .25 * s, 0, 0, .04 * s, .035 * s, .06 * s, cBeak);                              // beak
+  const lg = run ? Math.sin(b.ph) * .7 : b.walk ? Math.sin(b.ph) * .4 : 0;
+  for (const sd of [1, -1]) B.part(x, y, z, c, sn, 0, sd * .05 * s, .11 * s, 0, sd * lg, -.055 * s, .025 * s, .12 * s, .025 * s, cBeak);
+  if (!run) { for (const sd of [1, -1]) B.part(x, y, z, c, sn, bp, sd * .125 * s, .21 * s, -.02, 0, 0, .03 * s, .14 * s, .24 * s, col, .9); return; }
+  const fl = Math.sin(b.ph) * .9 + .3, wc = Math.cos(b.h - Math.PI / 2), ws = Math.sin(b.h - Math.PI / 2);             // wings beat about the fore-and-aft axis
+  B.part(x, y, z, wc, ws, 0, 0, .26 * s, .1 * s, Math.PI / 2 - fl, .1 * s, .2 * s, .22 * s, .03, col, .92);
+  B.part(x, y, z, wc, ws, 0, 0, .26 * s, -.1 * s, -(Math.PI / 2 - fl), .1 * s, .2 * s, .22 * s, .03, col, .92);
+}
+
+/* ---- stray dogs: they sniff about, bark at a man who charges them and at soldiers, chase the pigeons and the cats,
+   and now and then decide to come along with you for a while ---- */
+function spawnDog() {
+  const p = NAV.randomNear(P.x, P.z, 22, 48); if (!p || noGo(p[0], p[1]) || !insideWalls(p[0], p[1])) return;
+  const col = pick(cDog);
+  DOGS.push({ x: p[0], z: p[1], h: rnd(TAU), ph: 0, amp: 0, sc: rnd(.8, 1.12), st: 'sniff', t: rnd(1, 3), col, col2: rnd() < .4 ? pick(cDog) : col, path: null, pi: 0, pathT: 0, near: 0, tried: false, barkT: 0, wag: 0, tx: p[0], tz: p[1], fT: 0, look: rnd(1, 3) });
+}
+function dogFlee(d, fx, fz) {
+  d.st = 'flee'; d.t = 2.2; d.fT = 0; const a = Math.atan2(d.x - fx, d.z - fz);
+  const q = NAV.randomNear(d.x + Math.sin(a) * 14, d.z + Math.cos(a) * 14, 0, 5) || [d.x + Math.sin(a) * 10, d.z + Math.cos(a) * 10];
+  d.tx = q[0]; d.tz = q[1]; d.pathT = 0; if (dPl(d.x, d.z) < 25) SFX.yelp();
+}
+function dogBark(d, tx, tz, dur) { d.st = 'bark'; d.t = dur || 1.4; d.bx = tx; d.bz = tz; d.barkT = 0; }
+function dogMove(d, tx, tz, sp, dt) {      // straight there when the way is clear, else along a path from the nav grid
+  if (RT.time > d.pathT) { d.pathT = RT.time + 1.2; d.path = NAV.walkLine(d.x, d.z, tx, tz) ? null : NAV.path(d.x, d.z, tx, tz, false); d.pi = 0; }
+  let gx = tx, gz = tz;
+  if (d.path && d.pi < d.path.length) { const w = d.path[d.pi]; gx = w[0]; gz = w[1]; if (d2(d.x, d.z, gx, gz) < .8) d.pi++; }
+  return d.path && d.pi < d.path.length ? (step(d, gx, gz, sp, dt, 7), hyp(tx - d.x, tz - d.z)) : step(d, gx, gz, sp, dt, 7);
+}
+function dogIdle(d) { if (d.fT > 0) { d.st = 'follow'; return; } d.st = 'sniff'; d.t = rnd(1, 2.5); }
+function updDogs(dt) {
+  const dist = districtAt(P.x, P.z), cap = R.gfx === 'low' ? 1 : (dist === 'Faubourg Saint-Antoine' || dist === 'Les Halles') ? 2 : 1;
+  if ((LT.dog -= dt) <= 0) { LT.dog = rnd(4, 8); if (DOGS.length < cap && !(RT.mission && RT.mission.id === 'bastille') && (R.night < .5 || rnd() < .4)) spawnDog(); }
+  for (let i = DOGS.length - 1; i >= 0; i--) {
+    const d = DOGS[i], dp = dPl(d.x, d.z);
+    if (d.fT <= 0 && dp > 85) { DOGS.splice(i, 1); continue; }
+    d.t -= dt; d.wag = Math.max(0, d.wag - dt); d.barkT -= dt; if (d.fT > 0) d.fT -= dt;
+    // a man charging straight at it
+    if (d.st !== 'flee' && d.st !== 'bark' && d.fT <= 0 && dp < 5 && P.speed > 6.4 && Math.cos(angDiff(P.h, Math.atan2(d.x - P.x, d.z - P.z))) > .6) dogBark(d, P.x, P.z, 1.1);
+    switch (d.st) {
+      case 'wander': if (dogMove(d, d.tx, d.tz, 2.3, dt) < .7 || d.t < -12) { d.st = 'sniff'; d.t = rnd(1, 3.2); } break;
+      case 'sniff': d.amp *= .85;
+        if (d.t <= 0) { const q = NAV.randomNear(d.x, d.z, 3, 12); if (q) { d.tx = q[0]; d.tz = q[1]; } d.st = 'wander'; d.t = 0; d.pathT = 0; } break;
+      case 'follow':
+        if (dp > 32 || d.fT <= 0) { d.fT = 0; d.st = 'sniff'; d.t = 2; if (dp < 30) SFX.bark(.5, true); break; }
+        d.wag = .5;
+        if (dp > 3.2) dogMove(d, P.x - Math.sin(P.h) * 1.6, P.z - Math.cos(P.h) * 1.6, Math.min(8.5, 2 + dp * .9), dt); else { d.amp *= .8; face(d, P.x, P.z, dt); }
+        break;
+      case 'bark': d.amp *= .8; face(d, d.bx, d.bz, dt);
+        if (d.barkT <= 0) { d.barkT = rnd(.45, .7); if (dp < 32) SFX.bark(clamp(1 - dp / 32, .2, 1)); }
+        if (d.t <= 0) { if (dp < 6 && P.speed > 4 && d.fT <= 0) dogFlee(d, P.x, P.z); else dogIdle(d); }
+        break;
+      case 'flee': if (dogMove(d, d.tx, d.tz, 7.5, dt) < 1 || d.t <= 0) dogIdle(d); break;
+      case 'chase': {
+        const tg = d.tg, tx = tg ? tg.x : d.tx, tz = tg ? tg.z : d.tz;
+        if (dogMove(d, tx, tz, 7.2, dt) < 2.5 || d.t <= 0 || (tg && tg.birds && tg.state === 'fly')) { if (tg && tg.birds && tg.state !== 'fly') flush(tg, d.x, d.z); d.tg = null; dogIdle(d); }
+        break;
+      }
+    }
+    if (d.st !== 'flee') { const r = COL.resolve(d.x, d.z, .32); d.x = r.x; d.z = r.z; }
+    // making friends: stand quietly beside a stray and it may decide to come along
+    if (!d.tried && d.st !== 'flee' && d.st !== 'bark' && dp < 3.6 && P.speed < 4 && !P.mount) { d.near += dt; if (d.near > 1.8) { d.tried = true; if (rnd() < .5) { d.fT = rnd(45, 100); d.st = 'follow'; d.wag = 1; SFX.bark(.6, true); } } }
+    // something worth barking at or chasing
+    if ((d.look -= dt) <= 0 && (d.st === 'wander' || d.st === 'sniff' || d.st === 'follow')) {
+      d.look = rnd(1.2, 2.4);
+      const s = AG.find(a => a.kind === 'sol' && !a.dead && !a.ally && a.down <= 0 && d2(a.x, a.z, d.x, d.z) < 81);
+      if (s && rnd() < .5) { dogBark(d, s.x, s.z, 1.6); if (rnd() < .3) say(s, pick(['Get away, you cur!', 'Whose dog is this?', 'Shoo! Go on!'])); }
+      else if (d.st !== 'follow' || rnd() < .35) {
+        const F = FLOCKS.find(f => f.state === 'ground' && d2(f.x, f.z, d.x, d.z) < 324), c = CATS.find(c => c.st === 'sit' && d2(c.x, c.z, d.x, d.z) < 144), H = HENS.find(f => d2(f.x, f.z, d.x, d.z) < 196);
+        const tg = F && rnd() < .45 ? F : c && rnd() < .5 ? c : H && rnd() < .3 ? H : null;
+        if (tg) { d.st = 'chase'; d.tg = tg; d.t = 3.5; d.pathT = 0; }
+      }
+    }
+  }
+}
+function drawDog(d) {
+  const B = R.B, s = d.sc, c = Math.cos(d.h), sn = Math.sin(d.h), x = d.x, z = d.z, col = d.col;
+  const mv = Math.min(1, d.amp * 1.3), sw = Math.sin(d.ph * 1.6) * .75 * mv, run = d.st === 'flee' || d.st === 'chase' || (d.st === 'follow' && d.amp > .7);
+  const y = Math.abs(Math.cos(d.ph * 1.6)) * .04 * mv;
+  B.part(x, y, z, c, sn, 0, 0, .5 * s, -.04 * s, 0, 0, .26 * s, .26 * s, .62 * s, col);                                 // body
+  B.part(x, y, z, c, sn, 0, 0, .53 * s, .2 * s, 0, 0, .3 * s, .3 * s, .24 * s, d.col2);                                  // chest
+  // the head rides on the neck: down to sniff, up to bark (parts placed along the head's own axis)
+  const ha = d.st === 'sniff' ? -2.25 : d.st === 'bark' ? -1.05 + Math.sin(RT.time * 18) * .08 : -1.4, hy0 = .64 * s, hz0 = .3 * s, L = .14 * s;
+  B.part(x, y, z, c, sn, 0, 0, hy0, hz0, ha, L, .22 * s, .26 * s, .22 * s, col);
+  B.part(x, y, z, c, sn, 0, 0, hy0 - .03 * s, hz0, ha, L + .17 * s, .13 * s, .17 * s, .13 * s, col);                    // muzzle
+  B.part(x, y, z, c, sn, 0, 0, hy0 - .01 * s, hz0, ha, L + .27 * s, .07 * s, .05 * s, .07 * s, cDogNose);
+  const hy = hy0 + L * Math.cos(ha), hz = hz0 - L * Math.sin(ha);
+  for (const sd of [1, -1]) B.part(x, y, z, c, sn, 0, sd * .08 * s, hy + .1 * s, hz - .04 * s, .35, .05 * s, .05 * s, .13 * s, .08 * s, d.col2, .9);   // ears
+  for (const L4 of [[.09, .24, 1], [-.09, -.24, 1], [-.09, .24, -1], [.09, -.24, -1]]) B.part(x, y, z, c, sn, 0, L4[0] * s, .4 * s, L4[1] * s, sw * L4[2], -.18 * s, .075 * s, .38 * s, .075 * s, col, .92);   // legs, diagonal pairs at a trot
+  const wag = d.wag > 0 ? Math.sin(RT.time * 16) * .07 : 0;
+  B.part(x, y, z, c, sn, 0, wag, .58 * s, -.3 * s, run ? 1.25 : .7, .13 * s, .05 * s, .28 * s, .05 * s, col);          // tail
+}
+
+/* ---- cats: on doorsteps, crates and barrels; they watch you come, and bolt ---- */
+function spawnCat() {
+  const opts = [];
+  for (const s of W.seats) { const d = d2(s[0], s[1], P.x, P.z); if (d > 196 && d < 1600) opts.push([s[0], s[1], .32, s[2]]); }
+  for (const b of CLUTTER) { if (!b.alive || b.kind === 'cart') continue; const d = d2(b.x, b.z, P.x, P.z); if (d > 196 && d < 1600) opts.push([b.x, b.z, b.kind === 'barrel' ? 1.1 : .82, rnd(TAU)]); }
+  if (!opts.length) return; const o = pick(opts);
+  if (CATS.some(c => d2(c.x, c.z, o[0], o[1]) < 4) || AG.some(a => !a.dead && d2(a.x, a.z, o[0], o[1]) < 1)) return;   // somebody's sitting there
+  CATS.push({ x: o[0], z: o[1], y: o[2], h: o[3], hy: 0, st: 'sit', t: 0, col: pick(cCat), sc: rnd(.9, 1.08), ph: 0 });
+}
+function catBolt(c, fx, fz) {
+  if (c.st !== 'sit') return; c.st = 'bolt'; c.t = rnd(1.4, 2); c.h = Math.atan2(c.x - fx, c.z - fz) + rnd(-.7, .7);
+  if (dPl(c.x, c.z) < 20) (rnd() < .5 ? SFX.hiss : SFX.meow)();
+}
+function updCats(dt) {
+  const cap = R.gfx === 'low' ? 1 : R.night > .5 ? 3 : 2;
+  if ((LT.cat -= dt) <= 0) { LT.cat = rnd(3, 7); if (CATS.length < cap && !(RT.mission && RT.mission.id === 'bastille')) spawnCat(); }
+  for (let i = CATS.length - 1; i >= 0; i--) {
+    const c = CATS[i], dp = dPl(c.x, c.z);
+    if (dp > 60) { CATS.splice(i, 1); continue; }
+    if (c.st === 'sit') {
+      const want = dp < 9 ? clamp(angDiff(c.h, Math.atan2(P.x - c.x, P.z - c.z)), -1.2, 1.2) : 0; c.hy += (want - c.hy) * Math.min(1, dt * 4);
+      if (dp < 2.6 || (dp < 5.5 && P.speed > 6) || (P.mount && dp < 6.5)) catBolt(c, P.x, P.z);
+      else for (const d of DOGS) if (d2(d.x, d.z, c.x, c.z) < 49) { catBolt(c, d.x, d.z); break; }
+    } else {
+      c.t -= dt; c.y = Math.max(0, c.y - dt * 6); c.ph += dt * 26;
+      const r = COL.resolve(c.x + Math.sin(c.h) * 7.4 * dt, c.z + Math.cos(c.h) * 7.4 * dt, .2);
+      if (r.hit) c.h += rnd(.6, 1.4) * (rnd() < .5 ? 1 : -1); c.x = r.x; c.z = r.z;
+      if (c.t <= 0) { CATS.splice(i, 1); continue; }                 // into an alley, over a wall, gone
+    }
+  }
+}
+function drawCat(c) {
+  const B = R.B, s = c.sc, x = c.x, y = c.y, z = c.z, col = c.col, ch = Math.cos(c.h), sh = Math.sin(c.h);
+  if (c.st === 'sit') {
+    B.part(x, y, z, ch, sh, 0, 0, .05 * s, -.06 * s, -.35, .13 * s, .17 * s, .26 * s, .17 * s, col);                  // body, sitting up
+    const hh = c.h + c.hy, hc = Math.cos(hh), hs = Math.sin(hh);
+    B.part(x, y, z, hc, hs, 0, 0, .34 * s, .03 * s, 0, 0, .14 * s, .12 * s, .12 * s, col);                              // head turns to watch you
+    for (const sd of [1, -1]) B.part(x, y, z, hc, hs, 0, sd * .045 * s, .42 * s, .02 * s, 0, 0, .035 * s, .06 * s, .03 * s, col);
+    for (const sd of [1, -1]) B.part(x, y, z, ch, sh, 0, sd * .04 * s, .1 * s, .07 * s, 0, 0, .035 * s, .2 * s, .035 * s, col, .9);
+    B.part(x, y, z, ch, sh, 0, .1 * s + Math.sin(RT.time * 2 + c.x) * .015, .03 * s, -.02, 0, 0, .04 * s, .04 * s, .3 * s, col, .85);   // tail round the feet
+  } else {
+    const g = Math.sin(c.ph) * .9;
+    B.part(x, y, z, ch, sh, 0, 0, .2 * s, 0, 0, 0, .14 * s, .14 * s, .44 * s, col);
+    B.part(x, y, z, ch, sh, 0, 0, .27 * s, .27 * s, 0, 0, .13 * s, .12 * s, .13 * s, col);
+    for (const sd of [1, -1]) B.part(x, y, z, ch, sh, 0, sd * .045 * s, .35 * s, .26 * s, 0, 0, .035 * s, .06 * s, .03 * s, col);
+    for (const lz of [.16, -.16]) for (const sd of [1, -1]) B.part(x, y, z, ch, sh, 0, sd * .05 * s, .17 * s, lz * s, g * Math.sign(lz), -.08 * s, .035 * s, .17 * s, .035 * s, col, .9);   // a bounding gallop
+    B.part(x, y, z, ch, sh, 0, 0, .26 * s, -.2 * s, 1.15, .14 * s, .035 * s, .3 * s, .035 * s, col);                    // tail up
+  }
+}
+
+/* ---- ducks on the Seine: they paddle away from a man on the quay, and take off if he charges ---- */
+function spawnDucks() {
+  const x = P.x + rnd(-35, 35), zc = rivZ(x), z = zc + rnd(-1, 1) * (rivHW(x) - 4);
+  if (!isWater(x, z) || dPl(x, z) < 12) return;
+  const g = { x, z, ducks: [], t: 0 };
+  for (let i = 0, n = rndi(3, 6); i < n; i++) {
+    const dx = x + rnd(-2.5, 2.5), dz = z + rnd(-2, 2); if (!isWater(dx, dz)) continue;
+    g.ducks.push({ x: dx, z: dz, y: 0, h: rnd(TAU), ph: rnd(TAU), mode: 'swim', t: rnd(1, 4), vx: 0, vy: 0, vz: 0, male: rnd() < .5, delay: 0 });
+  }
+  if (g.ducks.length) DUCKS.push(g);
+}
+function duckFly(g, fx, fz) {
+  if (g.t > 0) return; g.t = 6;
+  for (const d of g.ducks) { const a = Math.atan2(d.x - fx, d.z - fz) + rnd(-.5, .5), sp = rnd(5, 6.5); d.mode = 'fly'; d.vx = Math.sin(a) * sp; d.vz = Math.cos(a) * sp; d.vy = rnd(2.2, 3.2); d.t = rnd(2.4, 3.6); d.delay = rnd(0, .3); d.h = a; }
+  if (dPl(g.x, g.z) < 35) { SFX.flutter(.7); SFX.quack(); }
+}
+function updDucks(dt) {
+  const near = Math.abs(P.z - rivZ(P.x)) < rivHW(P.x) + 40;
+  if ((LT.duck -= dt) <= 0) { LT.duck = rnd(2, 4); if (near && lday() && DUCKS.length < 2) spawnDucks(); }
+  for (let i = DUCKS.length - 1; i >= 0; i--) {
+    const g = DUCKS[i], dp = dPl(g.x, g.z);
+    if (dp > 80) { DUCKS.splice(i, 1); continue; }
+    if (g.t > 0) g.t -= dt; else if ((dp < 7 && P.speed > 6) || dp < 3.5) duckFly(g, P.x, P.z);
+    let sx = 0, sz = 0, n = 0;
+    for (const d of g.ducks) {
+      if (d.mode === 'fly') {
+        if (d.delay > 0) { d.delay -= dt; continue; }
+        d.t -= dt; d.ph += dt * 24; d.vy += ((d.t > 1 ? .4 : -1.4) - d.vy) * Math.min(1, dt * 2);
+        d.vz += (rivZ(d.x) - d.z) * dt * .6;                                 // keep over the river
+        d.x += d.vx * dt; d.z += d.vz * dt; d.y = Math.max(0, d.y + d.vy * dt); d.h = Math.atan2(d.vx, d.vz);
+        if (d.t <= 0 && d.y <= .02) { if (isWater(d.x, d.z)) { d.mode = 'swim'; d.y = 0; d.t = rnd(1, 3); splashFX(d.x, d.z, 6); if (dPl(d.x, d.z) < 30) SFX.splash(.25); } else d.t = .6; }
+      } else {                                                               // paddling, and edging away from a man on the quay
+        d.t -= dt; const away = dPl(d.x, d.z) < 9;
+        if (away) d.h += clamp(angDiff(d.h, Math.atan2(d.x - P.x, d.z - P.z)), -dt * 2, dt * 2);
+        else if (d.t <= 0) { d.t = rnd(1.5, 4); d.h += rnd(-1.2, 1.2); }
+        const sp = away ? 1.3 : .32, nx = d.x + Math.sin(d.h) * sp * dt, nz = d.z + Math.cos(d.h) * sp * dt;
+        if (isWater(nx, nz)) { d.x = nx; d.z = nz; } else d.h += rnd(1.5, 2.5);
+        d.ph += dt * 3; if (away && rnd() < dt * .5) SFX.quack(.5);
+      }
+      sx += d.x; sz += d.z; n++;
+    }
+    if (n) { g.x = sx / n; g.z = sz / n; }
+  }
+}
+function drawDuck(d) {
+  const B = R.B, c = Math.cos(d.h), sn = Math.sin(d.h), x = d.x, z = d.z, y = d.y + .03 + (d.mode === 'swim' ? Math.sin(d.ph) * .012 : 0);
+  const body = d.male ? cDuckM : cDuckF, head = d.male ? cDuckHead : cDuckF;
+  B.part(x, y, z, c, sn, 0, 0, .08, 0, 0, 0, .2, .13, .34, body);
+  B.part(x, y, z, c, sn, 0, 0, .13, -.17, .7, .03, .1, .1, .06, body);
+  B.part(x, y, z, c, sn, 0, 0, .19, .12, 0, 0, .07, .13, .07, head);
+  B.part(x, y, z, c, sn, 0, 0, .27, .14, 0, 0, .1, .1, .12, head);
+  B.part(x, y, z, c, sn, 0, 0, .26, .23, 0, 0, .06, .03, .09, cDuckBill);
+  if (d.mode !== 'fly') return;
+  const fl = Math.sin(d.ph) * 1 + .2, wc = Math.cos(d.h - Math.PI / 2), ws = Math.sin(d.h - Math.PI / 2);
+  B.part(x, y, z, wc, ws, 0, 0, .12, .07, Math.PI / 2 - fl, .16, .16, .3, .02, body);
+  B.part(x, y, z, wc, ws, 0, 0, .12, -.07, -(Math.PI / 2 - fl), .16, .16, .3, .02, body);
+}
+
+/* ---- swifts screaming round the rooftops on a summer evening (and at first light) ---- */
+function updSwifts(dt) {
+  const h = hour(), on = ((h > 19.1 && h < 21.3) || (h > 5.3 && h < 7)) && R.night < .6, want = on ? (R.gfx === 'low' ? 6 : 12) : 0;
+  while (SWIFTS.length < want) SWIFTS.push({ ox: rnd(-25, 25), oz: rnd(-25, 25), cx: P.x, cz: P.z, r: rnd(7, 20), a: rnd(TAU), w: rnd(1.1, 1.9) * (rnd() < .5 ? 1 : -1), y: rnd(16, 28), ph: rnd(TAU), k: rnd(.5, 1.6) });
+  if (SWIFTS.length > want) SWIFTS.length = want;
+  for (const s of SWIFTS) { const f = Math.min(1, dt * .15); s.cx += (P.x + s.ox - s.cx) * f; s.cz += (P.z + s.oz - s.cz) * f; s.a += s.w * dt; s.ph += dt * 30; }
+  if (want && (LT.sw -= dt) <= 0) { LT.sw = rnd(1.5, 4); SFX.swifts(); }
+}
+function drawSwifts() {
+  const B = R.B;
+  for (const s of SWIFTS) {
+    const x = s.cx + Math.cos(s.a) * s.r, z = s.cz + Math.sin(s.a) * s.r, y = s.y + Math.sin(s.a * 2.3 + s.k) * 2.5;
+    const h = Math.atan2(-Math.sin(s.a) * s.w, Math.cos(s.a) * s.w), c = Math.cos(h), sn = Math.sin(h);
+    B.part(x, y, z, c, sn, 0, 0, 0, 0, 0, 0, .06, .05, .2, cSwift);
+    const fl = Math.sin(s.ph) * .3 + .15, wc = Math.cos(h - Math.PI / 2), ws = Math.sin(h - Math.PI / 2);
+    B.part(x, y, z, wc, ws, 0, -.03, 0, .02, Math.PI / 2 - fl, .2, .08, .4, .012, cSwift);
+    B.part(x, y, z, wc, ws, 0, -.03, 0, -.02, -(Math.PI / 2 - fl), .2, .08, .4, .012, cSwift);
+  }
+}
+
+/* ---- things that roll: a ball, a bucket, apples and cabbages, a hat. Feet, hooves and passers-by send them off ---- */
+function addKick(o) { const k = Object.assign({ y: 0, vx: 0, vy: 0, vz: 0, r: .15, rest: false, t: 0, pitch: 0, h: rnd(TAU) }, o); if (k.y < k.r) k.y = k.r; KICKS.push(k); return k; }
+function dropKick(k) { const i = KICKS.indexOf(k); if (i >= 0) KICKS.splice(i, 1); if (k.spill) k.spill.gone++; }
+function kickSound(k, v) { if (k.kind === 'ball') SFX.kick(v); else if (k.kind === 'bucket') SFX.wood(); else if (k.kind !== 'hat') SFX.thump(v); }
+function updKicks(dt) {
+  for (let i = KICKS.length - 1; i >= 0; i--) {
+    const k = KICKS[i]; k.t += dt;
+    const dp = dPl(k.x, k.z);
+    if (dp > 90 || (k.river && k.t > 25) || (k.spill && k.t > 100 && dp > 8)) { dropKick(k); continue; }
+    // gathering up a stallholder's apples: walk over them
+    if (k.spill && !k.spill.struck && k.rest && dp < .75 && P.speed < 4.6 && !P.mount) { k.spill.got++; SFX.pick(); dropKick(k); continue; }
+    // a foot (or a hoof) meets it
+    const reach = k.r + (P.mount ? .9 : .42);
+    if (dp < reach && P.speed > .35 && !k.river) {
+      const ux = (k.x - P.x) / (dp || 1), uz = (k.z - P.z) / (dp || 1), fx = Math.sin(P.h), fz = Math.cos(P.h);
+      if (ux * fx + uz * fz > -.2) {
+        const sp = P.speed * (k.kind === 'ball' ? 1.55 : k.kind === 'hat' ? .7 : .95) + (P.mount ? 2 : .6);
+        let dx = ux * .55 + fx * .45, dz = uz * .55 + fz * .45; const l = hyp(dx, dz) || 1; dx /= l; dz /= l;
+        k.vx = dx * sp; k.vz = dz * sp; k.vy = P.speed > 6 ? rnd(1.2, k.kind === 'ball' ? 4 : 2) : rnd(0, .6); k.rest = false;
+        k.x = P.x + ux * (reach + .02); k.z = P.z + uz * (reach + .02);
+        if (RT.time > (k.kT || 0)) { k.kT = RT.time + .25; kickSound(k, clamp(sp / 10, .3, 1)); if (k.onKick) k.onKick(k); }
+      }
+    }
+    // ... or a passer-by's
+    if (k.rest && k.kind !== 'hat') for (const a of AG) {
+      if (a.dead || a.amp < .3 || a.kind !== 'civ') continue; const dd = d2(a.x, a.z, k.x, k.z);
+      if (dd < (k.r + .35) ** 2) { const d = Math.sqrt(dd) || 1; k.vx = (k.x - a.x) / d * 1.6; k.vz = (k.z - a.z) / d * 1.6; k.rest = false; break; }
+    }
+    if (k.kind === 'hat' && k.rest) fetchHat(k);
+    if (k.rest) continue;
+    if (k.river) { k.y = .07; k.x -= .45 * dt; k.z += (rivZ(k.x) - k.z) * dt * .05; continue; }       // carried off downstream
+    k.vy -= 17 * dt;
+    let nx = k.x + k.vx * dt, nz = k.z + k.vz * dt, ny = k.y + k.vy * dt;
+    const q = COL.resolve(nx, nz, k.r);                                    // walls, posts and crates throw it back
+    if (q.hit) {
+      const px = q.x - nx, pz = q.z - nz, pl = hyp(px, pz) || 1, ex = px / pl, ez = pz / pl, vn = k.vx * ex + k.vz * ez;
+      if (vn < 0) { k.vx -= 1.6 * vn * ex; k.vz -= 1.6 * vn * ez; if (-vn > 1.5 && dp < 30) kickSound(k, clamp(-vn / 8, .2, .8)); }
+      nx = q.x; nz = q.z;
+    }
+    if (ny <= k.r) {                                                       // the cobbles: a bounce, then friction
+      ny = k.r;
+      if (k.vy < -1.2) { k.vy = -k.vy * (k.kind === 'ball' ? .55 : k.kind === 'hat' ? .1 : .3); if (k.kind === 'ball' && dp < 30) SFX.kick(.25); } else k.vy = 0;
+      const f = Math.max(0, 1 - dt * (k.kind === 'ball' ? 1.1 : k.kind === 'hat' ? 7 : 2.6)); k.vx *= f; k.vz *= f;
+    }
+    k.x = nx; k.z = nz; k.y = ny;
+    const sp = hyp(k.vx, k.vz); k.pitch += (k.y > k.r + .02 && k.kind === 'hat' ? 9 : sp / k.r) * dt; if (sp > .2) k.h = Math.atan2(k.vx, k.vz);
+    if (k.y <= k.r + .001 && sp < .12 && Math.abs(k.vy) < .1) { k.rest = true; k.vx = k.vz = k.vy = 0; }
+    if (k.y < k.r + .3 && isWater(k.x, k.z)) { k.river = true; k.t = 0; k.rest = false; splashFX(k.x, k.z, 8); if (dp < 30) SFX.splash(.4); if (k.onRiver) k.onRiver(k); }
+  }
+}
+function drawKicks() {
+  const cx = R.cam.position.x, cz = R.cam.position.z;
+  for (const k of KICKS) {
+    if (d2(k.x, k.z, cx, cz) > 4900) continue;
+    const c = Math.cos(k.h), s = Math.sin(k.h), D = k.r * 2;
+    switch (k.kind) {
+      case 'ball': R.Hd.part(k.x, k.y, k.z, c, s, k.pitch, 0, 0, 0, 0, 0, D, D, D, cBall); break;
+      case 'produce': R.Hs.part(k.x, k.y, k.z, c, s, k.pitch, 0, 0, 0, 0, 0, D, D * .92, D, k.col); break;
+      case 'bucket': R.Cy.part(k.x, k.y, k.z, c, s, Math.PI / 2, 0, 0, 0, 0, 0, .3, .32, .3, cBucket); break;
+      case 'hat': {
+        const p = k.y > k.r + .02 ? k.pitch : 0, y = k.y - k.r + .05;
+        if (k.hat === 1) { const c2 = Math.cos(k.h + .78), s2 = Math.sin(k.h + .78); R.B.part(k.x, y, k.z, c2, s2, p, 0, 0, 0, 0, 0, .5 * k.sc, .07, .5 * k.sc, k.col); R.B.part(k.x, y, k.z, c, s, p, 0, .09, 0, 0, 0, .27 * k.sc, .14, .27 * k.sc, k.col); }
+        else if (k.hat === 5) { R.Cy.part(k.x, y, k.z, c, s, p, 0, 0, 0, 0, 0, .62 * k.sc, .05, .62 * k.sc, k.col); R.Cy.part(k.x, y, k.z, c, s, p, 0, .11, 0, 0, 0, .34 * k.sc, .2, .34 * k.sc, k.col); }
+        else R.Hs.part(k.x, y, k.z, c, s, p, 0, .06, 0, 0, 0, .36 * k.sc, .18 * k.sc, .38 * k.sc, k.col);
+        break;
+      }
+    }
+  }
+}
+
+/* ---- hats: run into somebody and off it goes; they grumble and go and fetch it ---- */
+function bumpHat(a) {
+  if (P.speed < 6.2 || P.mount || a.kind !== 'civ' || !a.o.hat || a.o.hat === 4 || a.hatOff || a.follow || a.scripted || a.sit || a.fixed || a.keep || a.mis || RT.time < (a.hatT || 0)) return;   // never a mission's people
+  if (a.cheer && a.o.hat === 2) return;
+  a.hatOff = true; a.hatT = RT.time + 20; a.hatFetch = 0;
+  const sc = a.sc || 1, sp = rnd(2.8, 4.2);
+  addKick({ kind: 'hat', hat: a.o.hat, col: a.o.hatC, sc, x: a.x, z: a.z, y: 1.8 * sc, r: .1, vx: Math.sin(P.h) * sp + rnd(-.8, .8), vz: Math.cos(P.h) * sp + rnd(-.8, .8), vy: rnd(2.2, 3.4), owner: a });
+  say(a, pick(['My hat!', 'Watch where you are going, you oaf!', 'Hoi! My hat!', 'Mind yourself, young man!']));
+  SFX.thud();
+}
+function fetchHat(k) {
+  const o = k.owner; if (!o) return;
+  if (o.dead || !o.hatOff || o.follow || d2(o.x, o.z, k.x, k.z) > 625) { k.owner = null; return; }     // gave it up for lost
+  if (d2(o.x, o.z, k.x, k.z) < 1.2) { o.hatOff = false; dropKick(k); if (rnd() < .5) say(o, pick(['Hmph.', 'Young people today...', 'Dusty, now.'])); return; }
+  if (RT.time > (o.hatFetch || 0) && o.state !== 'flee' && o.down <= 0) { o.hatFetch = RT.time + 3; if (goTo(o, k.x, k.z)) o.state = 'wander'; }
+}
+
+/* ---- the children's ball game ---- */
+function startBallGame() {
+  const p = NAV.randomNear(P.x, P.z, 18, 36, true); if (!p || noGo(p[0], p[1]) || !insideWalls(p[0], p[1]) || districtAt(p[0], p[1]) === 'The Bastille') return;
+  const ball = addKick({ kind: 'ball', x: p[0], z: p[1], r: .13 }), kids = [];
+  for (let i = 0, n = rndi(2, 3); i < n; i++) { const q = NAV.randomNear(p[0], p[1], 2.5, 5) || p; const a = mkCiv('child', q[0], q[1], { amb: true, state: 'ball', t: 0 }); a.ballCool = rnd(.5, 2); kids.push(a); }
+  const G0 = BALL = { ball, kids, t: 0, kicks: 0, by: null, sayT: 0 };
+  ball.onKick = () => {
+    G0.by = 'player'; G0.kicks++;
+    const k = pick(G0.kids.filter(a => !a.dead && a.state === 'ball'));
+    if (k && RT.time > G0.sayT) { G0.sayT = RT.time + 4; say(k, pick(['Over here, monsieur!', 'To me! To me!', 'Ha! Good kick!', 'Hey, that is our ball!'])); }
+    if (G0.kicks === 3 && !G.flags['ball' + G.day]) { G.flags['ball' + G.day] = 1; addAura(1, 'you kicked a ball about with the street children'); }
+  };
+  ball.onRiver = () => { const k = G0.kids.find(a => !a.dead); if (k) say(k, G0.by === 'player' ? 'Monsieur! You owe us a ball!' : 'Our ball! Oh no...'); G0.endT = 4; };
+}
+function endBallGame() {
+  if (!BALL) return;
+  for (const a of BALL.kids) if (!a.dead && a.state === 'ball') { a.state = 'idle'; a.t = rnd(1, 3); }
+  if (!BALL.ball.river) dropKick(BALL.ball);
+  BALL = null;
+}
+function updBallGame(dt) {
+  if (!BALL) { if ((LT.ball -= dt) <= 0) { LT.ball = rnd(25, 50); const h = hour(); if (h > 8 && h < 19.5 && !RT.mission && G.day < 4 && R.night < .3) startBallGame(); } return; }
+  const G0 = BALL, b = G0.ball, kids = G0.kids.filter(a => !a.dead && a.state === 'ball');
+  G0.t += dt;
+  if (G0.endT !== undefined && (G0.endT -= dt) <= 0) { endBallGame(); return; }
+  if (!kids.length || dPl(b.x, b.z) > 75 || G0.t > 240 || hour() > 20 || (RT.mission && G0.t > 5)) { endBallGame(); return; }
+  if (b.river) return;
+  let best = null, bd = 1e9; for (const a of kids) { const d = d2(a.x, a.z, b.x, b.z); if (d < bd) { bd = d; best = a; } }
+  for (const a of kids) {
+    a.ballCool -= dt;
+    if (a === best && a.ballCool <= 0) {                                   // the nearest child goes for it and boots it on
+      if (step(a, b.x, b.z, 4.6, dt) < .6) {
+        const others = kids.filter(o => o !== a); let ang = others.length ? (o => Math.atan2(o.x - b.x, o.z - b.z))(pick(others)) : rnd(TAU);
+        if (dPl(a.x, a.z) < 12 && rnd() < .3) ang = Math.atan2(P.x - b.x, P.z - b.z);    // and sometimes to the grown-up
+        ang += rnd(-.25, .25); const sp = rnd(4.5, 7);
+        b.vx = Math.sin(ang) * sp; b.vz = Math.cos(ang) * sp; b.vy = rnd(.5, 2.8); b.rest = false; a.ballCool = rnd(1, 2.2); G0.by = 'kid';
+        if (dPl(b.x, b.z) < 25) SFX.kick(.45);
+      }
+    } else { a.amp *= .85; face(a, b.x, b.z, dt); }
+  }
+}
+
+/* ---- market stalls: run into one and the apples go everywhere; pick them up and she will thank you ---- */
+function stallNear(x, z, pad) {
+  for (let i = 0; i < W.stalls.length; i++) { const s = W.stalls[i], hw = (s[2] ? 1.6 : .75) + pad, hd = (s[2] ? .75 : 1.6) + pad; if (Math.abs(x - s[0]) < hw && Math.abs(z - s[1]) < hd) return i; }
+  return -1;
+}
+function spillStall(si, struck) {
+  const s = W.stalls[si], T = RT.stallT || (RT.stallT = {}); if (RT.time < (T[si] || 0)) return; T[si] = RT.time + 150;
+  const sp = { si, n: rndi(4, 7), got: 0, gone: 0, struck, t: 0, x: s[0], z: s[1] };
+  for (let i = 0; i < sp.n; i++) {
+    const pr = PRODUCE[rndi(0, 3)], a = Math.atan2(P.x - s[0], P.z - s[1]) + rnd(-1.1, 1.1), v = rnd(1.4, 3.2);
+    addKick({ kind: 'produce', x: s[0] + rnd(-.6, .6), z: s[1] + rnd(-.4, .4), y: 1.15, r: pr[0], col: pr[1], vx: Math.sin(a) * v, vz: Math.cos(a) * v, vy: rnd(.8, 2.2), spill: sp });
+  }
+  SPILLS.push(sp); SFX.thump(.7); SFX.wood();
+  sp.voice = voiceNear(s[0], s[1], 9);
+  say(sp.voice, struck ? pick(['Hooligan! My whole stall!', 'Brigand! I will call the Watch!']) : pick(['My apples! Watch where you are going!', 'Oh, you great lump!', 'Pick those up, you oaf!']));
+  if (struck) { addAura(-1, 'you knocked over a market stall'); RT.lastCrime = 'vandal'; if (G.day < 3 && watchSees()) addHeat(.5, 1); }
+  else if (!G.flags.spillTip) { G.flags.spillTip = 1; toast('Walk over the spilled produce to gather it up for her.', '', 'spill'); }
+}
+function updSpills(dt) {
+  for (let i = SPILLS.length - 1; i >= 0; i--) {
+    const sp = SPILLS[i]; sp.t += dt;
+    if (sp.got + sp.gone < sp.n && sp.t < 100) continue;
+    SPILLS.splice(i, 1);
+    if (!sp.struck && sp.got >= 3 && dPl(sp.x, sp.z) < 30) {
+      if (sp.voice && !sp.voice.dead) say(sp.voice, pick(['Bless you, young man.', 'Thank you, citizen. Not all of you are brutes.', 'There. No harm done.']));
+      if (!G.flags['stall' + G.day + '_' + sp.si]) { G.flags['stall' + G.day + '_' + sp.si] = 1; addAura(2, 'you helped a stallholder gather up her produce'); }
+    }
+  }
+}
+function watchSees() { return AG.some(a => a.kind === 'sol' && !a.ally && !a.hostile && a.down <= 0 && a.dp < 16 && NAV.los(a.x, a.z, P.x, P.z)); }
+
+/* ---- "Gare l'eau !": a window opens, a warning, and a pail of slops into the street ---- */
+function trySlop() {
+  if (P.speed < .5 || P.mount || RT.mission || !WINGRID) return;
+  const fx = Math.sin(P.h), fz = Math.cos(P.h), lead = clamp(P.speed * 1.9, 2.5, 7), qx = P.x + fx * lead, qz = P.z + fz * lead;
+  let best = -1, bd = 4, cx0 = Math.floor(qx / 8), cz0 = Math.floor(qz / 8);
+  for (let i = cx0 - 1; i <= cx0 + 1; i++) for (let j = cz0 - 1; j <= cz0 + 1; j++) {
+    const L = WINGRID.get(i * 1000 + j); if (!L) continue;
+    for (const w of L) { const W5 = W.wins, lx = W5[w] + W5[w + 3] * 1.7, lz = W5[w + 2] + W5[w + 4] * 1.7, d = d2(lx, lz, qx, qz); if (d < bd) { bd = d; best = w; } }
+  }
+  if (best < 0) return;
+  const W5 = W.wins, w = { x: W5[best], y: W5[best + 1], z: W5[best + 2], nx: W5[best + 3], nz: W5[best + 4] }, h = w.y - .7, tf = Math.sqrt(2 * h / 14);
+  SLOP = { w, tf, vh: 1.7 / tf, lx: w.x + w.nx * 1.7, lz: w.z + w.nz * 1.7, t: 0, stage: 0 };
+}
+function updSlop(dt) {
+  if (!SLOP) { if ((LT.slop -= dt) <= 0) { LT.slop = rnd(35, 80); const h = hour(); if (h > 6.5 && h < 21 && G.day < 4) trySlop(); } return; }
+  const S = SLOP, w = S.w; S.t += dt;
+  if (S.stage === 0) {
+    S.stage = 1; S.voice = voiceAt(w.x + w.nx * .3, w.z + w.nz * .3, w.y - 2.25 + .6);
+    say(S.voice, 'Gare l’eau !', 2.4); SFX.callout();
+    if (!G.flags.slopTip) { G.flags.slopTip = 1; toast('“Gare l’eau !” (“mind the water!”): the old Paris warning before a pail was emptied from an upper window.', '', 'slop'); }
+  }
+  if (S.stage === 1 && S.t > 1) { S.stage = 2; S.p0 = S.t; if (dPl(S.lx, S.lz) < 30) SFX.pour(); }
+  if (S.stage === 2) {
+    if (S.t - S.p0 < .5) for (let i = 0; i < 3; i++) FX.spawn(w.x + w.nx * .45 + rnd(-.15, .15), w.y - .7, w.z + w.nz * .45 + rnd(-.15, .15), w.nx * S.vh * rnd(.85, 1.15), rnd(-.4, .2), w.nz * S.vh * rnd(.85, 1.15), S.tf + .15, rnd(.16, .28), 0, .44, .42, .34, .85, false, -14);
+    if (S.t - S.p0 > S.tf) {
+      S.stage = 3; splashFX(S.lx, S.lz, 14); if (dPl(S.lx, S.lz) < 30) SFX.splash(.8);
+      if (dPl(S.lx, S.lz) < 1.5) {                                      // right on him
+        P.wet = 18; RT.splashed = (RT.splashed || 0) + 1;
+        let n = 0; for (const a of AG) if (!a.dead && a.kind === 'civ' && a.dp < 12 && n < 2) { n++; say(a, pick(['Ha! Did you not hear her?', 'Gare l’eau, citizen!', 'That will teach you to dawdle!', 'Ha ha! Fresh from the chamber pot!'])); }
+        SFX.laugh();
+      }
+    }
+  }
+  if (S.stage === 3 && S.t - S.p0 > S.tf + .6) SLOP = null;
+}
+
+/* ---- splashing through the gutter; dripping after a soaking ---- */
+function inGutter(x, z) { return GUT && GUT.has((Math.floor(x) + 2048) * 4096 + Math.floor(z) + 2048); }
+function updSplash(dt) {
+  if ((P.speed > 5.2 || (P.mount && P.speed > 2.5)) && inGutter(P.x, P.z)) {
+    if ((LT.splash -= dt) <= 0) { LT.splash = P.mount ? .12 : .18; splashFX(P.x, P.z, P.mount ? 9 : 5); SFX.splosh(P.mount ? .6 : .35); }
+  }
+  if (P.wet > 0) { P.wet -= dt; if ((LT.drip -= dt) <= 0) { LT.drip = .22; FX.spawn(P.x + rnd(-.2, .2), rnd(.9, 1.5), P.z + rnd(-.2, .2), 0, -.4, 0, .5, .07, 0, .5, .5, .44, .7, false, -9); } }
+}
+
+/* ---- street lanterns: a swing at the post breaks the glass, and the street goes dark ---- */
+function lampNear(x, z, r) {
+  let bi = -1, bd = r * r;
+  for (let i = 0; i < W.lamps.length; i++) { const l = W.lamps[i]; if (l[2] !== 4.3 || BROKEN_LAMPS.has(i)) continue; const d = d2(l[0], l[1], x, z); if (d < bd) { bd = d; bi = i; } }
+  return bi;
+}
+function lampLight(i, on) {
+  const p = R.lampGlow.geometry.attributes.position; p.setY(i, on ? W.lamps[i][2] : -999); p.needsUpdate = true;
+  const q = R.lampPool.geometry.attributes.position; for (let k = 0; k < 6; k++) q.setY(i * 6 + k, on ? .17 : -999); q.needsUpdate = true;
+}
+function breakLamp(i) {
+  BROKEN_LAMPS.add(i); const l = W.lamps[i];
+  for (let k = 0; k < 14; k++) FX.spawn(l[0], 4.3, l[1], rnd(-2.5, 2.5), rnd(.5, 3), rnd(-2.5, 2.5), rnd(.6, 1), rnd(.05, .1), 0, .95, .92, .8, 1, false, -12);
+  SFX.glass(); lampLight(i, false);
+  if (watchSees()) { RT.lastCrime = 'vandal'; addHeat(.6, 1); const s = AG.find(a => a.kind === 'sol' && !a.ally && a.dp < 16); if (s) say(s, pick(['The King’s lantern! Stop him!', 'Smashing the lamps, are we?'])); }
+  if (!G.flags.lampTip) { G.flags.lampTip = 1; toast('Rioters broke the street lanterns to darken a quarter before the Watch came.', '', 'lamp'); }
+}
+// a blow struck by Jean-Baptiste: at a lamp post, at a stall
+function littleStrike() {
+  const fx = Math.sin(P.h), fz = Math.cos(P.h);
+  const li = lampNear(P.x + fx * .8, P.z + fz * .8, 1.2); if (li >= 0) breakLamp(li);
+  const si = stallNear(P.x + fx * .8, P.z + fz * .8, .4); if (si >= 0) spillStall(si, true);
+}
+// running into a stall
+function bumpStall() { if (P.speed > 5.5 && !P.mount) { const si = stallNear(P.x, P.z, .5); if (si >= 0) spillStall(si, false); } }
+
+/* ---- wiring ---- */
+function setupLittle() {
+  WINGRID = new Map(); const ws = W.wins;
+  for (let w = 0; w < ws.length; w += 5) { const k = Math.floor(ws[w] / 8) * 1000 + Math.floor(ws[w + 2] / 8); let L = WINGRID.get(k); if (!L) WINGRID.set(k, L = []); L.push(w); }
+  GUT = new Set();
+  for (const g of W.gutters) for (let x = Math.floor(g[0] - .3); x <= Math.floor(g[2] + .3); x++) for (let z = Math.floor(g[1] - .3); z <= Math.floor(g[3] + .3); z++) GUT.add((x + 2048) * 4096 + z + 2048);
+}
+function resetLittle() {
+  HENS.length = DOGS.length = CATS.length = DUCKS.length = SWIFTS.length = KICKS.length = SPILLS.length = 0; BALL = null; SLOP = null; P.wet = 0;
+  for (const i of BROKEN_LAMPS) lampLight(i, true); BROKEN_LAMPS.clear();
+}
+function updLittle(dt) {
+  updHens(dt); updDogs(dt); updCats(dt); updDucks(dt); updSwifts(dt); updKicks(dt); updBallGame(dt); updSpills(dt); updSlop(dt); updSplash(dt); bumpStall();
+}
+function drawLittle() {
+  const cx = R.cam.position.x, cz = R.cam.position.z, far = (x, z) => d2(x, z, cx, cz) > 3600;
+  for (const F of HENS) if (!far(F.x, F.z)) for (const b of F.hens) drawHen(b);
+  for (const d of DOGS) if (!far(d.x, d.z)) drawDog(d);
+  for (const c of CATS) if (!far(c.x, c.z)) drawCat(c);
+  for (const g of DUCKS) if (!far(g.x, g.z)) for (const d of g.ducks) drawDuck(d);
+  drawSwifts(); drawKicks();
+}
+/* ============ OVERHEARD, AND THE SHOWS IN THE STREET ============
+   Neighbours who have stopped to talk trade the day's news as you pass; old folk on their doorsteps remember worse
+   times. A Polichinelle booth with its crowd of children; a ballad-singer with a hurdy-gurdy and a sheaf of
+   song-sheets. In July 1789 the news travelled exactly like this, from mouth to mouth and by song. */
+
+// Two- and three-voice exchanges, day by day (w: only while that holds). What Parisians said and believed that July.
+const GOSSIP = [
+  { d: 0, l: ['Have you heard about the deputies at Versailles?', 'They swore in a tennis court not to go home until France has a constitution.', 'A tennis court! Whatever next.'] },
+  { d: 0, l: ['My cousin in the Beauce says the new wheat looks good.', 'Good for August. It is July that will kill us.'] },
+  { d: 0, l: ['Remember Réveillon’s, in April?', 'The soldiers fired into the crowd. Dozens dead, here in our own faubourg.', 'All over a rumour about wages.'] },
+  { d: 0, l: ['Twenty sous a day for a journeyman, when there is work.', 'And fourteen for the loaf. Do the sums, neighbour.'] },
+  { d: 0, l: ['Did your master sign our district’s list of grievances in the spring?', 'He did. Bread at a fair price, and an end to the tax at the gates.'] },
+  { d: 0, l: ['The baker swears the flour comes in short from Corbeil.', 'The mills at Corbeil grind for half of Paris. If they stop, we starve.'] },
+  { d: 0, l: ['They say the Queen has built herself a toy farm at the Trianon.', 'A farm! Let her try feeding five children at fourteen sous a loaf.'] },
+  { d: 0, l: ['Abbé Sieyès says the Third Estate is everything.', 'Then why does everything queue three hours for a loaf?'] },
+  { d: 1, l: ['Twenty thousand soldiers round Paris, they say.', 'To guard the bread we cannot buy?'] },
+  { d: 1, l: ['The Assembly begged the King to send the troops away.', 'And he says they are only there to keep order.', 'Whose order, I should like to know.'] },
+  { d: 1, l: ['At the end of June the crowd broke a dozen Gardes Françaises out of the Abbaye prison.', 'Soldiers locked up for siding with the people. Remember that.'] },
+  { d: 1, l: ['Necker bought grain abroad all last winter.', 'That is the only reason there was any bread at all.'] },
+  { d: 1, l: ['The Comte d’Artois and the Queen’s friends want Necker gone.', 'Then God help us if they get their way.'] },
+  { d: 1, l: ['German cavalry on the Versailles road this morning.', 'The Royal-Allemand. They do not understand a word you say to them.'] },
+  { d: 1, l: ['The winter was so cold the Seine froze from bank to bank.', 'And now the summer starves us instead.'] },
+  { d: 2, w: () => !G.flags.necker, l: ['Sunday, and the churches full of people praying for bread.', 'Pray at the Palais-Royal. That is where the news comes first.'] },
+  { d: 2, w: () => !G.flags.necker, l: ['They say a rider came from Versailles in the night.', 'With what news?', 'Nobody knows yet. That is what frightens me.'] },
+  { d: 2, w: () => G.flags.necker, l: ['Necker dismissed, and told to leave France without a word!', 'Then the court means to starve us into obedience.'] },
+  { d: 2, w: () => G.flags.necker, l: ['Who has the King put in his place?', 'Breteuil. The Queen’s man.', 'Then it is war on Paris.'] },
+  { d: 2, w: () => G.flags.necker, l: ['They took busts of Necker and the Duc d’Orléans from Curtius’s waxworks.', 'And carried them through the streets draped in black crape.'] },
+  { d: 2, w: () => G.flags.necker, l: ['The Prince de Lambesc rode his Germans into the Tuileries gardens.', 'And the Gardes Françaises fired on them! French soldiers, on our side!'] },
+  { d: 2, w: () => G.flags.necker, l: ['They have closed the theatres and the Opéra.', 'Quite right. No dancing while Paris mourns.'] },
+  { d: 2, w: () => G.flags.necker && hour() > 20.5, l: ['The barrières are burning! Forty of them, they say.', 'No more paying the tax-farmers to bring a cask of wine into Paris.'] },
+  { d: 3, l: ['The electors at the Hôtel de Ville are raising a militia.', 'Forty-eight thousand men. Armed with what, though?'] },
+  { d: 3, l: ['Why the new cockade? We had the green leaf yesterday.', 'Green is the Comte d’Artois’s livery. Red and blue now, the colours of Paris.'] },
+  { d: 3, l: ['They broke into Saint-Lazare and found the granaries full.', 'Cartloads of grain! And we queued for bread all spring.'] },
+  { d: 3, l: ['Flesselles promised us muskets.', 'And sent us to the Chartreux, where there were none. He is lying to us.'] },
+  { d: 3, l: ['The smiths are forging pikes day and night.', 'Fifty thousand in thirty-six hours, they say.'] },
+  { d: 3, l: ['The tocsin rang from every steeple last night.', 'My wife thought the whole city was on fire.'] },
+  { d: 3, l: ['The Gardes Françaises have come over to the people.', 'With their cannon! Now we shall see.'] },
+  { d: 4, w: () => !G.flags.fallen, l: ['Thirty thousand muskets at the Invalides, they say.', 'And not a grain of powder to fire them with.'] },
+  { d: 4, w: () => !G.flags.fallen, l: ['They moved the powder from the Arsenal to the Bastille.', 'Two hundred and fifty barrels. That is where we must go.'] },
+  { d: 4, w: () => !G.flags.fallen, l: ['Besenval’s regiments on the Champ de Mars have not moved.', 'Perhaps they will not. Perhaps they are Frenchmen after all.'] },
+  { d: 4, w: () => !G.flags.fallen, l: ['De Launay has had his cannon run out over the walls.', 'Pointed at the Faubourg. At our homes.'] },
+  { d: 4, w: () => !G.flags.fallen, l: ['The electors sent men to talk to de Launay this morning.', 'He gave them lunch and promised not to fire.', 'Then let him open his gates.'] },
+  { d: 4, w: () => G.flags.fallen, l: ['Seven prisoners. Four forgers, two madmen and a count.', 'All that, for seven.'] },
+  { d: 4, w: () => G.flags.fallen, l: ['They are saying the Bastille should be pulled down, stone by stone.', 'Good. I never want to see its shadow again.'] }
+];
+// the old folk on the doorsteps have seen worse
+const MEMORIES = ['When I was a girl, a four-pound loaf was eight sous.', 'In seventy-five we had the Flour War. The women went for the bakers then, too.', 'The winter just gone, the Seine froze solid. Carts drove across it.',
+  'The hail last July flattened the wheat from here to Chartres.', 'Mind how you go, young man. These are bad times.', 'Fourteen sous! My mother would have died of fright.', 'You are Moreau’s boy, aren’t you? You have his walk.'];
+const HEARD = new Set(), TQ = [];                     // exchanges heard today; lines waiting their turn to be spoken
+let _gosT = 5;
+function speakLater(a, text, at, dur) { TQ.push([a, text, RT.time + at, dur || 3.8]); a.gosT = RT.time + at + (dur || 3.8); }
+function updGossip(dt) {
+  for (let i = TQ.length - 1; i >= 0; i--) if (RT.time >= TQ[i][2]) { const q = TQ[i]; TQ.splice(i, 1); if (!q[0].dead) say(q[0], q[1], q[3]); }
+  if ((_gosT -= dt) > 0) return; _gosT = .6;
+  if (RT.gosBusy > RT.time || RT.mode !== 'play' || (RT.mission && RT.mission.id === 'bastille')) return;
+  // two neighbours deep in talk within earshot
+  for (const a of AG) {
+    if (a.dead || !a.chat || a.gossiped || a.dp > 6.5 || a.state !== 'idle') continue;
+    const b = a.chat; if (b.dead || b.chat !== a || b.gossiped || b.state !== 'idle') continue;
+    const opts = []; GOSSIP.forEach((g, i) => { if (g.d === G.day && !HEARD.has(i) && (!g.w || g.w())) opts.push(i); });
+    if (!opts.length) return;
+    const i = pick(opts), L = GOSSIP[i].l; HEARD.add(i); a.gossiped = b.gossiped = true;
+    L.forEach((t, k) => speakLater(k % 2 ? b : a, t, k * 3.3));
+    RT.gosBusy = RT.time + L.length * 3.3 + 4;
+    return;
+  }
+  // an old neighbour on her doorstep, as you go by
+  for (const a of AG) {
+    if (a.dead || !a.sit || a.dp > 3.6 || a.dp < 1 || a.remembered === G.day || P.speed > 5) continue;
+    a.remembered = G.day; if (rnd() < .6) { speakLater(a, pick(MEMORIES), 0, 4.2); RT.gosBusy = RT.time + 6; }
+    return;
+  }
+}
+
+/* ---- Polichinelle: a striped booth, two puppets at blows, a crowd of children ---- */
+const BOOTHS = [], SINGERS = [];
+const cStripeA = K(0xb02a2a), cStripeB = K(0xe8dcc0), cBoothDark = K(0x2a2430), cPolR = K(0xc8302a), cPolY = K(0xe0b030), cCommis = K(0x24242a), cCrape = K(0x141416);
+function showClosed() {                 // the theatres shut on July 12 in mourning for Necker; after that Paris had other things to do
+  const h = hour();
+  if (G.day >= 4) return 'The booth is shut. Everyone has gone to the Invalides and the Bastille.';
+  if (G.day === 3) return 'The booth is shut. Its puppeteer has gone to find a musket, like everyone else.';
+  if (G.day === 2 && G.flags.necker) return 'The booth is shut and hung with black crape. A card says: CLOSED. PARIS MOURNS MONSIEUR NECKER.';
+  if (h < 10 || h > 18.5) return 'The booth is shut for the night.';
+  return null;
+}
+function openDir(x, z) {                 // the most open direction from a spot: where the crowd can stand
+  let best = 0, bl = -1;
+  for (let k = 0; k < 8; k++) { const a = k / 8 * TAU; let l = 0; while (l < 10 && NAV.free(x + Math.sin(a) * (l + 1), z + Math.cos(a) * (l + 1))) l++; if (l > bl) { bl = l; best = a; } }
+  return best;
+}
+function setupShows() {
+  for (const [bx, bz, name] of [[-117, -24, 'the Palais-Royal'], [62, -97, 'the Boulevard du Temple']]) {
+    const q = NAV.nearestFree(bx, bz); if (!q) continue;
+    const h = openDir(q[0], q[1]), bo = { x: q[0], z: q[1], h, name, beat: 0, hit: 0, lineT: 4 };
+    BOOTHS.push(bo); COL.circ(bo.x, bo.z, .95, 2.6, true);
+    const fx = bo.x + Math.sin(h) * 2.2, fz = bo.z + Math.cos(h) * 2.2;
+    poi({ x: fx, z: fz, r: 2.6, mk: 'shop', map: 'Polichinelle', label: () => RT.mission ? null : showClosed() ? 'The puppet booth' : 'Watch the puppet show', use: () => watchShow(bo) });
+    // the audience: children at the front, a few grown-ups behind
+    for (const [ox, oz, type] of [[-1, 2.4, 'child'], [.7, 2.3, 'child'], [0, 3.1, 'child'], [1.6, 3.3, 'woman'], [-1.8, 3.5, 'artisan'], [.6, 4.1, 'woman']]) {
+      const c = Math.cos(h), s = Math.sin(h), px = bo.x + s * oz + c * ox, pz = bo.z + c * oz - s * ox; if (!NAV.free(px, pz)) continue;
+      fixture(px, pz, Math.atan2(bo.x - px, bo.z - pz), () => mkCiv(type, px, pz, { state: 'idle', t: 9, fx: bo.x, fz: bo.z, aud: bo }), () => !showClosed());
+    }
+  }
+  // ballad-singers: on the Pont-Neuf, as they had been for a century and a half, and in the faubourg market
+  for (const [sx, sz, name] of [[-44.5, rivZ(-40) + 5, 'the Pont-Neuf'], [226, 34, 'the Marché d’Aligre']]) {
+    const q = NAV.nearestFree(sx, sz); if (!q) continue;
+    const S = { x: q[0], z: q[1], h: openDir(q[0], q[1]), name, bar: 0, next: 0, verseT: 2, vi: 0 };
+    SINGERS.push(S); COL.circ(S.x + Math.sin(S.h + 1.6) * .8, S.z + Math.cos(S.h + 1.6) * .8, .3, 2.5, true);
+    S.fix = fixture(S.x, S.z, S.h, () => mkCiv('artisan', S.x, S.z, { state: 'idle', t: 9, singer: S, name: 'The ballad-singer' }), () => !singerGone());
+    poi({ x: S.x + Math.sin(S.h) * 1.4, z: S.z + Math.cos(S.h) * 1.4, r: 2.4, mk: 'shop', map: 'Ballad-singer', show: () => !singerGone(), label: () => RT.mission || singerGone() ? null : 'Buy a song-sheet — 1 sou', use: () => buySong(S) });
+  }
+}
+function watchShow(bo) {
+  const closed = showClosed(); if (closed) { talk([['', closed]]); return; }
+  const tipped = G.flags['punch' + G.day];
+  talk([
+    ['Polichinelle', 'Good people! Behold: a loaf of bread. Four whole pounds of it!'],
+    ['The Commissaire', 'Halt! That will be fourteen sous, Polichinelle.'],
+    ['Polichinelle', 'Fourteen sous! At that price I want the baker as well!'],
+    ['', 'Whack! Polichinelle’s stick comes down on the Commissaire’s hat, and the children shriek with laughter.'],
+    ['The Commissaire', 'Insolence! To the Châtelet with you!'],
+    ['Polichinelle', 'You will have to catch me first, Monsieur le Commissaire!'],
+    ['', 'Polichinelle, the hook-nosed, hunchbacked trickster of the fairground puppet booths, could say what no newspaper dared.', [
+      { t: 'Toss a sou into the hat', sub: G.sous < 1 ? 'You have not got a sou.' : tipped ? 'One sou less for bread.' : 'One sou less for bread. The street sees you do it.', off: G.sous < 1, fn: () => { addSous(-1, 'other'); SFX.coin(); if (!tipped) { G.flags['punch' + G.day] = 1; addAura(1, 'you paid the puppeteer'); } passTime(12); } },
+      { t: 'Walk on', fn: () => passTime(12) }]]
+  ]);
+}
+function updShows(dt) {
+  for (const bo of BOOTHS) {
+    const d = dPl(bo.x, bo.z); if (d > 40 || showClosed()) continue;
+    bo.beat -= dt; bo.hit = Math.max(0, bo.hit - dt);
+    if (bo.beat <= 0) {                          // a blow, a howl, and the crowd laughs
+      bo.beat = rnd(2.6, 4.2); bo.hit = .5;
+      if (d < 30) { SFX.wood(); setTimeout(() => SFX.laugh(), 250); }
+      for (const a of AG) if (a.aud === bo && !a.dead && rnd() < .45) a.wave = rnd(.5, 1.1);   // an arm goes up, a child points
+    }
+    if (d < 16 && (bo.lineT -= dt) <= 0) {
+      bo.lineT = rnd(5, 8); bo.voice = bo.voice || voiceAt(bo.x, bo.z, .25);
+      say(bo.voice, pick(['Fourteen sous? Then I shall eat the baker!', 'Take that, Monsieur le Commissaire!', 'Who ate all the flour? Not me!', 'Ha ha! Missed me!', 'Polichinelle pays no tax on laughing!']), 3.2);
+    }
+  }
+}
+function drawBooth(bo) {
+  const B = R.B, c = Math.cos(bo.h), s = Math.sin(bo.h), x = bo.x, z = bo.z, P_ = (ox, oy, oz, sx, sy, sz, col, ang, ly) => B.part(x, 0, z, c, s, 0, ox, oy, oz, ang || 0, ly || 0, sx, sy, sz, col);
+  for (let i = 0; i < 5; i++) P_((i - 2) * .34, .75, .45, .34, 1.5, .05, i % 2 ? cStripeB : cStripeA);       // striped cloth to the ground
+  for (const sd of [-1, 1]) P_(sd * .86, 1.23, 0, .06, 2.46, .92, cStripeA);
+  P_(0, 1.23, -.45, 1.72, 2.46, .05, cBoothDark);
+  P_(0, 1.78, .05, 1.62, .56, .03, K(0x3a4a6a));                                                            // the painted backdrop behind the stage
+  P_(0, 2.25, .46, 1.76, .42, .07, cStripeA); P_(0, 2.06, .5, 1.76, .05, .05, cPolY);                       // the valance and its gold trim
+  P_(0, 2.5, 0, 1.86, .1, 1.04, cBoothDark); P_(0, 2.62, .2, .5, .22, .06, cPolY);
+  const closed = showClosed();
+  if (closed) { if (G.day === 2 && G.flags.necker) P_(0, 1.8, .5, 1.5, .5, .02, cCrape); else P_(0, 1.78, .48, 1.6, .55, .03, cStripeB); return; }
+  // the puppets: Polichinelle with his stick, the Commissaire ducking it
+  const t = RT.time, bob = Math.sin(t * 3.1) * .05, hit = bo.hit, sw = hit > 0 ? -1.6 + (1 - hit / .5) * 1.6 : -.3 + Math.sin(t * 2) * .2;
+  P_(-.32, 1.64 + bob, .25, .2, .26, .12, cPolR); P_(-.32, 1.67 + bob, .17, .1, .14, .08, cPolY);
+  P_(-.32, 1.86 + bob, .26, .14, .14, .13, COLS.skin[0]); P_(-.32, 1.84 + bob, .35, .05, .05, .09, COLS.skin[2]);
+  P_(-.32, 2.0 + bob, .26, .1, .16, .1, cPolR); P_(-.32, 1.74 + bob, .14, .12, .12, .1, cPolY);                  // tall hat, hump
+  P_(-.18, 1.74 + bob, .3, .03, .5, .03, COLS.wood, sw, .22);                                                    // the stick
+  const duck = hit > 0 ? -.14 * (hit / .5) : 0;
+  P_(.34, 1.62 + duck - bob * .5, .25, .2, .26, .12, cCommis); P_(.34, 1.84 + duck - bob * .5, .26, .14, .14, .13, COLS.skin[1]);
+  P_(.34, 1.96 + duck - bob * .5, .26, .3, .06, .2, cCommis);                                                    // his tricorne
+}
+
+/* ---- ballad-singers: a hurdy-gurdy drone, a tune everyone can hum, and song-sheets at a sou ---- */
+const TUNE = [[293.66, 2], [369.99, 1], [440, 2], [369.99, 1], [392, 2], [329.63, 1], [293.66, 3],
+  [440, 2], [493.88, 1], [440, 2], [369.99, 1], [329.63, 2], [293.66, 1], [329.63, 3],
+  [369.99, 2], [440, 1], [587.33, 2], [554.37, 1], [493.88, 2], [440, 1], [369.99, 3],
+  [392, 2], [369.99, 1], [329.63, 2], [277.18, 1], [293.66, 6]];               // an original air in D, two bars to a line
+const BARS = (() => { const b = []; let cur = [], n = 0; for (const t of TUNE) { cur.push(t); n += t[1]; if (n >= 6) { b.push(cur); cur = []; n = 0; } } return b; })();
+const SONGS = [
+  { when: () => G.day <= 1 || (G.day === 2 && !G.flags.necker), title: 'The Baker’s Lament', v: ['Fourteen sous for a four-pound loaf, / and twenty a day for a working oaf!', 'The baker blames the miller, the miller blames the rain, / and the wall round Paris taxes every cask again!', 'Good Monsieur Necker counts the grain, / and sends abroad for more again.', 'So sing, my friends, and tighten your belt: / the cards are the cards the King has dealt.'] },
+  { when: () => G.day === 2 && G.flags.necker, title: 'The Minister’s Farewell', v: ['They have sent our Necker far away; / who will find us bread on market day?', 'His bust goes by in a crape of black, / and all of Paris cries: bring him back!', 'The Germans ride in the Tuileries, / and an old man falls beneath the trees.', 'A green leaf, friends, in every cap, / and we shall see who falls into the trap.'] },
+  { when: () => G.day === 3, title: 'The Pikes of Paris', v: ['Red and blue on every hat, / and every smith a pike, at that!', 'Fifty thousand pikes, they say, / were forged by night and sharp by day.', 'Saint-Lazare had grain in store, / and now the Halles has bread once more.', 'So arm, my friends, and guard the gate: / Paris will no longer wait.'] }
+];
+function singerGone() { const h = hour(); return G.day >= 4 || h < 9 || h > 19 || !SONGS.some(s => s.when()); }
+function buySong(S) {
+  const song = SONGS.find(s => s.when()); if (!song) return;
+  const got = G.flags['song' + G.day];
+  talk([['The ballad-singer', '“' + song.title + '”, to the air everyone is humming. A sou the sheet, citizen, and the whole of Paris will be singing it by tonight!'],
+    ['', song.v.join('\n')],
+    ['', 'Songs like this were sold on the Pont-Neuf as printed sheets for a sou or two, set to tunes everyone already knew. They carried news and mockery faster than any newspaper.', [
+      { t: 'Buy the song-sheet (1 sou)', sub: G.sous < 1 ? 'You have not got a sou.' : 'You can sing it to the neighbours.', off: G.sous < 1, fn: () => { addSous(-1, 'other'); SFX.coin(); if (!got) { G.flags['song' + G.day] = 1; addAura(1, 'you brought home the new song'); deed('Bought a street song: “' + song.title + '”'); } } },
+      { t: 'Just listen' }]]]);
+}
+function updSingers(dt) {
+  for (const S of SINGERS) {
+    const a = S.fix && S.fix.a; if (!a || a.dead || singerGone()) continue;
+    const d = dPl(a.x, a.z); if (d > 26) { S.next = 0; continue; }
+    // the tune, a bar at a time, scheduled a little ahead and quieter with distance
+    const v = .05 * clamp(1 - d / 26, 0, 1);
+    if (!S.next) S.next = RT.time + .2;
+    if (RT.time > S.next - .35) {
+      const bar = BARS[S.bar % BARS.length]; let at = Math.max(0, S.next - RT.time);
+      SFX.note(146.83, 1.25, { at, v: v * .35, lp: 650 }); SFX.note(220, 1.25, { at, v: v * .25, lp: 650 });   // the drone strings
+      for (const n of bar) { SFX.note(n[0], n[1] * .2 * .95, { at, v }); at += n[1] * .2; }
+      S.bar++; S.next += 1.2 + (S.bar % BARS.length === 0 ? .8 : 0);
+    }
+    if (d < 14 && (S.verseT -= dt) <= 0) {
+      S.verseT = 4.8; const song = SONGS.find(s => s.when()); if (song) { say(a, '♪ ' + song.v[S.vi % song.v.length] + ' ♪', 4.6); S.vi++; }
+    }
+  }
+}
+function drawSingers() {
+  const B = R.B;
+  for (const S of SINGERS) {
+    const a = S.fix && S.fix.a; if (!a || a.dead || singerGone()) continue;
+    // his painted placard on a pole, and the hurdy-gurdy slung at his waist
+    const h = S.h + 1.6, c = Math.cos(h), s = Math.sin(h), px = S.x + s * .8, pz = S.z + c * .8;
+    B.part(px, 0, pz, Math.cos(S.h), Math.sin(S.h), 0, 0, 1.2, 0, 0, 0, .06, 2.4, .06, COLS.wood);
+    B.part(px, 0, pz, Math.cos(S.h), Math.sin(S.h), 0, 0, 1.95, .05, 0, 0, .9, .7, .04, K(0xe8dcc0));
+    const pc = [K(0x8a3028), K(0x3a5a7a), K(0x5a7a3a), K(0xa07a30)];
+    for (let i = 0; i < 4; i++) B.part(px, 0, pz, Math.cos(S.h), Math.sin(S.h), 0, (i % 2 ? .2 : -.2), 1.95 + (i < 2 ? .16 : -.16), .08, 0, 0, .36, .28, .02, pc[i]);
+    const ac = Math.cos(a.h), as = Math.sin(a.h);
+    B.part(a.x, 0, a.z, ac, as, 0, 0, 1.0, .28, 0, 0, .42, .22, .2, K(0x7a4a2a)); B.part(a.x, 0, a.z, ac, as, 0, .26, 1.05, .28, 0, 0, .08, .08, .08, K(0x3a2a1a));
+  }
+}
+
+/* ---- wiring ---- */
+function resetTalk() { HEARD.clear(); TQ.length = 0; RT.gosBusy = 0; for (const S of SINGERS) { S.next = 0; S.vi = 0; } }
+function updTalk(dt) { updGossip(dt); updShows(dt); updSingers(dt); }
+function drawShows() { const cx = R.cam.position.x, cz = R.cam.position.z; for (const bo of BOOTHS) if (d2(bo.x, bo.z, cx, cz) < 8100) drawBooth(bo); drawSingers(); }
 /* ============================ 10 · MISSIONS ============================ */
 // A mission is a list of steps: { obj, mark, enter(m), tick(m, dt) -> true when finished, exit(m) }.
 function startMission(def) {
@@ -4638,7 +5455,7 @@ function tryStrike() {
   if (P.down > 0 || P.atk > 0 || P.carry || RT.freeze) return;
   if (P.mount) { toast('No fighting from the saddle. ' + keyName('act') + ' to get down.', '', 'horse'); return; }
   if (G.ammo > 0 && P.reload <= 0 && !meleeNear()) { playerShoot(); return; }
-  P.atk = .01; P.atkHit = false; SFX.swing(); scarePigeons(P.x, P.z, 5);
+  P.atk = .01; P.atkHit = false; SFX.swing(); scarePigeons(P.x, P.z, 5); littleStrike();
 }
 function updatePrompt() {
   if (RT.mg) { RT.near = null; setPrompt('strike', RT.mg.label); return; }
@@ -4670,7 +5487,7 @@ function update(dt) {
     for (const a of AG) { if (a.dead) continue; if (a.kind === 'sol' && a.hostile) { if (a.mount) nw = true; else nf = true; } else if (a.escort || a.lead) nf = true; }
     if (nf) NAV.flood(NAV.field, P.x, P.z, false, 150); if (nw) NAV.flood(NAV.fieldW, P.x, P.z, true, 190);
   }
-  updateAgents(dt); POP.update(dt); updateHeat(dt); updateMission(dt); if (RT.mode !== 'play') return; updateStory(dt); crowdSmash(dt); updBarks(dt); updRats(dt); updStreet(dt); updChoices(dt); updPigeons(dt); updatePrompt();
+  updateAgents(dt); POP.update(dt); updateHeat(dt); updateMission(dt); if (RT.mode !== 'play') return; updateStory(dt); crowdSmash(dt); updBarks(dt); updRats(dt); updStreet(dt); updChoices(dt); updPigeons(dt); updLittle(dt); updTalk(dt); updatePrompt();
   _slow -= dt;
   if (_slow <= 0) {
     _slow = .5; updFixtures(); setSky(hour(), DAYS[G.day].oc);
@@ -4706,7 +5523,7 @@ function render(dt) {
     if (a.kind === 'wagon') drawWagon(a); else if (a.kind === 'horse') drawHorse(a); else drawPerson(a);
   }
   if (m !== 'title' && m !== 'debrief') drawPerson(P);
-  drawDynamic(m === 'play' ? dt : 0); if (m !== 'title' && m !== 'debrief') { drawRats(); drawStreet(m === 'play' ? dt : 0); drawPlumes(m === 'play' || m === 'view' ? dt : 0); drawChimneys(m === 'play' || m === 'view' ? dt : 0); drawPigeons(); } FX.update(m === 'play' || m === 'view' || m === 'title' || m === 'debrief' ? dt : 0);
+  drawDynamic(m === 'play' ? dt : 0); if (m !== 'title' && m !== 'debrief') { drawRats(); drawStreet(m === 'play' ? dt : 0); drawPlumes(m === 'play' || m === 'view' ? dt : 0); drawChimneys(m === 'play' || m === 'view' ? dt : 0); drawPigeons(); drawLittle(); drawShows(); } FX.update(m === 'play' || m === 'view' || m === 'title' || m === 'debrief' ? dt : 0);
   R.B.end(); R.Cy.end(); R.Wh.end(); R.D.end(); R.Ring.end(); R.Mk.end(); R.Hd.end(); R.Hs.end(); R.Tp.end();
   if ((R.frameN = (R.frameN || 0) + 1) % 2 === 0 || m !== 'play') R.renderer.shadowMap.needsUpdate = true;
   R.renderer.render(R.scene, cam);
@@ -4737,7 +5554,7 @@ function beginGame(resume) {
   }
 }
 function init() {
-  try { buildWorld(); buildBarricades(); NAV.build(); initRender(); buildMapImage(); setupFixtures(); setupPOIs(); setupStreet(); setupChoices(); setupLife(); applyGfx(store.get('liberte-city-gfx') || 'auto'); }
+  try { buildWorld(); buildBarricades(); NAV.build(); initRender(); buildMapImage(); setupFixtures(); setupPOIs(); setupStreet(); setupChoices(); setupLife(); setupLittle(); setupShows(); applyGfx(store.get('liberte-city-gfx') || 'auto'); }
   catch (e) { console.error(e); $('loadMsg').textContent = 'Paris could not be built on this device: ' + e.message; return; }
   G = newGame(); RT.props = [];
   CAM.mode = 'orbit'; CAM.otx = 168; CAM.otz = -22; CAM.oty = 9; CAM.oy = 56; CAM.odist = 138; CAM.yaw = 2.3; P.x = 168; P.z = -22;
