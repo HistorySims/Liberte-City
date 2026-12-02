@@ -14,13 +14,22 @@ It is meant as **homework or a supplement**, not a lesson by itself: there is a 
 
 ## If it runs slowly
 
-Out of the box (**Graphics: Auto**) the game watches its own frame rate. Below 42 frames a second it lowers the resolution; below 30 it turns the shadows off. When the computer catches up, it puts them back.
+Out of the box (**Graphics: Auto**) the game watches its own frame rate and steps down in this order:
 
-- **Pause → Graphics** cycles through **Auto**, **High** (shadows always on) and **Low** (no shadows, plain walls, resolution capped at ¾, a quarter fewer people in the street, no chimney smoke). The choice is remembered on that computer.
+1. Below 50 frames a second it swaps its sharp shadows for softer ones.
+2. Below 42 it lowers the resolution.
+3. Below 30 it turns the shadows off.
+
+When the computer catches up, it puts them back.
+
+- **Pause → Graphics** cycles through three levels, and the choice is remembered on that computer:
+  - **Auto**, as above;
+  - **High**, with sharp shadows always on;
+  - **Low**, which removes the shadows, wall and roof texture, window frames, cloud shadows, glints on the river and chimney smoke, caps resolution at ¾, and puts a quarter fewer people in the street.
 - **Press `F`** (or Pause → Performance readout) for a live line in the corner showing:
   - frames per second;
   - the graphics level and resolution;
-  - whether shadows are on;
+  - the shadows (2048 = sharp, 1024 = soft, or off);
   - draw calls and triangles;
   - how many people are being drawn.
 
@@ -53,6 +62,35 @@ You are living in a city in the middle of a revolution, and you choose how much 
 - **Optional:** the procession and the cavalry charge, burning the barrière, Saint-Lazare, and the Invalides. For each, Toinot, a 13-year-old apprentice from your stair, runs up with the news. You can go with him, go and send him home, or both stay out of it. Skipped events still happen; you can watch the smoke from the towers of Notre-Dame, or hear the guns from across the city.
 - **Toinot** follows you to the Bastille whatever you chose before. If you took him along to three or four of the optional events, he is wounded there.
 - **Or keep your head down:** piecework at the timber yard (1 sou a load, about 1½ hours each, up to 5 a day), favours for neighbours, pamphlets. Honest work is deliberately a losing game: wages fall as bread rises (the barges, the press and the timber trade all slow down as Paris seizes up). A dawn-to-dusk honest day covers the loaf on July 10–11, falls short from July 12, and pays a quarter of the loaf on July 14.
+
+## The street
+
+Between jobs there is a whole city to poke at:
+
+- **Animals:**
+  - pigeons go up and hens scatter if you run at them;
+  - cats bolt from their doorsteps, and ducks paddle away from the quay;
+  - stray dogs bark at soldiers and chase the pigeons, and one may follow you around if you stand quietly beside it;
+  - swifts scream over the rooftops at dusk.
+- **Knocking things about:**
+  - smash crates and barrels;
+  - kick the street children's ball, and they'll pass it back;
+  - run into a market stall and the apples go everywhere (gather them up and the stallholder will thank you);
+  - barge into someone and their hat flies off;
+  - splash through the gutter;
+  - take a swing at a lamp post and the lantern breaks (the Watch won't like it).
+- **Mind your head:** a shout of *"Gare l'eau !"* means a pail is about to be emptied from an upper window.
+- **Fishing:**
+  - Old Mathurin on the quay by the Port Saint-Paul sells a line for 2 sous.
+  - Cast from any quay or bridge, strike when the float goes under, and sell the catch to the fishwives at Les Halles.
+  - Fish are priced in liards (a quarter of a sou), so a dawn-to-dusk day on the river earns about half a loaf: honest, patient, and not enough.
+  - Fishing rights on the Seine belonged to the Crown, but nobody chased a poor man with a line.
+- **Listening:** neighbours chatting in the street trade the day's news and rumours as you pass, and old folk on their doorsteps remember worse times. The rumours are drawn from what actually happened, and what people believed, that week.
+- **Shows:**
+  - a Polichinelle puppet booth at the Palais-Royal and another on the Boulevard du Temple;
+  - ballad-singers with hurdy-gurdies on the Pont-Neuf and at the Marché d'Aligre, selling song-sheets for a sou.
+
+  Paris shut its theatres on July 12 in mourning for Necker, and the puppet booths close too.
 
 ## The five days
 
