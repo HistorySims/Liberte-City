@@ -501,6 +501,21 @@ const KEYMAP = { KeyE: 'act', Enter: 'act', NumpadEnter: 'act', Space: 'strike',
 IN.take = n => { if (IN.hit[n]) { IN.hit[n] = false; return true; } return false; };
 IN.flush = () => { IN.hit = {}; IN.digit = 0; };
 function isTyping(e) { const t = e.target; return t && (t.tagName === 'TEXTAREA' || t.tagName === 'INPUT'); }
+/* ---- phones: no accidental page zoom. iOS Safari ignores user-scalable=no, so a quick double tap or a pinch
+   would zoom the whole page and leave the HUD stranded. Text fields (the debrief answers) are left alone. ---- */
+{
+  const typing = t => t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
+  let lastEnd = 0;
+  document.addEventListener('touchend', e => { const now = Date.now(); if (now - lastEnd < 350 && !typing(e.target)) e.preventDefault(); lastEnd = now; }, { passive: false });
+  document.addEventListener('dblclick', e => { if (!typing(e.target)) e.preventDefault(); }, { passive: false });
+  for (const g of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(g, e => e.preventDefault(), { passive: false });
+  document.addEventListener('touchmove', e => { if (e.touches.length > 1 && !typing(e.target)) e.preventDefault(); }, { passive: false });   // pinch
+  // and if the page is zoomed anyway (an older browser, an accessibility setting), put it back
+  const vv = window.visualViewport, meta = document.querySelector('meta[name=viewport]');
+  if (vv && meta) vv.addEventListener('resize', () => {
+    if (vv.scale > 1.01 && !typing(document.activeElement)) { const c = meta.content; meta.content = c + ', minimum-scale=1'; setTimeout(() => { meta.content = c; }, 60); }
+  });
+}
 addEventListener('keydown', e => {
   if (isTyping(e)) return;
   const live = RT.mode === 'play' || RT.mode === 'dialog' || RT.mode === 'map' || RT.mode === 'fade';
