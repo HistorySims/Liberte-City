@@ -965,12 +965,19 @@ const SIGNS = (() => {
 function streetSign(text, x, z, nx, nz) { SB.box(x, 0, z, .24, 3.5, .24, C.woodD); SIGNS.add(text, x + nx * .16, 3.3, z + nz * .16, nx, nz, 4.6, 'street', true); }
 
 const GLASS = C3(C.glass);
-function facade(ax, az, bx, bz, nx, nz, y0, stories, sh, lit) {
+const SHUT = [0x4f6a4a, 0x5c7656, 0x6a2a24, 0x7a3a30, 0x4a5a6e, 0x56667a], SILL = C3(0xcfc4aa);
+function facade(ax, az, bx, bz, nx, nz, y0, stories, sh, lit, deco) {
   const L = hyp(bx - ax, bz - az), bays = Math.max(1, Math.floor(L / 2.9)), ux = (bx - ax) / L, uz = (bz - az) / L, step = L / bays;
+  const shut = deco && DR() < .75 ? dtint(dpick(SHUT), .06) : null, pShut = .87, sill = !!deco;
   for (let s = 0; s < stories; s++) for (let b = 0; b < bays; b++) {
     const t = (b + .5) * step, x = ax + ux * t + nx * .05, z = az + uz * t + nz * .05, y = y0 + s * sh + sh * .5;
     if (WR() < (lit === undefined ? .3 : lit)) { const k = .75 + WR() * .25; LITB.vq(x, y, z, 1.05, 1.55, nx, nz, [k, k * .95, k * .8]); }
     else SB.vq(x, y, z, 1.05, 1.55, nx, nz, GLASS, .85 + WR() * .3);
+    if (sill) {                                                                // a stone sill: one sloped quad
+      const ys = y - .8, ox = ux * .64, oz = uz * .64, fx = nx * .16, fz = nz * .16;
+      SB.quad(x - ox, ys, z - oz, x + ox, ys, z + oz, x + ox + fx, ys - .1, z + oz + fz, x - ox + fx, ys - .1, z - oz + fz, nx, 1, nz, SILL);
+    }
+    if (shut && DR() < pShut) for (const sd of [-1, 1]) SB.vq(x + ux * sd * .8 + nx * .03, y, z + uz * sd * .8 + nz * .03, .52, 1.6, nx, nz, shut, .9 + sd * .05);   // paired shutters
   }
 }
 function doorAt(x, z, nx, nz, w, h, hex) { SB.vq(x + nx * .06, h / 2, z + nz * .06, w, h, nx, nz, hex === undefined ? C.woodD : hex); }
@@ -1313,19 +1320,24 @@ function buildWorld() {
     const w = x1 - x0, d = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, stories = st.s0 + Math.floor(WR() * (st.s1 - st.s0 + 1)), g0 = 3.5, sh = 2.85, h = g0 + stories * sh;
     const wall = tint(wpick(st.walls), .07), roof = tint(wpick(st.roofs), .06), span = ax ? d : w, rh = Math.min(span * .42, 4.6) * dr(.8, 1.25);
     // older houses: upper storeys jut out over the street (encorbellement); the long faces are the street faces
-    const jet = DR() < st.jetty ? .28 : 0, ex = ax ? 0 : jet, ez = ax ? jet : 0, W2 = w + ex * 2, D2 = d + ez * 2;
+    const jet = DR() < st.jetty ? .24 : 0, ex = ax ? 0 : jet, ez = ax ? jet : 0, W2 = w + ex * 2, D2 = d + ez * 2;
     const timber = DR() < st.timber, wood = C3(C.woodD);
-    SB.box(cx, 0, cz, w + .1, .8, d + .1, dtint(st.plinth, .05), 0, .85);                      // dark stone plinth
+    SB.box(cx, 0, cz, w + .1, .9, d + .1, dtint(st.plinth, .05), 0, .85);                      // dark stone plinth
     if (jet) {
-      SB.box(cx, .8, cz, w, g0 - .8, d, wall, 0, undefined, true);
+      SB.box(cx, .9, cz, w, g0 - .9, d, wall, 0, undefined, true);
       SB.box(cx, g0, cz, W2, h - g0, D2, wall, 0, .92, true);
       SB.quad(cx - W2 / 2, g0, cz - D2 / 2, cx + W2 / 2, g0, cz - D2 / 2, cx + W2 / 2, g0, cz + D2 / 2, cx - W2 / 2, g0, cz + D2 / 2, 0, -1, 0, wood, .75, .75, .75, .75);
-    } else SB.box(cx, .8, cz, w, h - .8, d, wall, 0, undefined, true);          // its top is always under the roof
+    } else SB.box(cx, .9, cz, w, h - .9, d, wall, 0, undefined, true);          // its top is always under the roof
     const mans = st.mansard && WR() < .65;
     if (mans) SB.frustum(cx, h, cz, W2 + .3, rh * .85, D2 + .3, Math.min(span * .22, 1.9), roof, C.slateD);
     else SB.gable(cx, h, cz, W2 + .25, rh, D2 + .25, roof, wall, ax);
-    if (WR() < .85) { const k = WR() < .5 ? -.28 : .28; SB.box(ax ? cx + k * w : cx + (WR() - .5) * w * .3, h + rh * .25, ax ? cz + (WR() - .5) * d * .3 : cz + k * d, .9, rh * .75 + 1.4, .9, WR() < .5 ? C.brick : C.stoneD, 0, 1); }
-    if (DR() < (mans ? .3 : .15)) {                                                           // dormer windows
+    if (WR() < .85) {
+      const k = WR() < .5 ? -.28 : .28, chx = ax ? cx + k * w : cx + (WR() - .5) * w * .3, chz = ax ? cz + (WR() - .5) * d * .3 : cz + k * d, top = h + rh + 1.4;
+      SB.box(chx, h + rh * .25, chz, .9, rh * .75 + 1.4, .9, WR() < .5 ? C.brick : C.stoneD, 0, 1);
+      const np = 1 + Math.floor(DR() * 3), pot = dtint(dpick([0xa8583a, 0x9a4e34, 0xb86a48, 0x8a5a44]), .06);
+      for (let q = 0; q < np; q++) SB.box(chx + (q - (np - 1) / 2) * .27, top, chz + dr(-.12, .12), .17, dr(.22, .42), .17, pot, 0, .9, true);
+    }
+    if (DR() < (mans ? .35 : .15)) {                                                           // dormer windows
       const L0 = ax ? w : d, n = Math.max(1, Math.floor(L0 / 3.4)), dd = mans ? 1.2 : 1.9, by = h + (mans ? .2 : .05), dh = 1.25, dw = .95;
       const front = (ax ? D2 : W2) / 2 + (mans ? .03 : -.12), off = front - dd / 2;
       for (const sg of [-1, 1]) for (let k = 0; k < n; k++) {
@@ -1341,10 +1353,14 @@ function buildWorld() {
     if (endHi) faces.push(ax ? [x1, z0, x1, z1, 1, 0] : [x0, z1, x1, z1, 0, 1]);
     for (let i = 0; i < faces.length; i++) {
       const f = faces[i], o = i < 2 ? jet : 0, ax0 = f[0] + f[4] * o, az0 = f[1] + f[5] * o, ax1 = f[2] + f[4] * o, az1 = f[3] + f[5] * o, L = hyp(f[2] - f[0], f[3] - f[1]);
-      facade(ax0, az0, ax1, az1, f[4], f[5], g0, stories, sh);
+      facade(ax0, az0, ax1, az1, f[4], f[5], g0, stories, sh, undefined, i < 2);
       if (i < 2 && (jet || timber)) {                                                         // the jetty beam, floor beams and corner posts
         const mx = (ax0 + ax1) / 2 + f[4] * .07, mz = (az0 + az1) / 2 + f[5] * .07;
-        if (jet) SB.vq(mx, g0 + .14, mz, L, .28, f[4], f[5], wood, .85);
+        if (jet) {
+          SB.vq(mx, g0 + .14, mz, L, .28, f[4], f[5], wood, .85);
+          const ux = (ax1 - ax0) / L, uz = (az1 - az0) / L, n = Math.max(2, Math.round(L / 1.7));       // timber corbels under the overhang
+          for (let k = 0; k < n; k++) { const e = (k + .5) / n * L, qx = f[0] + ux * e + f[4] * jet / 2, qz = f[1] + uz * e + f[5] * jet / 2; SB.box(qx, g0 - .42, qz, f[4] ? jet : .16, .42, f[4] ? .16 : jet, wood, 0, .8, true); }
+        }
         if (timber) {
           for (let s = jet ? 1 : 0; s < stories; s++) SB.vq(mx, g0 + s * sh, mz, L, .18, f[4], f[5], wood, .95);
           SB.vq(mx, h - .12, mz, L, .22, f[4], f[5], wood);
@@ -1402,13 +1418,14 @@ function buildWorld() {
     }
   }
   // crates, barrels and handcarts left against the walls of a lane (lo/hi: the two facades; a..b: along the lane)
+  const JR = mulberry32(4011), jr = (a, b) => a + JR() * (b - a), jpick = a => a[Math.floor(JR() * a.length)];   // clutter has its own stream
   function junk(lo, hi, a, b, nsLane) {
     if (hi - lo < 3.6 || hi - lo > 10) return;
-    for (let t = a + dr(1, 6); t < b - 1; t += dr(5, 10)) {
-      if (DR() > .55) continue;
-      const kind = dpick(['crate', 'crate', 'barrel', 'barrel', 'cart']), off = kind === 'cart' ? 1.05 : .75, side = DR() < .5;
+    for (let t = a + jr(1, 6); t < b - 1; t += jr(5, 10)) {
+      if (JR() > .55) continue;
+      const kind = jpick(['crate', 'crate', 'barrel', 'barrel', 'cart']), off = kind === 'cart' ? 1.05 : .75, side = JR() < .5;
       const w = side ? lo + off : hi - off;
-      W.clutter.push(nsLane ? [w, t, kind, dr(-.3, .3)] : [t, w, kind, Math.PI / 2 + dr(-.3, .3)]);
+      W.clutter.push(nsLane ? [w, t, kind, jr(-.3, .3)] : [t, w, kind, Math.PI / 2 + jr(-.3, .3)]);
     }
   }
   // walk the lanes between neighbouring blocks of a district and dress them
@@ -1503,11 +1520,18 @@ function initRender() {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   R.renderer = renderer; R.maxPR = Math.min(window.devicePixelRatio || 1, 1.6); R.pr = R.maxPR;
   renderer.setPixelRatio(R.pr); renderer.setSize(innerWidth, innerHeight, false);
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;   // redrawn every other frame (see render)
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
   const scene = R.scene = new THREE.Scene(); scene.fog = new THREE.Fog(0xcfe2ee, 90, 340);
   // the far plane sits just past the thickest fog: nothing the eye could see is lost, distant districts are culled
   const cam = R.cam = new THREE.PerspectiveCamera(56, innerWidth / innerHeight, .6, 460); cam.position.set(240, 30, 40);
   R.hemi = new THREE.HemisphereLight(0xbcd4f0, 0x8a7a60, .7); scene.add(R.hemi);
   R.sun = new THREE.DirectionalLight(0xfff1d6, 1); scene.add(R.sun); scene.add(R.sun.target);
+  { // one 1024² shadow map in a tight box that follows Jean-Baptiste
+    R.sun.castShadow = true; const sh = R.sun.shadow, oc = sh.camera;
+    sh.mapSize.set(1024, 1024); sh.bias = -.0008; sh.normalBias = .03;
+    oc.left = oc.bottom = -55; oc.right = oc.top = 55; oc.near = 10; oc.far = 360; oc.updateProjectionMatrix();
+  }
   R.fireLight = new THREE.PointLight(0xff8a3a, 0, 46, 1.6); scene.add(R.fireLight);
 
   /* sky */
@@ -1536,7 +1560,7 @@ function initRender() {
     for (let i = 0; i < 46; i++) { g.fillStyle = cols[Math.floor(r() * cols.length)]; g.fillRect(Math.floor(r() * 8) * 32, Math.floor(r() * 8) * 32, 32 * (1 + Math.floor(r() * 2)), 32 * (1 + Math.floor(r() * 2))); }
     g.strokeStyle = 'rgba(60,80,40,.45)'; g.lineWidth = 2; for (let i = 0; i <= 8; i++) { g.beginPath(); g.moveTo(i * 32, 0); g.lineTo(i * 32, 256); g.moveTo(0, i * 32); g.lineTo(256, i * 32); g.stroke(); } }, true);
   fields.repeat.set(11, 11);
-  const base = new THREE.Mesh(new THREE.PlaneGeometry(2600, 2600, 20, 20), new THREE.MeshLambertMaterial({ map: fields, polygonOffset: true, polygonOffsetFactor: 3, polygonOffsetUnits: 40 })); base.rotation.x = -Math.PI / 2; base.updateMatrix(); base.matrixAutoUpdate = false; scene.add(base);
+  const base = new THREE.Mesh(new THREE.PlaneGeometry(2600, 2600, 20, 20), new THREE.MeshLambertMaterial({ map: fields, polygonOffset: true, polygonOffsetFactor: 3, polygonOffsetUnits: 40 })); base.rotation.x = -Math.PI / 2; base.receiveShadow = true; base.updateMatrix(); base.matrixAutoUpdate = false; scene.add(base);
   const cobble = canvasTex(256, 256, (g) => { const r = mulberry32(11); g.fillStyle = '#7d7768'; g.fillRect(0, 0, 256, 256);
     for (let j = 0; j < 16; j++) for (let i = 0; i < 16; i++) { const v = 138 + Math.floor(r() * 34), x = i * 16 + (j % 2) * 8 + 1 + r() * 1.5, y = j * 16 + 1 + r() * 1.5;
       g.fillStyle = 'rgb(' + (v + 8) + ',' + (v + 2) + ',' + (v - 12) + ')'; g.beginPath(); const w = 13 - r() * 2, h = 13 - r() * 2, rad = 3.5;
@@ -1544,7 +1568,7 @@ function initRender() {
       if (i === 15 && j % 2) { g.beginPath(); g.rect(-7 + 1, y, 12, h); g.fill(); } } }, true);
   cobble.repeat.set(1 / 13, 1 / 13); cobble.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
   const cg = new THREE.ShapeGeometry(new THREE.Shape(CITY_POLY.map(p => new THREE.Vector2(p[0], -p[1])))); cg.rotateX(-Math.PI / 2);
-  const city = new THREE.Mesh(cg, new THREE.MeshLambertMaterial({ map: cobble, polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 14 })); city.position.y = .03; city.updateMatrix(); city.matrixAutoUpdate = false; scene.add(city);
+  const city = new THREE.Mesh(cg, new THREE.MeshLambertMaterial({ map: cobble, polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 14 })); city.position.y = .03; city.receiveShadow = true; city.updateMatrix(); city.matrixAutoUpdate = false; scene.add(city);
   R.waterTex = canvasTex(128, 128, (g) => { const r = mulberry32(5); g.fillStyle = '#4f7f86'; g.fillRect(0, 0, 128, 128);
     for (let i = 0; i < 70; i++) { g.strokeStyle = r() < .5 ? 'rgba(190,225,225,.28)' : 'rgba(30,60,70,.25)'; g.lineWidth = 1 + r() * 1.5; const x = r() * 128, y = r() * 128, w = 8 + r() * 26; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + w / 2, y - 2 - r() * 2, x + w, y); g.stroke(); } }, true);
   { const P = [], U = [], I = []; let n = 0;
@@ -1576,7 +1600,7 @@ function initRender() {
         vec2 uv = an.y > .7 ? vWP.xz : vec2(an.x > an.z ? vWP.z : vWP.x, vWP.y);
         float t = texture2D(wallTex, uv * .16).r;
         float k = mix(.7, 1.28, t);
-        if (an.y < .7 && vWP.y < .8) {                       // dressed stone courses on the plinth
+        if (an.y < .7 && vWP.y < .9) {                       // dressed stone courses on the plinth
           float row = floor(vWP.y / .4); vec2 q = vec2(fract((uv.x + row * .35) / .7), fract(vWP.y / .4));
           float j = step(q.x, .05) + step(q.y, .08); k *= j > 0.0 ? .8 : 1.0;
         }
@@ -1585,7 +1609,7 @@ function initRender() {
   }
   R.matLit = new THREE.MeshBasicMaterial({ vertexColors: true });
   R.tris = SB.tris + LITB.tris;
-  SB.build(R.matStatic, scene); LITB.build(R.matLit, scene); SIGNS.build(scene);
+  for (const m of SB.build(R.matStatic, scene)) { m.castShadow = m.receiveShadow = true; } LITB.build(R.matLit, scene); SIGNS.build(scene);
   { // trees
     const tg = new THREE.CylinderGeometry(.2, .32, 2.6, 5); tg.translate(0, 1.3, 0);
     const kg = new THREE.IcosahedronGeometry(1.75, 0); kg.scale(1, 1.2, 1); kg.translate(0, 4, 0);
@@ -1593,7 +1617,7 @@ function initRender() {
     const M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3(), col = new THREE.Color(), tr = mulberry32(99);
     const greens = [0x5f8a3e, 0x6c9646, 0x557d39, 0x7a9c4c, 0x4f7436];
     W.trees.forEach((t, i) => { e.set(0, tr() * TAU, 0); q.setFromEuler(e); v.set(t[0], 0, t[1]); const s = t[2] * (.9 + tr() * .25); sc.set(s, s * (.9 + tr() * .3), s); M.compose(v, q, sc); tm.setMatrixAt(i, M); km.setMatrixAt(i, M); km.setColorAt(i, col.setHex(greens[Math.floor(tr() * greens.length)])); });
-    tm.frustumCulled = km.frustumCulled = false; tm.matrixAutoUpdate = km.matrixAutoUpdate = false; scene.add(tm, km);
+    tm.castShadow = km.castShadow = true; km.receiveShadow = true; tm.frustumCulled = km.frustumCulled = false; tm.matrixAutoUpdate = km.matrixAutoUpdate = false; scene.add(tm, km);
   }
   { // lantern glows and the pools of light beneath them
     const n = W.lamps.length, p = new Float32Array(n * 3), P = [], U = [];
@@ -1606,18 +1630,25 @@ function initRender() {
 
   /* dynamic instancers */
   const lam = new THREE.MeshLambertMaterial();
-  R.B = new Inst(new THREE.BoxGeometry(1, 1, 1), lam, 5200);
+  R.B = new Inst(new THREE.BoxGeometry(1, 1, 1), lam, 9000);
   const cy = new THREE.CylinderGeometry(.5, .5, 1, 8).toNonIndexed(); cy.computeVertexNormals();
-  R.Cy = new Inst(cy, lam, 500);
+  R.Cy = new Inst(cy, lam, 700);
+  // sculpted parts for people: a rounded head, a coarse ball for hands and shoulders, a tapered hexagonal prism
+  // (wide end up) for torsos, limbs, skirts and coat-tails. Each is one draw call however big the crowd.
+  const flat = g => { g = g.toNonIndexed(); g.computeVertexNormals(); return g; };
+  R.Hd = new Inst(flat(new THREE.IcosahedronGeometry(.5, 1)), lam, 1400);
+  R.Hs = new Inst(flat(new THREE.IcosahedronGeometry(.5, 0)), lam, 3200);
+  const tp = new THREE.CylinderGeometry(.5, .36, 1, 6); tp.rotateY(Math.PI / 6); R.Tp = new Inst(flat(tp), lam, 3200);
   const wh = new THREE.CylinderGeometry(.5, .5, 1, 10).toNonIndexed(); wh.rotateZ(Math.PI / 2); wh.computeVertexNormals();
   R.Wh = new Inst(wh, lam, 80);
   const dg = new THREE.CircleGeometry(1, 14); dg.rotateX(-Math.PI / 2);
-  R.D = new Inst(dg, new THREE.MeshBasicMaterial({ transparent: true, opacity: .34, depthWrite: false }), 420);
+  R.D = new Inst(dg, new THREE.MeshBasicMaterial({ transparent: true, opacity: .2, depthWrite: false }), 420);   // fainter while real shadows are on
   const rg = new THREE.RingGeometry(.86, 1, 30); rg.rotateX(-Math.PI / 2);
   R.Ring = new Inst(rg, new THREE.MeshBasicMaterial({ transparent: true, opacity: .8, depthWrite: false, fog: false }), 90);
   R.Mk = new Inst(new THREE.OctahedronGeometry(.34, 0), new THREE.MeshBasicMaterial({ fog: false }), 90);
   R.D.m.renderOrder = 2; R.Ring.m.renderOrder = 3;
-  scene.add(R.B.m, R.Cy.m, R.Wh.m, R.D.m, R.Ring.m, R.Mk.m);
+  scene.add(R.B.m, R.Cy.m, R.Wh.m, R.D.m, R.Ring.m, R.Mk.m, R.Hd.m, R.Hs.m, R.Tp.m);
+  for (const I of [R.B, R.Cy, R.Wh, R.Hd, R.Hs, R.Tp]) { I.m.castShadow = true; I.m.receiveShadow = true; }
 
   /* objective beacon */
   const btex = canvasTex(4, 64, (g) => { const gr = g.createLinearGradient(0, 0, 0, 64); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(.55, 'rgba(255,255,255,.2)'); gr.addColorStop(1, 'rgba(255,255,255,.75)'); g.fillStyle = gr; g.fillRect(0, 0, 4, 64); });
@@ -1660,8 +1691,16 @@ function adaptQuality(dt) {
   _ft += dt; _fn++; _fcool -= dt;
   if (_ft < 1.5) return; const avg = _ft / _fn; _ft = 0; _fn = 0; R.fps = 1 / avg;
   if (_fcool > 0) return;
+  // badly behind: shadows go first (the biggest single saving), resolution after
+  if (avg > 1 / 30 && R.sun.castShadow) { setShadows(false); R.shadowVeto = true; _fcool = 3; return; }
   if (avg > 1 / 42 && R.pr > .62) { R.pr = Math.max(.6, R.pr - .16); R.resize(); _fcool = 3; }
-  else if (avg < 1 / 57 && R.pr < R.maxPR) { R.pr = Math.min(R.maxPR, R.pr + .1); R.resize(); _fcool = 6; }
+  else if (avg < 1 / 57) { if (R.pr < R.maxPR) { R.pr = Math.min(R.maxPR, R.pr + .1); R.resize(); _fcool = 6; } else if (R.shadowVeto) { R.shadowVeto = false; _fcool = 6; } }
+  setShadows(!R.shadowVeto && R.pr >= (R.sun.castShadow ? .75 : .85));      // a little hysteresis so they don't flicker on and off
+}
+// Turning the sun's shadow off (rather than the shadow map) lets three.js switch shaders cleanly.
+function setShadows(on) {
+  if (R.sun.castShadow === on) return; R.sun.castShadow = on;
+  R.D.m.material.opacity = on ? .2 : .34;                  // the painted foot-shadows fade when real ones are cast
 }
 
 /* ---- sky and light across the day ---- */
@@ -1727,81 +1766,132 @@ const K = (h) => C3(h);
 const COLS = { skin: [K(0xe3b98f), K(0xd6a57c), K(0xc9966e), K(0xf0cba4)], hair: [K(0x3a2a1c), K(0x5a4028), K(0x1f1b16), K(0x7a5a38), K(0xa8a096)], steel: K(0xb8bcc4), wood: K(C.woodD), woodL: K(C.woodL), white: K(0xf2ecdc), black: K(0x1c1a1c), iron: K(C.iron), canvas: K(C.canvas), green: K(0x4f9a3a), blue: K(0x2a4aa8), red: K(0xb02a3e), gold: K(0xf3c44a), horse: [K(0x5a3d28), K(0x2a2220), K(0x7a5a3a), K(0x8a8478)], lant: K(0xffd77a), bronze: K(0x6a5a3a) };
 const HAT = { none: 0, tri: 1, cap: 2, bonnet: 3, bear: 4, round: 5 };
 const PROP = { none: 0, pike: 1, musket: 2, halberd: 3, club: 5, saber: 6, paper: 7, stick: 8, yoke: 9, bust: 10, pistols: 11, loaf: 12 };
+const cSaddle = K(0x6a2a24), cShoe = K(0x2a221c), cEye = K(0x1c1814), cCravat = K(0xf4f0e6), cRibbon = K(0x1c1a1c);
 function drawPerson(a) {
-  const o = a.o, B = R.B, sc = a.sc || 1, c = Math.cos(a.h), s = Math.sin(a.h), px = a.x, pz = a.z;
+  const o = a.o, sc = a.sc || 1, c = Math.cos(a.h), s = Math.sin(a.h), px = a.x, pz = a.z, t = R.t, far = a.far;
+  const amp = a.amp || 0, moving = amp > .15, sw = Math.sin(a.ph) * amp, idle = moving ? 0 : 1;
   let py = (a.y || 0), bp = a.fall ? -a.fall * 1.5 : 0;
-  const sw = Math.sin(a.ph) * (a.amp || 0), bob = Math.abs(Math.cos(a.ph)) * (a.amp || 0) * .05;
+  // body language: lean into a walk, slump when fleeing or spent, breathe and shift weight when standing
+  if (!a.fall) {
+    const spent = a.state === 'flee' || a.state === 'retire' || (a === P && P.st < 25);
+    bp += moving ? .05 * amp + (spent ? .17 : 0) : (a.cheer ? -.04 : 0);
+  }
+  const breathe = 1 + Math.sin(t * 2.1 + a.id) * .018 * idle, hx = Math.sin(t * .45 + a.id * 1.7) * .035 * idle;
   if (a.mount) {
-    const hc = COLS.horse[a.mount - 1], hs = Math.sin(a.ph * 1.0) * (a.amp || 0) * .7;
+    const B = R.B, hc = COLS.horse[a.mount - 1], hs = Math.sin(a.ph) * amp * .7;
     B.part(px, py, pz, c, s, bp, 0, 1.12, 0, 0, 0, .52, .6, 1.75, hc); B.part(px, py, pz, c, s, bp, 0, 1.3, .78, .62, .38, .28, .78, .32, hc);
     B.part(px, py, pz, c, s, bp, 0, 1.98, 1.12, .25, 0, .24, .27, .56, hc, .9); B.part(px, py, pz, c, s, bp, 0, 1.34, -.86, -.5, -.3, .1, .6, .1, COLS.black);
     B.part(px, py, pz, c, s, bp, .19, .9, .62, hs, -.45, .14, .9, .15, hc, .85); B.part(px, py, pz, c, s, bp, -.19, .9, .62, -hs, -.45, .14, .9, .15, hc, .85);
     B.part(px, py, pz, c, s, bp, .19, .9, -.62, -hs, -.45, .14, .9, .15, hc, .85); B.part(px, py, pz, c, s, bp, -.19, .9, -.62, hs, -.45, .14, .9, .15, hc, .85);
-    B.part(px, py, pz, c, s, bp, 0, 1.45, -.05, 0, 0, .56, .08, .7, o.top, .7);
+    B.part(px, py, pz, c, s, bp, 0, 1.45, -.05, 0, 0, .56, .08, .7, o.top || cSaddle, .7);
     R.D.flatAt(px, .16, pz, 1.05, COLS.black); py += .68;
   } else R.D.flatAt(px, .16, pz, .46 * sc, COLS.black);
-  py += bob;
-  const top = o.top, legs = o.legs, skin = o.skin;
-  // legs or skirt
-  if (a.mount) { B.part(px, py, pz, c, s, bp, .27 * sc, .84 * sc, .05, -.5, -.36 * sc, .2 * sc, .72 * sc, .22 * sc, legs); B.part(px, py, pz, c, s, bp, -.27 * sc, .84 * sc, .05, -.5, -.36 * sc, .2 * sc, .72 * sc, .22 * sc, legs); }
-  else if (o.skirt) { B.part(px, py, pz, c, s, bp, 0, .84 * sc, 0, sw * .08, -.4 * sc, .62 * sc, .86 * sc, .5 * sc, legs); if (o.apron) B.part(px, py, pz, c, s, bp, 0, .86 * sc, .26 * sc, sw * .08, -.32 * sc, .4 * sc, .6 * sc, .03, o.apron); }
-  else {
-    B.part(px, py, pz, c, s, bp, .14 * sc, .84 * sc, 0, sw * .75, -.42 * sc, .2 * sc, .84 * sc, .22 * sc, legs); B.part(px, py, pz, c, s, bp, -.14 * sc, .84 * sc, 0, -sw * .75, -.42 * sc, .2 * sc, .84 * sc, .22 * sc, legs);
-    if (o.apron) B.part(px, py, pz, c, s, bp, 0, 1.02 * sc, .17 * sc, 0, 0, .44 * sc, .74 * sc, .05, o.apron);
+  py += Math.abs(Math.cos(a.ph)) * amp * .05;
+  // one helper per instancer: x offset, pivot y/z, angle about the shoulder axis, offset along the limb, size, colour
+  const P_ = (I, ox, oy, oz, ang, ly, sx, sy, sz, col, k) => I.part(px, py, pz, c, s, bp, ox + hx, oy, oz, ang, ly, sx, sy, sz, col, k);
+  const B = R.B, Tp = R.Tp, Hs = R.Hs, top = o.top, legs = o.legs, skin = o.skin;
+  const coat = o.coat !== undefined ? o.coat : (o.hat === 1 || o.hat === 4) && !o.skirt && !o.apron;
+  /* legs, skirts */
+  if (a.mount) { for (const sd of [1, -1]) { P_(Tp, sd * .25 * sc, .84 * sc, .05, -.5, -.36 * sc, .22 * sc, .74 * sc, .24 * sc, legs); P_(B, sd * .25 * sc, .84 * sc, .1, -.15, -.78 * sc, .16, .12, .3, cShoe); } }
+  else if (o.skirt) {
+    P_(Tp, 0, .93 * sc, 0, Math.PI + sw * .06, .46 * sc, .74 * sc, .92 * sc, .58 * sc, legs);                       // a flared skirt to the ankle
+    if (o.apron) P_(B, 0, .9 * sc, .2 * sc, -.13 + sw * .05, -.33 * sc, .4 * sc, .62 * sc, .03, o.apron);
+    if (!far) for (const sd of [1, -1]) P_(B, sd * .1, .05, sd * sw * .18 + .06, 0, 0, .12, .09, .24, cShoe);
+  } else {
+    for (const sd of [1, -1]) {
+      const la = sd * sw * .75;
+      P_(Tp, sd * .13 * sc, .84 * sc, 0, la, -.41 * sc, .24 * sc, .82 * sc, .25 * sc, legs);                       // tapered leg
+      P_(B, sd * .13 * sc, .84 * sc, .05, la, -.8 * sc, .15 * sc, .1, .28 * sc, cShoe);                            // shoe
+      if (!far) {
+        P_(B, sd * .13 * sc, .84 * sc, 0, la, -.71 * sc, .17 * sc, .07, .19 * sc, coat ? cShoe : COLS.black, .8);  // boot or stocking cuff
+        if (o.stripe) for (const st of [-.045, .045]) P_(B, sd * .13 * sc + st, .84 * sc, .118 * sc, la, -.38 * sc, .025, .64 * sc, .02, o.stripe);
+      }
+    }
+    if (o.apron) P_(B, 0, 1.02 * sc, .17 * sc, 0, 0, .44 * sc, .74 * sc, .05, o.apron);
+    if (coat) P_(Tp, 0, .9 * sc, -.05, Math.PI + sw * .05 - .06, .27 * sc, .5 * sc, .56 * sc, .3 * sc, top, .92);   // coat-tails
   }
-  B.part(px, py, pz, c, s, bp, 0, 1.16 * sc, 0, 0, 0, .56 * sc, .66 * sc, .32 * sc, top);
-  if (o.belt) { B.part(px, py, pz, c, s, bp, -.12 * sc, 1.18 * sc, .165 * sc, 0, 0, .1 * sc, .6 * sc, .03, COLS.white); B.part(px, py, pz, c, s, bp, .12 * sc, 1.18 * sc, .165 * sc, 0, 0, .1 * sc, .6 * sc, .03, COLS.white); }
-  if (o.scarf) B.part(px, py, pz, c, s, bp, 0, 1.47 * sc, .02, 0, 0, .4 * sc, .1 * sc, .36 * sc, o.scarf);
-  B.part(px, py, pz, c, s, bp, 0, 1.66 * sc, 0, 0, 0, .3 * sc, .3 * sc, .3 * sc, skin);
-  B.part(px, py, pz, c, s, bp, 0, 1.68 * sc, -.14 * sc, 0, 0, .32 * sc, .3 * sc, .1 * sc, o.hair);
-  const hy = 1.82 * sc;
-  switch (o.hat) {
-    case 1: { const c2 = (c - s) * .7071, s2 = (s + c) * .7071; B.part(px, py, pz, c2, s2, bp, 0, hy, 0, 0, 0, .5 * sc, .07, .5 * sc, o.hatC); B.part(px, py, pz, c, s, bp, 0, hy + .09, 0, 0, 0, .27 * sc, .14, .27 * sc, o.hatC); break; }
-    case 2: B.part(px, py, pz, c, s, bp, 0, hy + .04, .02, 0, 0, .33 * sc, .14, .36 * sc, o.hatC); break;
-    case 3: B.part(px, py, pz, c, s, bp, 0, hy + .03, -.02, 0, 0, .37 * sc, .2, .38 * sc, o.hatC); break;
-    case 4: B.part(px, py, pz, c, s, bp, 0, hy + .2, 0, 0, 0, .33, .46, .33, o.hatC); if (o.plume) B.part(px, py, pz, c, s, bp, .1, hy + .5, 0, 0, 0, .08, .2, .08, o.plume); break;
-    case 5: R.Cy.part(px, py, pz, c, s, bp, 0, hy, 0, 0, 0, .62 * sc, .05, .62 * sc, o.hatC); R.Cy.part(px, py, pz, c, s, bp, 0, hy + .11, 0, 0, 0, .34 * sc, .2, .34 * sc, o.hatC); break;
+  /* torso */
+  P_(Tp, 0, 1.17 * sc, 0, 0, 0, .58 * sc, .64 * sc * breathe, .34 * sc, top);
+  if (!far) {
+    if (coat) { P_(B, 0, 1.13 * sc, .135 * sc, 0, 0, .24 * sc, .5 * sc, .04, o.waist || K(0xe6dcc6)); P_(B, 0, 1.45 * sc, .14 * sc, 0, 0, .14 * sc, .12 * sc, .07, cCravat); }
+    if (o.fichu) P_(Tp, 0, 1.4 * sc, .015, 0, 0, .62 * sc, .16 * sc, .4 * sc, o.fichu);
+    if (o.belt) for (const sd of [1, -1]) P_(B, sd * .12 * sc, 1.18 * sc, .165 * sc, 0, 0, .1 * sc, .6 * sc, .03, COLS.white);
+    for (const sd of [1, -1]) P_(Hs, sd * .27 * sc, 1.43 * sc, 0, 0, 0, .2 * sc, .17 * sc, .22 * sc, o.sleeve || top);  // shoulders
+  }
+  if (o.scarf) P_(B, 0, 1.48 * sc, .02, 0, 0, .38 * sc, .1 * sc, .34 * sc, o.scarf);
+  /* head */
+  const hyc = 1.68 * sc;
+  P_(far ? Hs : R.Hd, 0, hyc, .01, 0, 0, .3 * sc, .34 * sc, .31 * sc, skin);
+  P_(far ? Hs : R.Hd, 0, hyc + .04 * sc, -.045 * sc, 0, 0, .32 * sc, .32 * sc, .3 * sc, o.hair);
+  if (!far) {
+    P_(B, 0, hyc - .02 * sc, .155 * sc, 0, 0, .05 * sc, .08 * sc, .06 * sc, skin, .92);                              // nose
+    for (const sd of [1, -1]) {
+      P_(B, sd * .065 * sc, hyc + .025 * sc, .143 * sc, 0, 0, .045 * sc, .035 * sc, .02, cEye);                       // eye
+      P_(B, sd * .066 * sc, hyc + .068 * sc, .145 * sc, 0, 0, .075 * sc, .022 * sc, .02, o.hair, .7);                 // brow
+      if (o.hair === COLS.white) P_(Hs, sd * .155 * sc, hyc - .02 * sc, -.03, 0, 0, .09 * sc, .12 * sc, .13 * sc, COLS.white);   // powdered side-curl
+      else if (!o.skirt) P_(B, sd * .15 * sc, hyc - .045 * sc, -.03, 0, 0, .045 * sc, .15 * sc, .11 * sc, o.hair);   // side lock
+    }
+    if (coat) P_(B, 0, hyc - .1 * sc, -.165 * sc, 0, 0, .06 * sc, .15 * sc, .04, cRibbon);                           // queue tied with a ribbon
+  }
+  /* hats: a follower who is cheering waves his cap in his fist instead */
+  const capInHand = a.cheer && o.hat === 2 && a.id % 2 === 0, hy = 1.82 * sc;
+  switch (capInHand ? 0 : o.hat) {
+    case 1: { const c2 = (c - s) * .7071, s2 = (s + c) * .7071; B.part(px, py, pz, c2, s2, bp, hx, hy, 0, 0, 0, .5 * sc, .07, .5 * sc, o.hatC); P_(B, 0, hy + .09, 0, 0, 0, .27 * sc, .14, .27 * sc, o.hatC); break; }
+    case 2: P_(Hs, 0, hy - .02 * sc, -.01, 0, 0, .35 * sc, .2 * sc, .37 * sc, o.hatC);                                 // soft cap, slouched forward
+      P_(Tp, 0, hy + .04 * sc, -.02, 1.25 + Math.PI, -.12 * sc, .2 * sc, .26 * sc, .19 * sc, o.hatC, .92); break;
+    case 3: P_(Hs, 0, hy - .03 * sc, -.03, 0, 0, .38 * sc, .22 * sc, .4 * sc, o.hatC); if (!far) P_(R.Cy, 0, hy - .08 * sc, .0, 0, 0, .42 * sc, .04, .44 * sc, o.hatC, .95); break;
+    case 4: P_(B, 0, hy + .2, 0, 0, 0, .33, .46, .33, o.hatC); if (o.plume) P_(B, .1, hy + .5, 0, 0, 0, .08, .2, .08, o.plume); break;
+    case 5: P_(R.Cy, 0, hy, 0, 0, 0, .62 * sc, .05, .62 * sc, o.hatC); P_(R.Cy, 0, hy + .11, 0, 0, 0, .34 * sc, .2, .34 * sc, o.hatC); break;
   }
   const ck = a.cock !== undefined ? a.cock : o.cock;
   if (ck) {
-    const cy0 = (o.hat ? hy + .08 : hy - .2), cz0 = (o.hat ? .19 : .17) * sc, cx0 = o.hat ? .1 : -.24;
-    if (o.hat) { R.Cy.part(px, py, pz, c, s, bp, cx0, cy0, cz0, Math.PI / 2, 0, .15, .03, .15, ck === 1 ? COLS.green : COLS.blue); if (ck === 2) R.Cy.part(px, py, pz, c, s, bp, cx0, cy0, cz0 + .02, Math.PI / 2, 0, .08, .03, .08, COLS.red); }
-    else { R.Cy.part(px, py, pz, c, s, bp, cx0, 1.3 * sc, cz0, Math.PI / 2, 0, .15, .03, .15, ck === 1 ? COLS.green : COLS.blue); if (ck === 2) R.Cy.part(px, py, pz, c, s, bp, cx0, 1.3 * sc, cz0 + .02, Math.PI / 2, 0, .08, .03, .08, COLS.red); }
+    const onHat = o.hat && !capInHand, cy0 = onHat ? hy + .08 : 1.3 * sc, cz0 = (onHat ? .19 : .17) * sc, cx0 = onHat ? .1 : -.24;
+    P_(R.Cy, cx0, cy0, cz0, Math.PI / 2, 0, .15, .03, .15, ck === 1 ? COLS.green : COLS.blue); if (ck === 2) P_(R.Cy, cx0, cy0, cz0 + .02, Math.PI / 2, 0, .08, .03, .08, COLS.red);
   }
-  // arms
-  let ra = -sw * .6, la = sw * .6; const sy = 1.44 * sc, sxx = .36 * sc;
-  if (a.atk > 0) ra = -2.5 * Math.sin(Math.min(1, a.atk) * Math.PI);
-  if (a.wave > 0) ra = -2.85 + Math.sin(R.t * 12) * .18;
-  if (a.aim) { ra = -1.5; la = -1.35; }
-  if (a.carry) { ra = -1.15; la = -1.15; }
-  if (a.cheer) { ra = -2.7 + Math.sin(R.t * 9 + a.id) * .3; la = -2.7 + Math.cos(R.t * 9 + a.id) * .3; }
-  const sleeve = o.sleeve || top;
-  B.part(px, py, pz, c, s, bp, sxx, sy, 0, ra, -.31 * sc, .14 * sc, .62 * sc, .15 * sc, sleeve); B.part(px, py, pz, c, s, bp, -sxx, sy, 0, la, -.31 * sc, .14 * sc, .62 * sc, .15 * sc, sleeve);
+  /* arms: upper arm and forearm, bent at the elbow */
+  let ra = -sw * .6, la = sw * .6, rb = -.42 - Math.max(0, -sw) * .3, lb = -.42 - Math.max(0, sw) * .3;
+  if (!moving) { ra = -.06 + Math.sin(t * 2.1 + a.id) * .02; la = -.06; rb = lb = -.3; }
+  if (a.atk > 0) { ra = -2.5 * Math.sin(Math.min(1, a.atk) * Math.PI); rb = -.2; }
+  if (a.wave > 0) { ra = -2.7; rb = -.35 - (Math.sin(t * 12) * .5 + .5) * .7; }
+  if (a.aim) { ra = -.9; rb = -.72; la = -1.2; lb = -.35; }
+  if (a.carry) { ra = la = -.55; rb = lb = -1.15; }
+  if (a.cheer) { ra = -2.55 + Math.sin(t * 9 + a.id) * .32; rb = -.25 - (Math.sin(t * 9 + a.id) * .5 + .5) * .6; la = a.id % 3 ? -.2 : -2.5 + Math.cos(t * 9 + a.id) * .3; lb = a.id % 3 ? -.5 : -.3; }   // fist pumping
+  const sy = 1.42 * sc, sxx = .33 * sc, L1 = .3 * sc, L2 = .3 * sc, sleeve = o.sleeve || top;
+  const arm = (sd, ang, bend) => {
+    const ox = sd * sxx, ey = sy - L1 * Math.cos(ang), ez = -L1 * Math.sin(ang), fa = ang + bend;
+    P_(Tp, ox, sy, 0, ang, -L1 / 2, .16 * sc, L1 + .05, .17 * sc, sleeve);
+    P_(Tp, ox, ey, ez, fa, -L2 / 2, .14 * sc, L2 + .03, .14 * sc, sleeve);
+    if (!far) P_(Hs, ox, ey, ez, fa, -L2 - .03, .1 * sc, .11 * sc, .1 * sc, skin);
+    return [ox, ey, ez, fa];
+  };
+  const RH = arm(1, ra, rb), LH = arm(-1, la, lb);
+  const atHand = (h, I, ly, sx, sy2, sz, col, dang, k) => P_(I, h[0], h[1], h[2], h[3] + (dang || 0), -(L2 + ly), sx, sy2, sz, col, k);
+  if (capInHand) atHand(RH, Hs, .12, .3, .16, .32, o.hatC);
   const pr = a.prop !== undefined ? a.prop : o.prop;
   switch (pr) {
-    case 1: if (a.atk > 0 || a.aim) { B.part(px, py, pz, c, s, bp, .4, 1.15, .2, -1.45, .5, .05, 2.7, .05, COLS.wood); B.part(px, py, pz, c, s, bp, .4, 1.15, .2, -1.45, 1.95, .09, .3, .03, COLS.steel); } else { B.part(px, py, pz, c, s, bp, .44, 0, .16, -.06, 1.35, .05, 2.7, .05, COLS.wood); B.part(px, py, pz, c, s, bp, .44, 0, .16, -.06, 2.82, .09, .3, .03, COLS.steel); } break;
-    case 2: if (a.aim) { B.part(px, py, pz, c, s, bp, .12, 1.42, .2, -Math.PI / 2, .5, .06, 1.4, .08, COLS.wood); B.part(px, py, pz, c, s, bp, .12, 1.42, .2, -Math.PI / 2, 1.38, .03, .42, .03, COLS.steel); }
-      else { B.part(px, py, pz, c, s, bp, -.31, .78, .05, -.12, .62, .06, 1.4, .08, COLS.wood); B.part(px, py, pz, c, s, bp, -.31, .78, .05, -.12, 1.5, .03, .42, .03, COLS.steel); } break;
-    case 3: B.part(px, py, pz, c, s, bp, .44, 0, .16, a.atk > 0 ? -1 : -.05, 1.2, .05, 2.4, .05, COLS.wood); B.part(px, py, pz, c, s, bp, .44, 0, .16, a.atk > 0 ? -1 : -.05, 2.3, .05, .34, .28, COLS.steel); break;
-    case 5: B.part(px, py, pz, c, s, bp, sxx, sy, 0, ra, -.86, .06, .5, .06, COLS.wood); B.part(px, py, pz, c, s, bp, sxx, sy, 0, ra, -1.12, .16, .15, .26, COLS.woodL); break;
-    case 6: B.part(px, py, pz, c, s, bp, sxx, sy, 0, ra - .5, -1.05, .04, .95, .07, COLS.steel); break;
-    case 7: B.part(px, py, pz, c, s, bp, sxx, sy, 0, ra, -.72, .26, .34, .02, COLS.white); break;
-    case 8: B.part(px, py, pz, c, s, bp, .44, 0, .2, 0, .5, .04, 1, .04, COLS.wood); break;
-    case 9: B.part(px, py, pz, c, s, bp, 0, 1.52, 0, 0, 0, 1.36, .05, .07, COLS.wood); R.Cy.part(px, py, pz, c, s, bp, .62, .78, 0, 0, 0, .3, .34, .3, COLS.woodL); R.Cy.part(px, py, pz, c, s, bp, -.62, .78, 0, 0, 0, .3, .34, .3, COLS.woodL);
-      B.part(px, py, pz, c, s, bp, .62, 1.22, 0, 0, 0, .02, .56, .02, COLS.black); B.part(px, py, pz, c, s, bp, -.62, 1.22, 0, 0, 0, .02, .56, .02, COLS.black); break;
-    case 10: B.part(px, py, pz, c, s, bp, .2, 1.1, .22, 0, .8, .06, 1.7, .06, COLS.wood); B.part(px, py, pz, c, s, bp, .2, 1.1, .22, 0, 1.8, .34, .42, .28, COLS.white); B.part(px, py, pz, c, s, bp, .2, 1.1, .22, 0, 1.5, .46, .2, .34, COLS.black); break;
-    case 11: B.part(px, py, pz, c, s, bp, sxx, sy, 0, ra, -.7, .06, .1, .34, COLS.iron); B.part(px, py, pz, c, s, bp, -sxx, sy, 0, la, -.7, .06, .1, .34, COLS.iron); break;
-    case 12: B.part(px, py, pz, c, s, bp, -.36, 1.02, .12, 0, 0, .2, .2, .56, COLS.canvas, .78); break;
+    case 1: if (a.atk > 0 || a.aim) { P_(B, .4, 1.15, .2, -1.45, .5, .05, 2.7, .05, COLS.wood); P_(B, .4, 1.15, .2, -1.45, 1.95, .09, .3, .03, COLS.steel); } else { P_(B, .44, 0, .16, -.06, 1.35, .05, 2.7, .05, COLS.wood); P_(B, .44, 0, .16, -.06, 2.82, .09, .3, .03, COLS.steel); } break;
+    case 2: if (a.aim) { P_(B, .12, 1.42, .2, -Math.PI / 2, .5, .06, 1.4, .08, COLS.wood); P_(B, .12, 1.42, .2, -Math.PI / 2, 1.38, .03, .42, .03, COLS.steel); }
+      else { P_(B, -.31, .78, .05, -.12, .62, .06, 1.4, .08, COLS.wood); P_(B, -.31, .78, .05, -.12, 1.5, .03, .42, .03, COLS.steel); } break;
+    case 3: P_(B, .44, 0, .16, a.atk > 0 ? -1 : -.05, 1.2, .05, 2.4, .05, COLS.wood); P_(B, .44, 0, .16, a.atk > 0 ? -1 : -.05, 2.3, .05, .34, .28, COLS.steel); break;
+    case 5: atHand(RH, B, .25, .06, .5, .06, COLS.wood); atHand(RH, B, .52, .16, .15, .26, COLS.woodL); break;
+    case 6: atHand(RH, B, .45, .04, .95, .07, COLS.steel, -.5); break;
+    case 7: atHand(RH, B, .12, .26, .34, .02, COLS.white); break;
+    case 8: P_(B, .44, 0, .2, 0, .5, .04, 1, .04, COLS.wood); break;
+    case 9: P_(B, 0, 1.52, 0, 0, 0, 1.36, .05, .07, COLS.wood); P_(R.Cy, .62, .78, 0, 0, 0, .3, .34, .3, COLS.woodL); P_(R.Cy, -.62, .78, 0, 0, 0, .3, .34, .3, COLS.woodL);
+      P_(B, .62, 1.22, 0, 0, 0, .02, .56, .02, COLS.black); P_(B, -.62, 1.22, 0, 0, 0, .02, .56, .02, COLS.black); break;
+    case 10: P_(B, .2, 1.1, .22, 0, .8, .06, 1.7, .06, COLS.wood); P_(B, .2, 1.1, .22, 0, 1.8, .34, .42, .28, COLS.white); P_(B, .2, 1.1, .22, 0, 1.5, .46, .2, .34, COLS.black); break;
+    case 11: atHand(RH, B, .06, .06, .1, .34, COLS.iron); atHand(LH, B, .06, .06, .1, .34, COLS.iron); break;
+    case 12: P_(B, -.36, 1.02, .12, 0, 0, .2, .2, .56, COLS.canvas, .78); break;
   }
-  if (a.lantern && R.night > .3) { B.part(px, py, pz, c, s, bp, -.4 * sc, .74, .14, 0, 0, .17, .24, .17, COLS.lant, 1.6); }
+  if (a.lantern && R.night > .3) atHand(LH, B, .14, .17, .24, .17, COLS.lant, 0, 1.6);
   switch (a.carry) {
-    case 'plank': B.part(px, py, pz, c, s, bp, .28, 1.56, .1, 0, 0, .3, .07, 2.5, COLS.woodL); break;
-    case 'sack': B.part(px, py, pz, c, s, bp, 0, 1.62, -.06, 0, 0, .62, .36, .44, COLS.canvas); break;
-    case 'cask': R.Cy.part(px, py, pz, c, s, bp, 0, 1.22, -.36, 0, 0, .5, .62, .5, COLS.woodL); R.Cy.part(px, py, pz, c, s, bp, 0, 1.22, -.36, 0, 0, .52, .08, .52, COLS.iron); break;
-    case 'buckets': B.part(px, py, pz, c, s, bp, 0, 1.52, 0, 0, 0, 1.36, .05, .07, COLS.wood); R.Cy.part(px, py, pz, c, s, bp, .62, .78, 0, 0, 0, .3, .34, .3, COLS.woodL); R.Cy.part(px, py, pz, c, s, bp, -.62, .78, 0, 0, 0, .3, .34, .3, COLS.woodL); break;
-    case 'iron': B.part(px, py, pz, c, s, bp, 0, 1.12, .42, 0, 0, .66, .08, .5, COLS.iron); B.part(px, py, pz, c, s, bp, 0, 1.2, .42, 0, 0, .5, .08, .36, COLS.iron, 1.3); break;
-    case 'papers': B.part(px, py, pz, c, s, bp, 0, 1.12, .36, 0, 0, .36, .2, .26, COLS.white); break;
-    case 'loaf': B.part(px, py, pz, c, s, bp, 0, 1.1, .36, 0, 0, .56, .2, .26, COLS.canvas, .8); break;
+    case 'plank': P_(B, .28, 1.56, .1, 0, 0, .3, .07, 2.5, COLS.woodL); break;
+    case 'sack': P_(B, 0, 1.62, -.06, 0, 0, .62, .36, .44, COLS.canvas); break;
+    case 'cask': P_(R.Cy, 0, 1.22, -.36, 0, 0, .5, .62, .5, COLS.woodL); P_(R.Cy, 0, 1.22, -.36, 0, 0, .52, .08, .52, COLS.iron); break;
+    case 'buckets': P_(B, 0, 1.52, 0, 0, 0, 1.36, .05, .07, COLS.wood); P_(R.Cy, .62, .78, 0, 0, 0, .3, .34, .3, COLS.woodL); P_(R.Cy, -.62, .78, 0, 0, 0, .3, .34, .3, COLS.woodL); break;
+    case 'iron': P_(B, 0, 1.12, .42, 0, 0, .66, .08, .5, COLS.iron); P_(B, 0, 1.2, .42, 0, 0, .5, .08, .36, COLS.iron, 1.3); break;
+    case 'papers': P_(B, 0, 1.12, .36, 0, 0, .36, .2, .26, COLS.white); break;
+    case 'loaf': P_(B, 0, 1.1, .36, 0, 0, .56, .2, .26, COLS.canvas, .8); break;
   }
 }
 function drawWagon(a) {
@@ -1832,7 +1922,7 @@ const RT = { followers: [], unseen: 99, time: 0, mode: 'title', mission: null, h
 const AG = [];                             // every living figure in the city
 const BRK = [];                            // things that can be smashed
 const P = { dp: 0, dead: false, x: 231, z: -40, y: 0, h: -1.57, ph: 0, amp: 0, hp: 100, st: 100, stWait: 0, atk: 0, atkHit: false, wave: 0, fall: 0, down: 0, inv: 0, carry: null, speed: 0, rallyCd: 0, sc: 1, id: 0, kx: 0, kz: 0, reload: 0,
-  o: { top: K(0xe8dcc0), legs: K(0x4a5a78), skin: COLS.skin[0], hair: COLS.hair[1], hat: 2, hatC: K(0x9a3a2e), apron: K(0x7a5a38), scarf: K(0xa8263b), prop: 5 } };
+  o: { top: K(0xe8dcc0), legs: K(0x4a5a78), skin: COLS.skin[0], hair: COLS.hair[1], hat: 2, hatC: K(0x9a3a2e), apron: K(0x7a5a38), scarf: K(0xa8263b), prop: 5, stripe: K(0xe2d6ba) } };
 const CAM = { yaw: 1.57, dist: 11.5, cur: 11.5, pitch: 0, manual: 0, shake: 0, x: 240, y: 8, z: -40, mode: 'follow', odist: 130, oy: 0, otx: 0, oty: 0, otz: 0, lane: 0 };
 
 const hexes = a => a.map(K);
@@ -1848,21 +1938,21 @@ const PAL = {
 function outfit(type) {
   const skin = pick(COLS.skin), hair = pick(COLS.hair);
   switch (type) {
-    case 'woman': return { type, top: pick(PAL.dress), legs: pick(PAL.skirt), skin, hair, hat: rnd() < .85 ? 3 : 0, hatC: COLS.white, skirt: true, apron: rnd() < .7 ? COLS.white : null };
-    case 'bourgeois': return { type, top: pick(PAL.coat), legs: K(0xe6dcc6), skin, hair: rnd() < .5 ? COLS.white : hair, hat: 1, hatC: COLS.black };
+    case 'woman': return { type, top: pick(PAL.dress), legs: pick(PAL.skirt), skin, hair, hat: rnd() < .85 ? 3 : 0, hatC: COLS.white, skirt: true, apron: rnd() < .7 ? COLS.white : null, fichu: rnd() < .7 ? pick(hexes([0xf2ecdc, 0xe8dcc0, 0xd8c9a8, 0xc9b8a0])) : null };
+    case 'bourgeois': return { type, top: pick(PAL.coat), legs: K(0xe6dcc6), skin, hair: rnd() < .5 ? COLS.white : hair, hat: 1, hatC: COLS.black, coat: true, waist: pick(hexes([0xd9cfa0, 0xe6dcc6, 0x8a3a3a, 0xc9a0b0, 0x6a7a5a])) };
     case 'lady': { const c = pick(PAL.silk); return { type, top: c, legs: c, skin, hair: COLS.white, hat: 5, hatC: K(0xe6dcc6), skirt: true }; }
     case 'child': return { type, top: pick(PAL.shirt), legs: pick(PAL.trou), skin, hair, hat: rnd() < .4 ? 2 : 0, hatC: pick(PAL.hat), scale: rnd(.58, .7) };
     case 'priest': return { type, top: COLS.black, legs: COLS.black, skin, hair, hat: 5, hatC: COLS.black, skirt: true };
     case 'water': return { type, top: K(0x6a7a8a), legs: pick(PAL.trou), skin, hair, hat: 5, hatC: K(0x4a3a2a), prop: 9 };
     case 'crier': return { type, top: K(0x8a3a2a), legs: pick(PAL.trou), skin, hair, hat: 1, hatC: COLS.black, prop: 7 };
-    case 'guet': return { type, top: K(0x4a5a7a), legs: K(0x3a4250), skin, hair, hat: 1, hatC: COLS.black, prop: 3 };
-    case 'garde': return { type, top: K(0x24408e), legs: COLS.white, skin, hair, hat: 1, hatC: COLS.black, belt: 1, prop: 2, scarf: K(0xb02a3e) };
-    case 'cav': return { type, top: K(0x1f2a52), legs: K(0xd9cfa0), skin, hair, hat: 4, hatC: COLS.black, plume: COLS.red, prop: 6 };
-    case 'swiss': return { type, top: K(0xb8302e), legs: COLS.white, skin, hair, hat: 4, hatC: COLS.black, belt: 1, prop: 2, plume: COLS.white };
-    case 'clerk': return { type, top: K(0x4a5a3a), legs: K(0x3a3a30), skin, hair, hat: 1, hatC: COLS.black, prop: 8 };
-    case 'militia': return { type, top: pick(PAL.coat), legs: K(0xe6dcc6), skin, hair, hat: 1, hatC: COLS.black, prop: rnd() < .5 ? 2 : 1, cock: 2 };
-    case 'invalide': return { type, top: K(0x5a6a8e), legs: K(0x8a8478), skin, hair: COLS.white, hat: 1, hatC: COLS.black, prop: 8 };
-    default: return { type: 'artisan', top: pick(PAL.shirt), legs: pick(PAL.trou), skin, hair, hat: pick([2, 2, 5, 0, 1]), hatC: pick(PAL.hat), apron: rnd() < .3 ? K(0x7a5a38) : null };
+    case 'guet': return { type, top: K(0x4a5a7a), legs: K(0x3a4250), skin, hair, hat: 1, hatC: COLS.black, prop: 3 , coat: true, waist: K(0xd9cfa0) };
+    case 'garde': return { type, top: K(0x24408e), legs: COLS.white, skin, hair, hat: 1, hatC: COLS.black, belt: 1, prop: 2, scarf: K(0xb02a3e) , coat: true, waist: COLS.white };
+    case 'cav': return { type, top: K(0x1f2a52), legs: K(0xd9cfa0), skin, hair, hat: 4, hatC: COLS.black, plume: COLS.red, prop: 6 , coat: true, waist: K(0xd9cfa0) };
+    case 'swiss': return { type, top: K(0xb8302e), legs: COLS.white, skin, hair, hat: 4, hatC: COLS.black, belt: 1, prop: 2, plume: COLS.white , coat: true, waist: COLS.white };
+    case 'clerk': return { type, top: K(0x4a5a3a), legs: K(0x3a3a30), skin, hair, hat: 1, hatC: COLS.black, prop: 8 , coat: true, waist: K(0xd9cfa0) };
+    case 'militia': return { type, top: pick(PAL.coat), legs: K(0xe6dcc6), skin, hair, hat: 1, hatC: COLS.black, prop: rnd() < .5 ? 2 : 1, cock: 2 , coat: true, waist: COLS.white };
+    case 'invalide': return { type, top: K(0x5a6a8e), legs: K(0x8a8478), skin, hair: COLS.white, hat: 1, hatC: COLS.black, prop: 8 , coat: true, waist: K(0xd9cfa0) };
+    default: return { type: 'artisan', top: pick(PAL.shirt), legs: pick(PAL.trou), skin, hair, hat: pick([2, 2, 5, 0, 1]), hatC: pick(PAL.hat), apron: rnd() < .3 ? K(0x7a5a38) : null, stripe: rnd() < .35 ? pick(hexes([0xe2d6ba, 0xd9c9a3, 0xa8263b])) : null };
   }
 }
 // what each kind of armed man can do. nerve = how fast a crowd breaks his resolve (0 = never)
@@ -3054,7 +3144,7 @@ function hazard(x, z, r, T, dmg, big) { RT.hazards.push({ x, z, r, t: T, T, dmg,
    Smashable clutter, horses for hire, pamphleteers, royal notices to tear down, and neighbours who need
    a hand. All of it gives a player without a job something better to do than hit people. */
 const CLUTTER = [], POSTERS = [], LIVERY = [];
-const cCrate = K(C.woodL), cBarrel = K(C.wood), cHoop = K(C.iron), cPaper = K(0xece4cc), cInk = K(0x2a2420), cRoyal = K(0x24408e), cApple = K(0xb0302a), cSaddle = K(0x6a2a24);
+const cCrate = K(C.woodL), cBarrel = K(C.wood), cHoop = K(C.iron), cPaper = K(0xece4cc), cInk = K(0x2a2420), cRoyal = K(0x24408e), cApple = K(0xb0302a);
 
 /* ---- clutter: colliders are added after the nav grid is built, so a crate never closes a lane to the AI ---- */
 function clutterBroken(b) {
@@ -3991,16 +4081,21 @@ function render(dt) {
   if (m === 'play' || m === 'title' || m === 'debrief') updateCamera(dt); else { R.cam.position.set(CAM.x, CAM.y, CAM.z); }
   const cam = R.cam; cam.getWorldDirection(_fw);
   R.sky.position.copy(cam.position); R.stars.position.copy(cam.position); R.sunSpr.position.copy(cam.position).addScaledVector(R.sunDir, 400);
-  R.sun.position.set(P.x, 0, P.z).addScaledVector(R.sunDir, 200); R.sun.target.position.set(P.x, 0, P.z); R.sun.target.updateMatrixWorld();
+  { // shadow box centred on the player (or the orbit target), snapped to whole shadow-map texels so edges don't crawl
+    const fx = CAM.mode === 'orbit' ? CAM.otx : P.x, fz = CAM.mode === 'orbit' ? CAM.otz : P.z, tx = 110 / 1024, sx = Math.round(fx / tx) * tx, sz = Math.round(fz / tx) * tx;
+    R.sun.position.set(sx, 0, sz).addScaledVector(R.sunDir, 200); R.sun.target.position.set(sx, 0, sz); R.sun.target.updateMatrixWorld();
+  }
   const cx = cam.position.x, cz = cam.position.z;
   for (let i = 0; i < AG.length; i++) {
     const a = AG[i]; if (a.dead) continue; const dx = a.x - cx, dz = a.z - cz, dd = dx * dx + dz * dz;
     if (dd > 135 * 135 || (dd > 100 && dx * _fw.x + dz * _fw.z < -4)) continue;
+    a.far = dd > 34 * 34;
     if (a.kind === 'wagon') drawWagon(a); else if (a.kind === 'horse') drawHorse(a); else drawPerson(a);
   }
   if (m !== 'title' && m !== 'debrief') drawPerson(P);
   drawDynamic(m === 'play' ? dt : 0); if (m !== 'title' && m !== 'debrief') { drawRats(); drawStreet(m === 'play' ? dt : 0); } FX.update(m === 'play' || m === 'title' || m === 'debrief' ? dt : 0);
-  R.B.end(); R.Cy.end(); R.Wh.end(); R.D.end(); R.Ring.end(); R.Mk.end();
+  R.B.end(); R.Cy.end(); R.Wh.end(); R.D.end(); R.Ring.end(); R.Mk.end(); R.Hd.end(); R.Hs.end(); R.Tp.end();
+  if ((R.frameN = (R.frameN || 0) + 1) % 2 === 0 || m !== 'play') R.renderer.shadowMap.needsUpdate = true;
   R.renderer.render(R.scene, cam);
   if (m !== 'title' && m !== 'debrief') { updateHUD(); updLabels(dt); if (--_mini <= 0) { _mini = 3; drawMini(); } }
   if (UI.bannerT > 0) { UI.bannerT -= dt; if (UI.bannerT <= 0) $('hBanner').classList.remove('on'); }
