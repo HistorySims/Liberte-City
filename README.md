@@ -10,7 +10,21 @@ It is meant as **homework or a supplement**, not a lesson by itself: there is a 
 
 - **Online:** open `index.html` from GitHub Pages (Settings → Pages → deploy from this branch), or any static web host.
 - **Offline file:** double-click `index.html`. The 3D library (Three.js r128) is loaded from `cdnjs.cloudflare.com`, so the computer needs an internet connection the first time it opens the game. Everything else (the city, characters, sound) is generated in code; there are no other files.
-- Works in current Chrome, Edge, Firefox and Safari, on Chromebooks, tablets and phones. Graphics quality adjusts itself to keep the frame rate up.
+- Works in current Chrome, Edge, Firefox and Safari, on Chromebooks, tablets and phones. Graphics quality adjusts itself to keep the frame rate up (see below).
+
+## If it runs slowly
+
+Out of the box (**Graphics: Auto**) the game watches its own frame rate. Below 42 frames a second it lowers the resolution; below 30 it turns the shadows off. When the computer catches up, it puts them back.
+
+- **Pause → Graphics** cycles through **Auto**, **High** (shadows always on) and **Low** (no shadows, plain walls, resolution capped at ¾, a quarter fewer people in the street, no chimney smoke). The choice is remembered on that computer.
+- **Press `F`** (or Pause → Performance readout) for a live line in the corner showing:
+  - frames per second;
+  - the graphics level and resolution;
+  - whether shadows are on;
+  - draw calls and triangles;
+  - how many people are being drawn.
+
+  About 30 fps or more plays smoothly. If a Chromebook stays under 20, switch to Low.
 
 ## Controls
 
@@ -23,12 +37,22 @@ It is meant as **homework or a supplement**, not a lesson by itself: there is a 
 | Pocket map and ledger | `M` or `Tab` | **MAP** |
 | Look around | Drag with the mouse, wheel to zoom | Drag on the picture |
 | Pause | `P` or `Esc` | **II** button |
+| Performance readout | `F` | Pause → Performance readout |
 
 ## How it plays
 
-- **Bread.** A loaf costs 14 sous on July 10 and 11, then 16, 18 and 20. Honest work (the cabinetmaker's bench, the flour barges, the printer's press) pays 10–13 sous for a whole day, so wages alone never quite cover it. Smuggling wine past the customs wall pays more; so does the street. Three hungry nights and the household is turned out.
+- **Bread.** A loaf costs 14 sous on July 10 and 11, then 16, 18 and 20. Honest work (the cabinetmaker's bench, the flour barges, the printer's press) pays 10–13 sous for a whole day at first, and less as the city seizes up. Smuggling wine past the customs wall pays more; so does the street. Three hungry nights and the household is turned out.
 - **Aura** (the gold bar) is how far the street trusts you. It decides how many people follow you when you rally them. It grows when you work beside your neighbours, share bread, read the news aloud and stand up for people. **Strike a neighbour and it collapses and your crowd walks away**, so beating people up is a dead end. Several key events (the barrière, Saint-Lazare, the Abbaye) need a crowd.
 - **Heat** (the fleurs-de-lis) is the garrison's interest in you: the Watch, then the Gardes Françaises (who may come over to your side if you rally them), the Royal-Allemand cavalry (they can't follow you into narrow lanes), and finally the Swiss Guards. You lose them by breaking line of sight, hiding in alleys, or lying low in a tavern. A large armed crowd fights soldiers alongside you, and makes most of them lose their nerve.
+
+## How involved you are
+
+You are living in a city in the middle of a revolution, and you choose how much of it to join.
+
+- **Compulsory:** bread every night; the news of Necker's dismissal on July 12 (it reaches you wherever you are); and the Bastille on July 14 (by late afternoon the whole Faubourg carries you there).
+- **Optional:** the procession and the cavalry charge, burning the barrière, Saint-Lazare, and the Invalides. For each, Toinot, a 13-year-old apprentice from your stair, runs up with the news. You can go with him, go and send him home, or both stay out of it. Skipped events still happen; you can watch the smoke from the towers of Notre-Dame, or hear the guns from across the city.
+- **Toinot** follows you to the Bastille whatever you chose before. If you took him along to three or four of the optional events, he is wounded there.
+- **Or keep your head down:** piecework at the timber yard (1 sou a load, about 1½ hours each, up to 5 a day), favours for neighbours, pamphlets. Honest work is deliberately a losing game: wages fall as bread rises (the barges, the press and the timber trade all slow down as Paris seizes up). A dawn-to-dusk honest day covers the loaf on July 10–11, falls short from July 12, and pays a quarter of the loaf on July 14.
 
 ## The five days
 
@@ -36,7 +60,7 @@ It is meant as **homework or a supplement**, not a lesson by itself: there is a 
 2. **Saturday, July 11: Rumours.** Troops around Paris; the news-reader at the Palais-Royal. That afternoon at Versailles the King dismisses Necker, and Paris doesn't know yet.
 3. **Sunday, July 12: To Arms!** The news arrives; Camille Desmoulins on the café table; the green leaf cockade; the procession with the busts of Necker and Orléans; the Royal-Allemand charge; the barrières burn at night.
 4. **Monday, July 13: The Paris Militia.** The tocsin, the blue-and-red cockade, gunsmiths looted, pikes forged, the grain of Saint-Lazare carried to Les Halles.
-5. **Tuesday, July 14: Powder and Stone.** Muskets from the Invalides, then the Bastille: the drawbridge chains, the cannon of the Gardes Françaises, the Governor's note, and a choice about the Marquis de Launay.
+5. **Tuesday, July 14: Powder and Stone.** Muskets from the Invalides (optional), then the Bastille (compulsory): the drawbridge chains, the cannon of the Gardes Françaises, the Governor's note, and a choice about the Marquis de Launay.
 
 Side activities (14 in all): the cabinetmaker's shift, unloading the flour barge, the hand-press, the water-carrier's yoke, reading the news aloud, bread for the widow, midnight wine smuggling, the hoarder's wagon, the underground press run, freeing the Gardes from the Abbaye, the price-gouging baker (pay, or lead a *taxation populaire*), rescuing a wounded orator, ringing the tocsin at Saint-Gervais, and forging pikes. The pocket map (`M`) lists what is open at the moment.
 
@@ -51,4 +75,4 @@ Side activities (14 in all): the cabinetmaker's shift, unloading the flour barge
 ## Technical notes
 
 - One file, `index.html`: HTML, CSS and JavaScript, with procedural geometry, textures (canvas) and Web Audio sound effects. The only external request is Three.js r128 from cdnjs.
-- Save key: `liberte-city-save-v1`. Mute preference: `liberte-city-mute`.
+- Save key: `liberte-city-save-v1`. Mute preference: `liberte-city-mute`. Graphics level: `liberte-city-gfx`.

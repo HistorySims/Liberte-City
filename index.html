@@ -111,6 +111,8 @@ h1,h2,h3{font-family:var(--serif);font-weight:700;margin:0;letter-spacing:.02em}
 .lbl{position:absolute;left:0;top:0;transform:translate(-50%,-100%);white-space:nowrap;font-size:12px;padding:2px 7px;background:rgba(244,238,223,.93);border:1px solid var(--ink);border-radius:9px;will-change:transform;max-width:260px;overflow:hidden;text-overflow:ellipsis}
 .lbl.nm{background:rgba(31,27,22,.82);color:var(--cream);border-color:rgba(244,238,223,.5);font-family:var(--serif);font-style:italic;border-radius:2px}
 .lbl.say{font-family:var(--serif);font-size:13px;white-space:normal;text-align:center;width:max-content;max-width:210px;border-radius:10px}
+#perf{left:calc(12px + var(--sal));bottom:calc(12px + var(--sab));padding:4px 9px;font:600 11px/1.3 ui-monospace,Menlo,Consolas,monospace;max-width:calc(100vw - 24px)}
+body.touch #perf{bottom:calc(160px + var(--sab))}
 #dmg{inset:0;background:radial-gradient(ellipse at center,rgba(168,38,59,0) 45%,rgba(168,38,59,.6) 100%);opacity:0;transition:opacity .35s}
 
 /* ---------- touch controls ---------- */
@@ -302,6 +304,7 @@ body.touch #hMeter{bottom:calc(74px + var(--sab))}
   <div id="hMeter" class="plq hide"><div class="ml"><span id="mLbl">Work</span><span id="mCnt"></span></div><div id="mTrack"><div id="mZone"></div><div id="mFill"></div><div id="mNeedle"></div></div></div>
   <div id="hPrompt" class="plq hide"></div>
   <div id="labels"></div>
+  <div id="perf" class="plq hide"></div>
   <div id="dmg"></div>
 </div>
 
@@ -455,6 +458,8 @@ const SFX = (() => {
     rattle() { for (let i = 0; i < 8; i++) noise(.02, { f: 3200, type: 'highpass', v: .1, at: i * .045 }); },
     crackle() { noise(.08, { f: rnd(900, 2800), type: 'bandpass', q: 3, v: .05 }); },
     squeak() { tone(2600, .05, { to: 3400, v: .028, type: 'square' }); tone(3100, .04, { to: 2300, v: .022, type: 'square', at: .08 }); },
+    flutter(v) { v = v || 1; for (let i = 0; i < 9; i++) noise(.04, { f: rnd(700, 1600), type: 'bandpass', q: .9, v: .07 * v, at: i * .05 + rnd(0, .03) }); },
+    coo() { tone(300, .2, { to: 270, v: .022, a: .04 }); tone(330, .28, { to: 250, v: .026, a: .05, at: .22 }); tone(290, .18, { to: 260, v: .018, a: .04, at: .55 }); },
     door() { tone(170, .1, { to: 90, v: .2, type: 'triangle' }); noise(.09, { f: 700, v: .12 }); },
     tocsin(n) { for (let i = 0; i < (n || 4); i++) setTimeout(() => S.bell(262, .2), i * 420); }
   };
@@ -464,7 +469,7 @@ const SFX = (() => {
 /* ============================ 3 · INPUT ============================ */
 const IN = { jx: 0, jy: 0, mx: 0, my: 0, sprint: false, hit: {}, touchMode: false, usedTouch: false, camDX: 0, camDY: 0, zoomD: 0, digit: 0 };
 const keys = {};
-const KEYMAP = { KeyE: 'act', Enter: 'act', NumpadEnter: 'act', Space: 'strike', KeyQ: 'rally', Tab: 'map', KeyM: 'map', KeyP: 'pause', Escape: 'pause' };
+const KEYMAP = { KeyE: 'act', Enter: 'act', NumpadEnter: 'act', Space: 'strike', KeyQ: 'rally', Tab: 'map', KeyM: 'map', KeyP: 'pause', Escape: 'pause', KeyF: 'perf' };
 IN.take = n => { if (IN.hit[n]) { IN.hit[n] = false; return true; } return false; };
 IN.flush = () => { IN.hit = {}; IN.digit = 0; };
 function isTyping(e) { const t = e.target; return t && (t.tagName === 'TEXTAREA' || t.tagName === 'INPUT'); }
@@ -905,7 +910,7 @@ Batch.prototype.build = function (mat, scene, order) {
 /* ---- world content: Paris, 1789 ---- */
 const SB = new Batch();        // sunlit scenery
 const LITB = new Batch();      // windows that glow after dark
-const W = { mapRects: [], mapCircs: [], trees: [], lamps: [], res: [], stalls: [], dyn: {}, barr: {} };
+const W = { mapRects: [], mapCircs: [], trees: [], lamps: [], res: [], stalls: [], dyn: {}, barr: {}, clutter: [], posters: [], seats: [], chimneys: [] };
 const RESV = (x0, z0, x1, z1) => W.res.push([x0, z0, x1, z1]);
 
 // Decoration (lanterns, laundry, dormers, graffiti...) draws from its own random stream so that adding
@@ -965,12 +970,24 @@ const SIGNS = (() => {
 function streetSign(text, x, z, nx, nz) { SB.box(x, 0, z, .24, 3.5, .24, C.woodD); SIGNS.add(text, x + nx * .16, 3.3, z + nz * .16, nx, nz, 4.6, 'street', true); }
 
 const GLASS = C3(C.glass);
-function facade(ax, az, bx, bz, nx, nz, y0, stories, sh, lit) {
+const SHUT = [0x4f6a4a, 0x5c7656, 0x6a2a24, 0x7a3a30, 0x4a5a6e, 0x56667a], SILL = C3(0xcfc4aa);
+function facade(ax, az, bx, bz, nx, nz, y0, stories, sh, lit, deco) {
   const L = hyp(bx - ax, bz - az), bays = Math.max(1, Math.floor(L / 2.9)), ux = (bx - ax) / L, uz = (bz - az) / L, step = L / bays;
+  const shut = deco && DR() < .75 ? dtint(dpick(SHUT), .06) : null, pShut = .87, sill = !!deco;
   for (let s = 0; s < stories; s++) for (let b = 0; b < bays; b++) {
     const t = (b + .5) * step, x = ax + ux * t + nx * .05, z = az + uz * t + nz * .05, y = y0 + s * sh + sh * .5;
     if (WR() < (lit === undefined ? .3 : lit)) { const k = .75 + WR() * .25; LITB.vq(x, y, z, 1.05, 1.55, nx, nz, [k, k * .95, k * .8]); }
     else SB.vq(x, y, z, 1.05, 1.55, nx, nz, GLASS, .85 + WR() * .3);
+    if (sill) {                                                                // a stone sill: one sloped quad
+      const ys = y - .8, ox = ux * .64, oz = uz * .64, fx = nx * .16, fz = nz * .16;
+      SB.quad(x - ox, ys, z - oz, x + ox, ys, z + oz, x + ox + fx, ys - .1, z + oz + fz, x - ox + fx, ys - .1, z - oz + fz, nx, 1, nz, SILL);
+      if (DR() < .09) {                                                       // geraniums in a window box
+        const qx = x + nx * .2, qz = z + nz * .2, wx = nx ? .26 : 1.02, wz = nx ? 1.02 : .26;
+        SB.box(qx, ys - .32, qz, wx, .24, wz, C.woodD, 0, .9, true);
+        SB.box(qx, ys - .1, qz, wx * .92, .17, wz * .92, dtint(dpick([0xc0303a, 0xd85a8a, 0xb8203a, 0xe8e0e0, 0xd89a30]), .1), 0, 1);
+      }
+    }
+    if (shut && DR() < pShut) for (const sd of [-1, 1]) SB.vq(x + ux * sd * .8 + nx * .03, y, z + uz * sd * .8 + nz * .03, .52, 1.6, nx, nz, shut, .9 + sd * .05);   // paired shutters
   }
 }
 function doorAt(x, z, nx, nz, w, h, hex) { SB.vq(x + nx * .06, h / 2, z + nz * .06, w, h, nx, nz, hex === undefined ? C.woodD : hex); }
@@ -1295,8 +1312,8 @@ function buildWorld() {
   };
   const SLATE = [0x4f5b6b, 0x56606e, 0x48525f, 0x5d6672], TILE = [0x8a5a44, 0x96624a, 0x7d5140, 0xa06a50];
   const ST = {
-    dense: { bw: 25, bd: 16, street: 6, jit: .6, s0: 3, s1: 5, walls: WALLS.dense, roofs: SLATE.concat(TILE), skip: .03, plinth: 0x928a7a, jetty: .3, timber: .12, graf: .22, life: { lant: .36, laundry: .3, brace: .05 } },
-    faub: { bw: 17, bd: 12, street: 4.8, jit: 1.1, s0: 2, s1: 4, walls: WALLS.faub, roofs: TILE.concat(TILE, SLATE), skip: .07, plinth: 0x857a68, jetty: .45, timber: .6, graf: .3, life: { lant: .3, laundry: .42, brace: .12 } },
+    dense: { bw: 25, bd: 16, street: 6, jit: .6, s0: 3, s1: 5, walls: WALLS.dense, roofs: SLATE.concat(TILE), skip: .03, plinth: 0x928a7a, jetty: .3, timber: .12, graf: .22, sit: .16, life: { lant: .36, laundry: .3, brace: .05 } },
+    faub: { bw: 17, bd: 12, street: 4.8, jit: 1.1, s0: 2, s1: 4, walls: WALLS.faub, roofs: TILE.concat(TILE, SLATE), skip: .07, plinth: 0x857a68, jetty: .45, timber: .6, graf: .3, sit: .32, life: { lant: .3, laundry: .42, brace: .12 } },
     grand: { bw: 33, bd: 19, street: 8.8, jit: .3, s0: 3, s1: 5, walls: WALLS.grand, roofs: SLATE, mansard: true, skip: .02, plinth: 0xafa58f, jetty: 0, timber: 0, graf: .05, life: { lant: .45, laundry: 0, brace: 0 } },
     sparse: { bw: 15, bd: 11, street: 10, jit: 1.6, s0: 1, s1: 3, walls: WALLS.faub, roofs: TILE, skip: .3, garden: true, plinth: 0x857a68, jetty: .2, timber: .4, graf: .1 }
   };
@@ -1313,19 +1330,25 @@ function buildWorld() {
     const w = x1 - x0, d = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, stories = st.s0 + Math.floor(WR() * (st.s1 - st.s0 + 1)), g0 = 3.5, sh = 2.85, h = g0 + stories * sh;
     const wall = tint(wpick(st.walls), .07), roof = tint(wpick(st.roofs), .06), span = ax ? d : w, rh = Math.min(span * .42, 4.6) * dr(.8, 1.25);
     // older houses: upper storeys jut out over the street (encorbellement); the long faces are the street faces
-    const jet = DR() < st.jetty ? .28 : 0, ex = ax ? 0 : jet, ez = ax ? jet : 0, W2 = w + ex * 2, D2 = d + ez * 2;
+    const jet = DR() < st.jetty ? .24 : 0, ex = ax ? 0 : jet, ez = ax ? jet : 0, W2 = w + ex * 2, D2 = d + ez * 2;
     const timber = DR() < st.timber, wood = C3(C.woodD);
-    SB.box(cx, 0, cz, w + .1, .8, d + .1, dtint(st.plinth, .05), 0, .85);                      // dark stone plinth
+    SB.box(cx, 0, cz, w + .1, .9, d + .1, dtint(st.plinth, .05), 0, .85);                      // dark stone plinth
     if (jet) {
-      SB.box(cx, .8, cz, w, g0 - .8, d, wall, 0, undefined, true);
+      SB.box(cx, .9, cz, w, g0 - .9, d, wall, 0, undefined, true);
       SB.box(cx, g0, cz, W2, h - g0, D2, wall, 0, .92, true);
       SB.quad(cx - W2 / 2, g0, cz - D2 / 2, cx + W2 / 2, g0, cz - D2 / 2, cx + W2 / 2, g0, cz + D2 / 2, cx - W2 / 2, g0, cz + D2 / 2, 0, -1, 0, wood, .75, .75, .75, .75);
-    } else SB.box(cx, .8, cz, w, h - .8, d, wall, 0, undefined, true);          // its top is always under the roof
+    } else SB.box(cx, .9, cz, w, h - .9, d, wall, 0, undefined, true);          // its top is always under the roof
     const mans = st.mansard && WR() < .65;
     if (mans) SB.frustum(cx, h, cz, W2 + .3, rh * .85, D2 + .3, Math.min(span * .22, 1.9), roof, C.slateD);
     else SB.gable(cx, h, cz, W2 + .25, rh, D2 + .25, roof, wall, ax);
-    if (WR() < .85) { const k = WR() < .5 ? -.28 : .28; SB.box(ax ? cx + k * w : cx + (WR() - .5) * w * .3, h + rh * .25, ax ? cz + (WR() - .5) * d * .3 : cz + k * d, .9, rh * .75 + 1.4, .9, WR() < .5 ? C.brick : C.stoneD, 0, 1); }
-    if (DR() < (mans ? .3 : .15)) {                                                           // dormer windows
+    if (WR() < .85) {
+      const k = WR() < .5 ? -.28 : .28, chx = ax ? cx + k * w : cx + (WR() - .5) * w * .3, chz = ax ? cz + (WR() - .5) * d * .3 : cz + k * d, top = h + rh + 1.4;
+      SB.box(chx, h + rh * .25, chz, .9, rh * .75 + 1.4, .9, WR() < .5 ? C.brick : C.stoneD, 0, 1);
+      const np = 1 + Math.floor(DR() * 3), pot = dtint(dpick([0xa8583a, 0x9a4e34, 0xb86a48, 0x8a5a44]), .06);
+      for (let q = 0; q < np; q++) SB.box(chx + (q - (np - 1) / 2) * .27, top, chz + dr(-.12, .12), .17, dr(.22, .42), .17, pot, 0, .9, true);
+      W.chimneys.push([chx, top + .45, chz, DR() < .55]);
+    }
+    if (DR() < (mans ? .35 : .15)) {                                                           // dormer windows
       const L0 = ax ? w : d, n = Math.max(1, Math.floor(L0 / 3.4)), dd = mans ? 1.2 : 1.9, by = h + (mans ? .2 : .05), dh = 1.25, dw = .95;
       const front = (ax ? D2 : W2) / 2 + (mans ? .03 : -.12), off = front - dd / 2;
       for (const sg of [-1, 1]) for (let k = 0; k < n; k++) {
@@ -1341,10 +1364,14 @@ function buildWorld() {
     if (endHi) faces.push(ax ? [x1, z0, x1, z1, 1, 0] : [x0, z1, x1, z1, 0, 1]);
     for (let i = 0; i < faces.length; i++) {
       const f = faces[i], o = i < 2 ? jet : 0, ax0 = f[0] + f[4] * o, az0 = f[1] + f[5] * o, ax1 = f[2] + f[4] * o, az1 = f[3] + f[5] * o, L = hyp(f[2] - f[0], f[3] - f[1]);
-      facade(ax0, az0, ax1, az1, f[4], f[5], g0, stories, sh);
+      facade(ax0, az0, ax1, az1, f[4], f[5], g0, stories, sh, undefined, i < 2);
       if (i < 2 && (jet || timber)) {                                                         // the jetty beam, floor beams and corner posts
         const mx = (ax0 + ax1) / 2 + f[4] * .07, mz = (az0 + az1) / 2 + f[5] * .07;
-        if (jet) SB.vq(mx, g0 + .14, mz, L, .28, f[4], f[5], wood, .85);
+        if (jet) {
+          SB.vq(mx, g0 + .14, mz, L, .28, f[4], f[5], wood, .85);
+          const ux = (ax1 - ax0) / L, uz = (az1 - az0) / L, n = Math.max(2, Math.round(L / 1.7));       // timber corbels under the overhang
+          for (let k = 0; k < n; k++) { const e = (k + .5) / n * L, qx = f[0] + ux * e + f[4] * jet / 2, qz = f[1] + uz * e + f[5] * jet / 2; SB.box(qx, g0 - .42, qz, f[4] ? jet : .16, .42, f[4] ? .16 : jet, wood, 0, .8, true); }
+        }
         if (timber) {
           for (let s = jet ? 1 : 0; s < stories; s++) SB.vq(mx, g0 + s * sh, mz, L, .18, f[4], f[5], wood, .95);
           SB.vq(mx, h - .12, mz, L, .22, f[4], f[5], wood);
@@ -1354,6 +1381,7 @@ function buildWorld() {
       }
       if (i > 1) {                                                                            // blank end walls: a painted slogan
         if (DR() < st.graf) { const t = dr(.32, .68), gx = f[0] + (f[2] - f[0]) * t + f[4] * .04, gz = f[1] + (f[3] - f[1]) * t + f[5] * .04; SIGNS.add(dpick(GRAF), gx, dr(1.5, 2.4), gz, f[4], f[5], dr(2.4, 3.4), DR() < .6 ? 'graf' : 'chalk'); W.life && W.life.spots.push(['graf', gx, gz, f[4], f[5]]); }
+        else if (DR() < .3) { const t = dr(.3, .7); W.posters.push([f[0] + (f[2] - f[0]) * t + f[4] * .05, f[1] + (f[3] - f[1]) * t + f[5] * .05, f[4], f[5]]); }   // a royal notice pasted up
         continue;
       }
       const t = .25 + WR() * .5, px = f[0] + (f[2] - f[0]) * t, pz = f[1] + (f[3] - f[1]) * t;
@@ -1361,11 +1389,31 @@ function buildWorld() {
         SB.vq(px + f[4] * .09, 1.5, pz + f[5] * .09, Math.min(L - 1.4, 3.6), 2.7, f[4], f[5], wpick([0x4a3a2a, 0x3d4a3a, 0x5a3a30, 0x3a4250, 0x54452c]));
         SB.vq(px + f[4] * .12, 1.7, pz + f[5] * .12, Math.min(L - 2.2, 2.6), 1.5, f[4], f[5], 0x8a8a78, .9);
         if (WR() < .4) SB.awn(px + f[4] * .09, 3.2, pz + f[5] * .09, Math.min(L - 1, 4.2), 1.3, .5, f[4], f[5], wpick(AWN));
-      } else SB.vq(px + f[4] * .09, 1.15, pz + f[5] * .09, 1.15, 2.3, f[4], f[5], wpick([C.woodD, 0x5a3a30, 0x3d4a3a, 0x2f4a6b]));
+        if (DR() < .55) {                                                     // a painted sign on an iron bracket, hung across the pavement
+          const ux = (f[2] - f[0]) / L, uz = (f[3] - f[1]) / L, at = t * L;
+          let e = (Math.min(L - 1.4, 3.6) / 2 + .25) * (DR() < .5 ? -1 : 1);
+          const paint = dpick([0x7a2a24, 0x2f4a3a, 0x24408e, 0x3a2a1c, 0x5a3a5a]);   // drawn before the check, so a skipped sign leaves the decoration stream unchanged
+          if (at + e < .7 || at + e > L - .7) e = -e;                       // keep it on this house's own wall, clear of the corner and the neighbour's sign
+          if (at + e >= .7 && at + e <= L - .7) {
+            const bx = px + ux * e, bz = pz + uz * e, along = f[4] !== 0;
+            SB.box(bx + f[4] * .5, 3.88, bz + f[5] * .5, along ? 1 : .05, .05, along ? .05 : 1, C.iron, 0, 1);
+            SB.box(bx + f[4] * .62, 3.2, bz + f[5] * .62, along ? .62 : .05, .5, along ? .05 : .62, paint, 0, 1);
+            SB.box(bx + f[4] * .62, 3.32, bz + f[5] * .62, along ? .24 : .07, .24, along ? .07 : .24, 0xd9a520, 0, 1);
+            for (const o of [.4, .84]) SB.box(bx + f[4] * o, 3.7, bz + f[5] * o, .025, .18, .025, C.iron, 0, 1);   // the two rings it swings from
+          }
+        }
+      } else {
+        SB.vq(px + f[4] * .09, 1.15, pz + f[5] * .09, 1.15, 2.3, f[4], f[5], wpick([C.woodD, 0x5a3a30, 0x3d4a3a, 0x2f4a6b]));
+        if (DR() < (st.sit || 0)) {                                         // a doorstep stone: somewhere for the old folk to sit
+          SB.box(px + f[4] * .3, 0, pz + f[5] * .3, f[4] ? .56 : 1.5, .32, f[4] ? 1.5 : .56, dtint(st.plinth, .05), 0, .85);
+          W.seats.push([px + f[4] * .42, pz + f[5] * .42, Math.atan2(f[4], f[5])]);
+        }
+      }
     }
   }
   function block(x0, z0, x1, z1, st) {
     COL.rect(x0, z0, x1, z1, 12); W.mapRects.push([x0, z0, x1, z1, 0]);
+    for (const q of [[x0, z0, -1, -1], [x1, z0, 1, -1], [x0, z1, -1, 1], [x1, z1, 1, 1]]) if (DR() < .5) SB.frustum(q[0] + q[2] * .14, 0, q[1] + q[3] * .14, .34, .62, .34, .1, C.stoneD);   // corner bollards that keep cart wheels off the walls
     const ax = (x1 - x0) >= (z1 - z0), L = ax ? x1 - x0 : z1 - z0, n = Math.max(1, Math.round(L / wr(6.4, 9.6)));
     const cuts = [0]; for (let k = 1; k < n; k++) cuts.push((k + wr(-.22, .22)) / n); cuts.push(1);
     for (let k = 0; k < n; k++) {
@@ -1400,14 +1448,27 @@ function buildWorld() {
       for (const sd of [0, 1]) { const px = sd ? bx - ux * .16 : ax + ux * .16, pz = sd ? bz - uz * .16 : az + uz * .16; SB.box(px, y - 1.5, pz, .22, 1.8, .34, C.woodD, ry, .85); }
     }
   }
+  // crates, barrels and handcarts left against the walls of a lane (lo/hi: the two facades; a..b: along the lane)
+  const JR = mulberry32(4011), jr = (a, b) => a + JR() * (b - a), jpick = a => a[Math.floor(JR() * a.length)];   // clutter has its own stream
+  function junk(lo, hi, a, b, nsLane) {
+    if (hi - lo < 3.6 || hi - lo > 10) return;
+    for (let t = a + jr(1, 6); t < b - 1; t += jr(5, 10)) {
+      if (JR() > .55) continue;
+      const kind = jpick(['crate', 'crate', 'barrel', 'barrel', 'cart']), off = kind === 'cart' ? 1.05 : .75, side = JR() < .5;
+      const w = side ? lo + off : hi - off;
+      W.clutter.push(nsLane ? [w, t, kind, jr(-.3, .3)] : [t, w, kind, Math.PI / 2 + jr(-.3, .3)]);
+    }
+  }
+  // the ruisseau: Paris streets drained down a gutter in the middle
+  function gutter(c, a, b, nsLane, width) { if (width < 3 || width > 10 || b - a < 2) return; if (nsLane) SB.flat(c - .2, a, c + .2, b, .07, 0x56534a); else SB.flat(a, c - .2, b, c + .2, .07, 0x56534a); }
   // walk the lanes between neighbouring blocks of a district and dress them
   function streetLife(grid, nx, nz, st) {
     for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
       const A = grid[i] && grid[i][j]; if (!A) continue;
       const B = grid[i + 1] && grid[i + 1][j];
-      if (B) { const za = Math.max(A[1], B[1]) + 1.6, zb = Math.min(A[3], B[3]) - 1.6; for (let z = za + dr(0, 3); z < zb; z += dr(6.5, 11)) across(A[2], z, B[0], z, st); }
+      if (B) { const za = Math.max(A[1], B[1]) + 1.6, zb = Math.min(A[3], B[3]) - 1.6; for (let z = za + dr(0, 3); z < zb; z += dr(6.5, 11)) across(A[2], z, B[0], z, st); junk(A[2], B[0], za, zb, true); gutter((A[2] + B[0]) / 2, za - 1.6, zb + 1.6, true, B[0] - A[2]); }
       const Cn = grid[i][j + 1];
-      if (Cn) { const xa = Math.max(A[0], Cn[0]) + 1.6, xb = Math.min(A[2], Cn[2]) - 1.6; for (let x = xa + dr(0, 3); x < xb; x += dr(6.5, 11)) across(x, A[3], x, Cn[1], st); }
+      if (Cn) { const xa = Math.max(A[0], Cn[0]) + 1.6, xb = Math.min(A[2], Cn[2]) - 1.6; for (let x = xa + dr(0, 3); x < xb; x += dr(6.5, 11)) across(x, A[3], x, Cn[1], st); junk(A[3], Cn[1], xa, xb, false); gutter((A[3] + Cn[1]) / 2, xa - 1.6, xb + 1.6, false, Cn[1] - A[3]); }
     }
   }
   function region(x0, z0, x1, z1, key) {
@@ -1492,19 +1553,26 @@ function initRender() {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   R.renderer = renderer; R.maxPR = Math.min(window.devicePixelRatio || 1, 1.6); R.pr = R.maxPR;
   renderer.setPixelRatio(R.pr); renderer.setSize(innerWidth, innerHeight, false);
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;   // redrawn every other frame (see render)
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
   const scene = R.scene = new THREE.Scene(); scene.fog = new THREE.Fog(0xcfe2ee, 90, 340);
   // the far plane sits just past the thickest fog: nothing the eye could see is lost, distant districts are culled
   const cam = R.cam = new THREE.PerspectiveCamera(56, innerWidth / innerHeight, .6, 460); cam.position.set(240, 30, 40);
   R.hemi = new THREE.HemisphereLight(0xbcd4f0, 0x8a7a60, .7); scene.add(R.hemi);
   R.sun = new THREE.DirectionalLight(0xfff1d6, 1); scene.add(R.sun); scene.add(R.sun.target);
+  { // one 1024² shadow map in a tight box that follows Jean-Baptiste
+    R.sun.castShadow = true; const sh = R.sun.shadow, oc = sh.camera;
+    sh.mapSize.set(1024, 1024); sh.bias = -.0008; sh.normalBias = .03;
+    oc.left = oc.bottom = -55; oc.right = oc.top = 55; oc.near = 10; oc.far = 360; oc.updateProjectionMatrix();
+  }
   R.fireLight = new THREE.PointLight(0xff8a3a, 0, 46, 1.6); scene.add(R.fireLight);
 
   /* sky */
-  R.skyU = { top: { value: new THREE.Color(0x5fa0e6) }, bot: { value: new THREE.Color(0xcfe2ee) } };
+  R.skyU = { top: { value: new THREE.Color(0x5fa0e6) }, bot: { value: new THREE.Color(0xcfe2ee) }, sunD: { value: new THREE.Vector3(0, 1, 0) }, sunC: { value: new THREE.Color(0, 0, 0) } };
   R.sky = new THREE.Mesh(new THREE.SphereGeometry(420, 20, 12), new THREE.ShaderMaterial({
     uniforms: R.skyU, side: THREE.BackSide, depthWrite: false, fog: false,
     vertexShader: 'varying vec3 d; void main(){ d = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-    fragmentShader: 'uniform vec3 top; uniform vec3 bot; varying vec3 d; void main(){ float t = pow(clamp(d.y*1.15+0.04,0.0,1.0),0.55); gl_FragColor = vec4(mix(bot, top, t),1.0); }'
+    fragmentShader: 'uniform vec3 top; uniform vec3 bot; uniform vec3 sunD; uniform vec3 sunC; varying vec3 d; void main(){ vec3 n = normalize(d); float t = pow(clamp(n.y*1.15+0.04,0.0,1.0),0.55); float g = max(dot(n, sunD), 0.0); gl_FragColor = vec4(mix(bot, top, t) + sunC * (pow(g, 40.0) * 0.45 + pow(g, 5.0) * 0.13), 1.0); }'
   }));
   R.sky.renderOrder = -10; scene.add(R.sky);
   const glowTex = canvasTex(64, 64, (g) => { const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.25, 'rgba(255,255,255,.75)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); });
@@ -1525,7 +1593,7 @@ function initRender() {
     for (let i = 0; i < 46; i++) { g.fillStyle = cols[Math.floor(r() * cols.length)]; g.fillRect(Math.floor(r() * 8) * 32, Math.floor(r() * 8) * 32, 32 * (1 + Math.floor(r() * 2)), 32 * (1 + Math.floor(r() * 2))); }
     g.strokeStyle = 'rgba(60,80,40,.45)'; g.lineWidth = 2; for (let i = 0; i <= 8; i++) { g.beginPath(); g.moveTo(i * 32, 0); g.lineTo(i * 32, 256); g.moveTo(0, i * 32); g.lineTo(256, i * 32); g.stroke(); } }, true);
   fields.repeat.set(11, 11);
-  const base = new THREE.Mesh(new THREE.PlaneGeometry(2600, 2600, 20, 20), new THREE.MeshLambertMaterial({ map: fields, polygonOffset: true, polygonOffsetFactor: 3, polygonOffsetUnits: 40 })); base.rotation.x = -Math.PI / 2; base.updateMatrix(); base.matrixAutoUpdate = false; scene.add(base);
+  const base = new THREE.Mesh(new THREE.PlaneGeometry(2600, 2600, 20, 20), new THREE.MeshLambertMaterial({ map: fields, polygonOffset: true, polygonOffsetFactor: 3, polygonOffsetUnits: 40 })); base.rotation.x = -Math.PI / 2; base.receiveShadow = true; base.updateMatrix(); base.matrixAutoUpdate = false; scene.add(base);
   const cobble = canvasTex(256, 256, (g) => { const r = mulberry32(11); g.fillStyle = '#7d7768'; g.fillRect(0, 0, 256, 256);
     for (let j = 0; j < 16; j++) for (let i = 0; i < 16; i++) { const v = 138 + Math.floor(r() * 34), x = i * 16 + (j % 2) * 8 + 1 + r() * 1.5, y = j * 16 + 1 + r() * 1.5;
       g.fillStyle = 'rgb(' + (v + 8) + ',' + (v + 2) + ',' + (v - 12) + ')'; g.beginPath(); const w = 13 - r() * 2, h = 13 - r() * 2, rad = 3.5;
@@ -1533,7 +1601,7 @@ function initRender() {
       if (i === 15 && j % 2) { g.beginPath(); g.rect(-7 + 1, y, 12, h); g.fill(); } } }, true);
   cobble.repeat.set(1 / 13, 1 / 13); cobble.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
   const cg = new THREE.ShapeGeometry(new THREE.Shape(CITY_POLY.map(p => new THREE.Vector2(p[0], -p[1])))); cg.rotateX(-Math.PI / 2);
-  const city = new THREE.Mesh(cg, new THREE.MeshLambertMaterial({ map: cobble, polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 14 })); city.position.y = .03; city.updateMatrix(); city.matrixAutoUpdate = false; scene.add(city);
+  const city = new THREE.Mesh(cg, new THREE.MeshLambertMaterial({ map: cobble, polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 14 })); city.position.y = .03; city.receiveShadow = true; city.updateMatrix(); city.matrixAutoUpdate = false; scene.add(city);
   R.waterTex = canvasTex(128, 128, (g) => { const r = mulberry32(5); g.fillStyle = '#4f7f86'; g.fillRect(0, 0, 128, 128);
     for (let i = 0; i < 70; i++) { g.strokeStyle = r() < .5 ? 'rgba(190,225,225,.28)' : 'rgba(30,60,70,.25)'; g.lineWidth = 1 + r() * 1.5; const x = r() * 128, y = r() * 128, w = 8 + r() * 26; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + w / 2, y - 2 - r() * 2, x + w, y); g.stroke(); } }, true);
   { const P = [], U = [], I = []; let n = 0;
@@ -1557,24 +1625,27 @@ function initRender() {
       for (let x = 0; x < w; x += 1) { const k = .5 + .5 * Math.sin(x * .9 + r()); g.fillStyle = 'rgba(40,30,20,' + (.025 * k) + ')'; g.fillRect(x, 0, 1, h); }    // rain streaks
     }, true);
     tex.anisotropy = 4;
+    R.matStatic.defines = { WALLTEX: '' };            // removed in Low graphics
     R.matStatic.onBeforeCompile = sh => {
       sh.uniforms.wallTex = { value: tex };
       sh.vertexShader = 'varying vec3 vWP; varying vec3 vWN;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vWP = (modelMatrix * vec4(transformed, 1.0)).xyz; vWN = normal;');
       sh.fragmentShader = 'uniform sampler2D wallTex; varying vec3 vWP; varying vec3 vWN;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+        #ifdef WALLTEX
         vec3 an = abs(vWN);
         vec2 uv = an.y > .7 ? vWP.xz : vec2(an.x > an.z ? vWP.z : vWP.x, vWP.y);
         float t = texture2D(wallTex, uv * .16).r;
         float k = mix(.7, 1.28, t);
-        if (an.y < .7 && vWP.y < .8) {                       // dressed stone courses on the plinth
+        if (an.y < .7 && vWP.y < .9) {                       // dressed stone courses on the plinth
           float row = floor(vWP.y / .4); vec2 q = vec2(fract((uv.x + row * .35) / .7), fract(vWP.y / .4));
           float j = step(q.x, .05) + step(q.y, .08); k *= j > 0.0 ? .8 : 1.0;
         }
-        diffuseColor.rgb *= an.y > .7 ? mix(1.0, k, .5) : k;`);
+        diffuseColor.rgb *= an.y > .7 ? mix(1.0, k, .5) : k;
+        #endif`);
     };
   }
   R.matLit = new THREE.MeshBasicMaterial({ vertexColors: true });
   R.tris = SB.tris + LITB.tris;
-  SB.build(R.matStatic, scene); LITB.build(R.matLit, scene); SIGNS.build(scene);
+  for (const m of SB.build(R.matStatic, scene)) { m.castShadow = m.receiveShadow = true; } LITB.build(R.matLit, scene); SIGNS.build(scene);
   { // trees
     const tg = new THREE.CylinderGeometry(.2, .32, 2.6, 5); tg.translate(0, 1.3, 0);
     const kg = new THREE.IcosahedronGeometry(1.75, 0); kg.scale(1, 1.2, 1); kg.translate(0, 4, 0);
@@ -1582,7 +1653,7 @@ function initRender() {
     const M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3(), col = new THREE.Color(), tr = mulberry32(99);
     const greens = [0x5f8a3e, 0x6c9646, 0x557d39, 0x7a9c4c, 0x4f7436];
     W.trees.forEach((t, i) => { e.set(0, tr() * TAU, 0); q.setFromEuler(e); v.set(t[0], 0, t[1]); const s = t[2] * (.9 + tr() * .25); sc.set(s, s * (.9 + tr() * .3), s); M.compose(v, q, sc); tm.setMatrixAt(i, M); km.setMatrixAt(i, M); km.setColorAt(i, col.setHex(greens[Math.floor(tr() * greens.length)])); });
-    tm.frustumCulled = km.frustumCulled = false; tm.matrixAutoUpdate = km.matrixAutoUpdate = false; scene.add(tm, km);
+    tm.castShadow = km.castShadow = true; km.receiveShadow = true; tm.frustumCulled = km.frustumCulled = false; tm.matrixAutoUpdate = km.matrixAutoUpdate = false; scene.add(tm, km);
   }
   { // lantern glows and the pools of light beneath them
     const n = W.lamps.length, p = new Float32Array(n * 3), P = [], U = [];
@@ -1595,18 +1666,25 @@ function initRender() {
 
   /* dynamic instancers */
   const lam = new THREE.MeshLambertMaterial();
-  R.B = new Inst(new THREE.BoxGeometry(1, 1, 1), lam, 5200);
+  R.B = new Inst(new THREE.BoxGeometry(1, 1, 1), lam, 9000);
   const cy = new THREE.CylinderGeometry(.5, .5, 1, 8).toNonIndexed(); cy.computeVertexNormals();
-  R.Cy = new Inst(cy, lam, 500);
+  R.Cy = new Inst(cy, lam, 700);
+  // sculpted parts for people: a rounded head, a coarse ball for hands and shoulders, a tapered hexagonal prism
+  // (wide end up) for torsos, limbs, skirts and coat-tails. Each is one draw call however big the crowd.
+  const flat = g => { g = g.toNonIndexed(); g.computeVertexNormals(); return g; };
+  R.Hd = new Inst(flat(new THREE.IcosahedronGeometry(.5, 1)), lam, 1400);
+  R.Hs = new Inst(flat(new THREE.IcosahedronGeometry(.5, 0)), lam, 3200);
+  const tp = new THREE.CylinderGeometry(.5, .36, 1, 6); tp.rotateY(Math.PI / 6); R.Tp = new Inst(flat(tp), lam, 3200);
   const wh = new THREE.CylinderGeometry(.5, .5, 1, 10).toNonIndexed(); wh.rotateZ(Math.PI / 2); wh.computeVertexNormals();
   R.Wh = new Inst(wh, lam, 80);
   const dg = new THREE.CircleGeometry(1, 14); dg.rotateX(-Math.PI / 2);
-  R.D = new Inst(dg, new THREE.MeshBasicMaterial({ transparent: true, opacity: .34, depthWrite: false }), 420);
+  R.D = new Inst(dg, new THREE.MeshBasicMaterial({ transparent: true, opacity: .2, depthWrite: false }), 420);   // fainter while real shadows are on
   const rg = new THREE.RingGeometry(.86, 1, 30); rg.rotateX(-Math.PI / 2);
   R.Ring = new Inst(rg, new THREE.MeshBasicMaterial({ transparent: true, opacity: .8, depthWrite: false, fog: false }), 90);
   R.Mk = new Inst(new THREE.OctahedronGeometry(.34, 0), new THREE.MeshBasicMaterial({ fog: false }), 90);
   R.D.m.renderOrder = 2; R.Ring.m.renderOrder = 3;
-  scene.add(R.B.m, R.Cy.m, R.Wh.m, R.D.m, R.Ring.m, R.Mk.m);
+  scene.add(R.B.m, R.Cy.m, R.Wh.m, R.D.m, R.Ring.m, R.Mk.m, R.Hd.m, R.Hs.m, R.Tp.m);
+  for (const I of [R.B, R.Cy, R.Wh, R.Hd, R.Hs, R.Tp]) { I.m.castShadow = true; I.m.receiveShadow = true; }
 
   /* objective beacon */
   const btex = canvasTex(4, 64, (g) => { const gr = g.createLinearGradient(0, 0, 0, 64); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(.55, 'rgba(255,255,255,.2)'); gr.addColorStop(1, 'rgba(255,255,255,.75)'); g.fillStyle = gr; g.fillRect(0, 0, 4, 64); });
@@ -1649,8 +1727,17 @@ function adaptQuality(dt) {
   _ft += dt; _fn++; _fcool -= dt;
   if (_ft < 1.5) return; const avg = _ft / _fn; _ft = 0; _fn = 0; R.fps = 1 / avg;
   if (_fcool > 0) return;
+  // badly behind: shadows go first (the biggest single saving), resolution after
+  if (R.gfx === 'auto' && avg > 1 / 30 && R.sun.castShadow) { setShadows(false); R.shadowVeto = true; _fcool = 3; return; }
   if (avg > 1 / 42 && R.pr > .62) { R.pr = Math.max(.6, R.pr - .16); R.resize(); _fcool = 3; }
-  else if (avg < 1 / 57 && R.pr < R.maxPR) { R.pr = Math.min(R.maxPR, R.pr + .1); R.resize(); _fcool = 6; }
+  else if (avg < 1 / 57) { if (R.pr < R.maxPR) { R.pr = Math.min(R.maxPR, R.pr + .1); R.resize(); _fcool = 6; } else if (R.shadowVeto) { R.shadowVeto = false; _fcool = 6; } }
+  setShadows(!R.shadowVeto && R.pr >= (R.sun.castShadow ? .75 : .85));      // a little hysteresis so they don't flicker on and off
+}
+// Turning the sun's shadow off (rather than the shadow map) lets three.js switch shaders cleanly.
+function setShadows(on) {
+  if (R.gfx === 'low') on = false; else if (R.gfx === 'high') on = true;
+  if (R.sun.castShadow === on) return; R.sun.castShadow = on;
+  R.D.m.material.opacity = on ? .2 : .34;                  // the painted foot-shadows fade when real ones are cast
 }
 
 /* ---- sky and light across the day ---- */
@@ -1687,6 +1774,7 @@ function setSky(hour, overcast) {
   R.lampGlow.material.opacity = clamp(night * 1.4 - .1, 0, 1); R.lampPool.material.opacity = clamp(night * 1.2 - .15, 0, 1) * .34;
   R.cloudMat.color.copy(R.skyU.bot.value).lerp(_cb.setHex(0xffffff), .55 * (1 - night)).lerp(_grey, oc * .5);
   R.scene.fog.near = lerp(90, 60, Math.max(night, oc * .6)); R.scene.fog.far = lerp(350, 250, Math.max(night, oc * .5));
+  R.skyU.sunD.value.copy(R.sunDir); R.skyU.sunC.value.copy(R.sun.color).multiplyScalar((day ? .75 : .18) * (1 - oc * .8));   // a soft glow around the sun (or moon)
 }
 
 /* ---- particles ---- */
@@ -1716,81 +1804,152 @@ const K = (h) => C3(h);
 const COLS = { skin: [K(0xe3b98f), K(0xd6a57c), K(0xc9966e), K(0xf0cba4)], hair: [K(0x3a2a1c), K(0x5a4028), K(0x1f1b16), K(0x7a5a38), K(0xa8a096)], steel: K(0xb8bcc4), wood: K(C.woodD), woodL: K(C.woodL), white: K(0xf2ecdc), black: K(0x1c1a1c), iron: K(C.iron), canvas: K(C.canvas), green: K(0x4f9a3a), blue: K(0x2a4aa8), red: K(0xb02a3e), gold: K(0xf3c44a), horse: [K(0x5a3d28), K(0x2a2220), K(0x7a5a3a), K(0x8a8478)], lant: K(0xffd77a), bronze: K(0x6a5a3a) };
 const HAT = { none: 0, tri: 1, cap: 2, bonnet: 3, bear: 4, round: 5 };
 const PROP = { none: 0, pike: 1, musket: 2, halberd: 3, club: 5, saber: 6, paper: 7, stick: 8, yoke: 9, bust: 10, pistols: 11, loaf: 12 };
+const cSaddle = K(0x6a2a24), cShoe = K(0x2a221c), cEye = K(0x1c1814), cCravat = K(0xf4f0e6), cRibbon = K(0x1c1a1c);
 function drawPerson(a) {
-  const o = a.o, B = R.B, sc = a.sc || 1, c = Math.cos(a.h), s = Math.sin(a.h), px = a.x, pz = a.z;
+  const o = a.o, sc = a.sc || 1, c = Math.cos(a.h), s = Math.sin(a.h), px = a.x, pz = a.z, t = R.t, far = a.far;
+  const amp = a.amp || 0, moving = amp > .15, sw = Math.sin(a.ph) * amp, idle = moving ? 0 : 1;
   let py = (a.y || 0), bp = a.fall ? -a.fall * 1.5 : 0;
-  const sw = Math.sin(a.ph) * (a.amp || 0), bob = Math.abs(Math.cos(a.ph)) * (a.amp || 0) * .05;
+  // body language: lean into a walk, slump when fleeing or spent, breathe and shift weight when standing
+  if (!a.fall) {
+    const spent = a.state === 'flee' || a.state === 'retire' || (a === P && P.st < 25);
+    bp += moving ? .05 * amp + (spent ? .17 : 0) : (a.cheer ? -.04 : 0);
+  }
+  const breathe = 1 + Math.sin(t * 2.1 + a.id) * .018 * idle, hx = Math.sin(t * .45 + a.id * 1.7) * .035 * idle;
   if (a.mount) {
-    const hc = COLS.horse[a.mount - 1], hs = Math.sin(a.ph * 1.0) * (a.amp || 0) * .7;
+    const B = R.B, hc = COLS.horse[a.mount - 1], hs = Math.sin(a.ph) * amp * .7;
     B.part(px, py, pz, c, s, bp, 0, 1.12, 0, 0, 0, .52, .6, 1.75, hc); B.part(px, py, pz, c, s, bp, 0, 1.3, .78, .62, .38, .28, .78, .32, hc);
     B.part(px, py, pz, c, s, bp, 0, 1.98, 1.12, .25, 0, .24, .27, .56, hc, .9); B.part(px, py, pz, c, s, bp, 0, 1.34, -.86, -.5, -.3, .1, .6, .1, COLS.black);
     B.part(px, py, pz, c, s, bp, .19, .9, .62, hs, -.45, .14, .9, .15, hc, .85); B.part(px, py, pz, c, s, bp, -.19, .9, .62, -hs, -.45, .14, .9, .15, hc, .85);
     B.part(px, py, pz, c, s, bp, .19, .9, -.62, -hs, -.45, .14, .9, .15, hc, .85); B.part(px, py, pz, c, s, bp, -.19, .9, -.62, hs, -.45, .14, .9, .15, hc, .85);
-    B.part(px, py, pz, c, s, bp, 0, 1.45, -.05, 0, 0, .56, .08, .7, o.top, .7);
+    B.part(px, py, pz, c, s, bp, 0, 1.45, -.05, 0, 0, .56, .08, .7, o.top || cSaddle, .7);
     R.D.flatAt(px, .16, pz, 1.05, COLS.black); py += .68;
   } else R.D.flatAt(px, .16, pz, .46 * sc, COLS.black);
-  py += bob;
-  const top = o.top, legs = o.legs, skin = o.skin;
-  // legs or skirt
-  if (a.mount) { B.part(px, py, pz, c, s, bp, .27 * sc, .84 * sc, .05, -.5, -.36 * sc, .2 * sc, .72 * sc, .22 * sc, legs); B.part(px, py, pz, c, s, bp, -.27 * sc, .84 * sc, .05, -.5, -.36 * sc, .2 * sc, .72 * sc, .22 * sc, legs); }
-  else if (o.skirt) { B.part(px, py, pz, c, s, bp, 0, .84 * sc, 0, sw * .08, -.4 * sc, .62 * sc, .86 * sc, .5 * sc, legs); if (o.apron) B.part(px, py, pz, c, s, bp, 0, .86 * sc, .26 * sc, sw * .08, -.32 * sc, .4 * sc, .6 * sc, .03, o.apron); }
-  else {
-    B.part(px, py, pz, c, s, bp, .14 * sc, .84 * sc, 0, sw * .75, -.42 * sc, .2 * sc, .84 * sc, .22 * sc, legs); B.part(px, py, pz, c, s, bp, -.14 * sc, .84 * sc, 0, -sw * .75, -.42 * sc, .2 * sc, .84 * sc, .22 * sc, legs);
-    if (o.apron) B.part(px, py, pz, c, s, bp, 0, 1.02 * sc, .17 * sc, 0, 0, .44 * sc, .74 * sc, .05, o.apron);
+  py += Math.abs(Math.cos(a.ph)) * amp * .05;
+  const sit = a.sit && a.state === 'idle' && a.down <= 0 && !a.fall && a.home && d2(a.x, a.z, a.home[0], a.home[1]) < .04;
+  if (sit) { py -= .44; bp += .06; }
+  // one helper per instancer: x offset, pivot y/z, angle about the shoulder axis, offset along the limb, size, colour
+  const P_ = (I, ox, oy, oz, ang, ly, sx, sy, sz, col, k) => I.part(px, py, pz, c, s, bp, ox + hx, oy, oz, ang, ly, sx, sy, sz, col, k);
+  const B = R.B, Tp = R.Tp, Hs = R.Hs, top = o.top, legs = o.legs, skin = o.skin;
+  const coat = o.coat !== undefined ? o.coat : (o.hat === 1 || o.hat === 4) && !o.skirt && !o.apron;
+  /* legs, skirts */
+  if (a.mount) { for (const sd of [1, -1]) { P_(Tp, sd * .25 * sc, .84 * sc, .05, -.5, -.36 * sc, .22 * sc, .74 * sc, .24 * sc, legs); P_(B, sd * .25 * sc, .84 * sc, .1, -.15, -.78 * sc, .16, .12, .3, cShoe); } }
+  else if (sit) {                                                                                    // sitting: thighs forward, shins down
+    if (o.skirt) { P_(B, 0, .8 * sc, .2, 0, 0, .62 * sc, .22, .5, legs); P_(Tp, 0, .8 * sc, .42, Math.PI - .15, .2, .62 * sc, .42, .34, legs); for (const sd of [1, -1]) P_(B, sd * .1, .45, .5, 0, 0, .12, .09, .24, cShoe); }
+    else for (const sd of [1, -1]) {
+      P_(Tp, sd * .13 * sc, .84 * sc, 0, -1.45, -.21 * sc, .24 * sc, .44 * sc, .25 * sc, legs);
+      P_(Tp, sd * .13 * sc, .79 * sc, .42 * sc, -.12, -.18 * sc, .21 * sc, .38 * sc, .22 * sc, legs);
+      P_(B, sd * .13 * sc, .79 * sc, .47 * sc, -.12, -.34 * sc, .15 * sc, .1, .28 * sc, cShoe);
+    }
   }
-  B.part(px, py, pz, c, s, bp, 0, 1.16 * sc, 0, 0, 0, .56 * sc, .66 * sc, .32 * sc, top);
-  if (o.belt) { B.part(px, py, pz, c, s, bp, -.12 * sc, 1.18 * sc, .165 * sc, 0, 0, .1 * sc, .6 * sc, .03, COLS.white); B.part(px, py, pz, c, s, bp, .12 * sc, 1.18 * sc, .165 * sc, 0, 0, .1 * sc, .6 * sc, .03, COLS.white); }
-  if (o.scarf) B.part(px, py, pz, c, s, bp, 0, 1.47 * sc, .02, 0, 0, .4 * sc, .1 * sc, .36 * sc, o.scarf);
-  B.part(px, py, pz, c, s, bp, 0, 1.66 * sc, 0, 0, 0, .3 * sc, .3 * sc, .3 * sc, skin);
-  B.part(px, py, pz, c, s, bp, 0, 1.68 * sc, -.14 * sc, 0, 0, .32 * sc, .3 * sc, .1 * sc, o.hair);
-  const hy = 1.82 * sc;
-  switch (o.hat) {
-    case 1: { const c2 = (c - s) * .7071, s2 = (s + c) * .7071; B.part(px, py, pz, c2, s2, bp, 0, hy, 0, 0, 0, .5 * sc, .07, .5 * sc, o.hatC); B.part(px, py, pz, c, s, bp, 0, hy + .09, 0, 0, 0, .27 * sc, .14, .27 * sc, o.hatC); break; }
-    case 2: B.part(px, py, pz, c, s, bp, 0, hy + .04, .02, 0, 0, .33 * sc, .14, .36 * sc, o.hatC); break;
-    case 3: B.part(px, py, pz, c, s, bp, 0, hy + .03, -.02, 0, 0, .37 * sc, .2, .38 * sc, o.hatC); break;
-    case 4: B.part(px, py, pz, c, s, bp, 0, hy + .2, 0, 0, 0, .33, .46, .33, o.hatC); if (o.plume) B.part(px, py, pz, c, s, bp, .1, hy + .5, 0, 0, 0, .08, .2, .08, o.plume); break;
-    case 5: R.Cy.part(px, py, pz, c, s, bp, 0, hy, 0, 0, 0, .62 * sc, .05, .62 * sc, o.hatC); R.Cy.part(px, py, pz, c, s, bp, 0, hy + .11, 0, 0, 0, .34 * sc, .2, .34 * sc, o.hatC); break;
+  else if (o.skirt) {
+    P_(Tp, 0, .93 * sc, 0, Math.PI + sw * .06, .46 * sc, .74 * sc, .92 * sc, .58 * sc, legs);                       // a flared skirt to the ankle
+    if (o.apron) P_(B, 0, .9 * sc, .2 * sc, -.13 + sw * .05, -.33 * sc, .4 * sc, .62 * sc, .03, o.apron);
+    if (!far) for (const sd of [1, -1]) P_(B, sd * .1, .05, sd * sw * .18 + .06, 0, 0, .12, .09, .24, cShoe);
+  } else {
+    for (const sd of [1, -1]) {
+      const la = sd * sw * .75;
+      P_(Tp, sd * .13 * sc, .84 * sc, 0, la, -.41 * sc, .24 * sc, .82 * sc, .25 * sc, legs);                       // tapered leg
+      P_(B, sd * .13 * sc, .84 * sc, .05, la, -.8 * sc, .15 * sc, .1, .28 * sc, cShoe);                            // shoe
+      if (!far) {
+        P_(B, sd * .13 * sc, .84 * sc, 0, la, -.71 * sc, .17 * sc, .07, .19 * sc, coat ? cShoe : COLS.black, .8);  // boot or stocking cuff
+        if (o.stripe) for (const st of [-.045, .045]) P_(B, sd * .13 * sc + st, .84 * sc, .118 * sc, la, -.38 * sc, .025, .64 * sc, .02, o.stripe);
+      }
+    }
+    if (o.apron) P_(B, 0, 1.02 * sc, .17 * sc, 0, 0, .44 * sc, .74 * sc, .05, o.apron);
+    if (coat) P_(Tp, 0, .9 * sc, -.05, Math.PI + sw * .05 - .06, .27 * sc, .5 * sc, .56 * sc, .3 * sc, top, .92);   // coat-tails
+  }
+  /* torso */
+  P_(Tp, 0, 1.17 * sc, 0, 0, 0, .58 * sc, .64 * sc * breathe, .34 * sc, top);
+  if (!far) {
+    if (coat) { P_(B, 0, 1.13 * sc, .135 * sc, 0, 0, .24 * sc, .5 * sc, .04, o.waist || K(0xe6dcc6)); P_(B, 0, 1.45 * sc, .14 * sc, 0, 0, .14 * sc, .12 * sc, .07, cCravat); }
+    if (o.fichu) P_(Tp, 0, 1.4 * sc, .015, 0, 0, .62 * sc, .16 * sc, .4 * sc, o.fichu);
+    if (o.belt) for (const sd of [1, -1]) P_(B, sd * .12 * sc, 1.18 * sc, .165 * sc, 0, 0, .1 * sc, .6 * sc, .03, COLS.white);
+    for (const sd of [1, -1]) P_(Hs, sd * .27 * sc, 1.43 * sc, 0, 0, 0, .2 * sc, .17 * sc, .22 * sc, o.sleeve || top);  // shoulders
+  }
+  if (o.scarf) P_(B, 0, 1.48 * sc, .02, 0, 0, .38 * sc, .1 * sc, .34 * sc, o.scarf);
+  /* head: it turns to watch Jean-Baptiste go by */
+  let hyT = 0;
+  if (a !== P && !a.fall && a.dp < 6.5 && amp < .5 && !a.hostile && !a.mount) hyT = clamp(angDiff(a.h, Math.atan2(P.x - a.x, P.z - a.z)), -1.1, 1.1);
+  a.hyaw = (a.hyaw || 0) + (hyT - (a.hyaw || 0)) * .1;
+  const hh = a.h + a.hyaw, hc = Math.cos(hh), hs = Math.sin(hh);
+  const H_ = (I, ox, oy, oz, ang, ly, sx, sy, sz, col, k) => I.part(px, py, pz, hc, hs, bp, ox + hx, oy, oz, ang, ly, sx, sy, sz, col, k);
+  const hyc = 1.68 * sc;
+  H_(far ? Hs : R.Hd, 0, hyc, .01, 0, 0, .3 * sc, .34 * sc, .31 * sc, skin);
+  H_(far ? Hs : R.Hd, 0, hyc + .04 * sc, -.045 * sc, 0, 0, .32 * sc, .32 * sc, .3 * sc, o.hair);
+  if (!far) {
+    H_(B, 0, hyc - .02 * sc, .155 * sc, 0, 0, .05 * sc, .08 * sc, .06 * sc, skin, .92);                              // nose
+    for (const sd of [1, -1]) {
+      H_(B, sd * .065 * sc, hyc + .025 * sc, .143 * sc, 0, 0, .045 * sc, .035 * sc, .02, cEye);                       // eye
+      H_(B, sd * .066 * sc, hyc + .068 * sc, .145 * sc, 0, 0, .075 * sc, .022 * sc, .02, o.hair, .7);                 // brow
+      if (o.hair === COLS.white) H_(Hs, sd * .155 * sc, hyc - .02 * sc, -.03, 0, 0, .09 * sc, .12 * sc, .13 * sc, COLS.white);   // powdered side-curl
+      else if (!o.skirt) H_(B, sd * .15 * sc, hyc - .045 * sc, -.03, 0, 0, .045 * sc, .15 * sc, .11 * sc, o.hair);   // side lock
+    }
+    if (coat) H_(B, 0, hyc - .1 * sc, -.165 * sc, 0, 0, .06 * sc, .15 * sc, .04, cRibbon);                           // queue tied with a ribbon
+  }
+  /* hats: a follower who is cheering waves his cap in his fist instead */
+  const capInHand = a.cheer && o.hat === 2 && a.id % 2 === 0, hy = 1.82 * sc;
+  switch (capInHand ? 0 : o.hat) {
+    case 1: { const c2 = (hc - hs) * .7071, s2 = (hs + hc) * .7071; B.part(px, py, pz, c2, s2, bp, hx, hy, 0, 0, 0, .5 * sc, .07, .5 * sc, o.hatC); H_(B, 0, hy + .09, 0, 0, 0, .27 * sc, .14, .27 * sc, o.hatC); break; }
+    case 2: H_(Hs, 0, hy - .02 * sc, -.01, 0, 0, .35 * sc, .2 * sc, .37 * sc, o.hatC);                                 // soft cap, slouched forward
+      H_(Tp, 0, hy + .04 * sc, -.02, 1.25 + Math.PI, -.12 * sc, .2 * sc, .26 * sc, .19 * sc, o.hatC, .92); break;
+    case 3: H_(Hs, 0, hy - .03 * sc, -.03, 0, 0, .38 * sc, .22 * sc, .4 * sc, o.hatC); if (!far) H_(R.Cy, 0, hy - .08 * sc, .0, 0, 0, .42 * sc, .04, .44 * sc, o.hatC, .95); break;
+    case 4: H_(B, 0, hy + .2, 0, 0, 0, .33, .46, .33, o.hatC); if (o.plume) H_(B, .1, hy + .5, 0, 0, 0, .08, .2, .08, o.plume); break;
+    case 5: H_(R.Cy, 0, hy, 0, 0, 0, .62 * sc, .05, .62 * sc, o.hatC); H_(R.Cy, 0, hy + .11, 0, 0, 0, .34 * sc, .2, .34 * sc, o.hatC); break;
   }
   const ck = a.cock !== undefined ? a.cock : o.cock;
   if (ck) {
-    const cy0 = (o.hat ? hy + .08 : hy - .2), cz0 = (o.hat ? .19 : .17) * sc, cx0 = o.hat ? .1 : -.24;
-    if (o.hat) { R.Cy.part(px, py, pz, c, s, bp, cx0, cy0, cz0, Math.PI / 2, 0, .15, .03, .15, ck === 1 ? COLS.green : COLS.blue); if (ck === 2) R.Cy.part(px, py, pz, c, s, bp, cx0, cy0, cz0 + .02, Math.PI / 2, 0, .08, .03, .08, COLS.red); }
-    else { R.Cy.part(px, py, pz, c, s, bp, cx0, 1.3 * sc, cz0, Math.PI / 2, 0, .15, .03, .15, ck === 1 ? COLS.green : COLS.blue); if (ck === 2) R.Cy.part(px, py, pz, c, s, bp, cx0, 1.3 * sc, cz0 + .02, Math.PI / 2, 0, .08, .03, .08, COLS.red); }
+    const onHat = o.hat && !capInHand, cy0 = onHat ? hy + .08 : 1.3 * sc, cz0 = (onHat ? .19 : .17) * sc, cx0 = onHat ? .1 : -.24;
+    const Q_ = onHat ? H_ : P_; Q_(R.Cy, cx0, cy0, cz0, Math.PI / 2, 0, .15, .03, .15, ck === 1 ? COLS.green : COLS.blue); if (ck === 2) Q_(R.Cy, cx0, cy0, cz0 + .02, Math.PI / 2, 0, .08, .03, .08, COLS.red);
   }
-  // arms
-  let ra = -sw * .6, la = sw * .6; const sy = 1.44 * sc, sxx = .36 * sc;
-  if (a.atk > 0) ra = -2.5 * Math.sin(Math.min(1, a.atk) * Math.PI);
-  if (a.wave > 0) ra = -2.85 + Math.sin(R.t * 12) * .18;
-  if (a.aim) { ra = -1.5; la = -1.35; }
-  if (a.carry) { ra = -1.15; la = -1.15; }
-  if (a.cheer) { ra = -2.7 + Math.sin(R.t * 9 + a.id) * .3; la = -2.7 + Math.cos(R.t * 9 + a.id) * .3; }
-  const sleeve = o.sleeve || top;
-  B.part(px, py, pz, c, s, bp, sxx, sy, 0, ra, -.31 * sc, .14 * sc, .62 * sc, .15 * sc, sleeve); B.part(px, py, pz, c, s, bp, -sxx, sy, 0, la, -.31 * sc, .14 * sc, .62 * sc, .15 * sc, sleeve);
+  /* arms: upper arm and forearm, bent at the elbow */
+  let ra = -sw * .6, la = sw * .6, rb = -.42 - Math.max(0, -sw) * .3, lb = -.42 - Math.max(0, sw) * .3;
+  if (!moving) { ra = -.06 + Math.sin(t * 2.1 + a.id) * .02; la = -.06; rb = lb = -.3; }
+  if (sit) { ra = la = -.85; rb = lb = -.45; }
+  if (a.chat && !moving) {                                                     // two neighbours take turns talking with their hands
+    const speak = ((t / 2.6) | 0) % 2 === (a.id < a.chat.id ? 0 : 1);
+    if (speak) { ra = -.55 + Math.sin(t * 2.2 + a.id) * .25; rb = -1.1 + Math.sin(t * 5.3 + a.id) * .35; la = -.25; lb = -.55; } else if (!sit) { ra = la = .12; rb = lb = -.25; }
+  }
+  if (a.atk > 0) { ra = -2.5 * Math.sin(Math.min(1, a.atk) * Math.PI); rb = -.2; }
+  if (a.wave > 0) { ra = -2.7; rb = -.35 - (Math.sin(t * 12) * .5 + .5) * .7; }
+  if (a.aim) { ra = -.9; rb = -.72; la = -1.2; lb = -.35; }
+  if (a.carry) { ra = la = -.55; rb = lb = -1.15; }
+  if (a.cheer) { ra = -2.55 + Math.sin(t * 9 + a.id) * .32; rb = -.25 - (Math.sin(t * 9 + a.id) * .5 + .5) * .6; la = a.id % 3 ? -.2 : -2.5 + Math.cos(t * 9 + a.id) * .3; lb = a.id % 3 ? -.5 : -.3; }   // fist pumping
+  const sy = 1.42 * sc, sxx = .33 * sc, L1 = .3 * sc, L2 = .3 * sc, sleeve = o.sleeve || top;
+  const arm = (sd, ang, bend) => {
+    const ox = sd * sxx, ey = sy - L1 * Math.cos(ang), ez = -L1 * Math.sin(ang), fa = ang + bend;
+    P_(Tp, ox, sy, 0, ang, -L1 / 2, .16 * sc, L1 + .05, .17 * sc, sleeve);
+    P_(Tp, ox, ey, ez, fa, -L2 / 2, .14 * sc, L2 + .03, .14 * sc, sleeve);
+    if (!far) P_(Hs, ox, ey, ez, fa, -L2 - .03, .1 * sc, .11 * sc, .1 * sc, skin);
+    return [ox, ey, ez, fa];
+  };
+  const RH = arm(1, ra, rb), LH = arm(-1, la, lb);
+  const atHand = (h, I, ly, sx, sy2, sz, col, dang, k) => P_(I, h[0], h[1], h[2], h[3] + (dang || 0), -(L2 + ly), sx, sy2, sz, col, k);
+  if (capInHand) atHand(RH, Hs, .12, .3, .16, .32, o.hatC);
   const pr = a.prop !== undefined ? a.prop : o.prop;
   switch (pr) {
-    case 1: if (a.atk > 0 || a.aim) { B.part(px, py, pz, c, s, bp, .4, 1.15, .2, -1.45, .5, .05, 2.7, .05, COLS.wood); B.part(px, py, pz, c, s, bp, .4, 1.15, .2, -1.45, 1.95, .09, .3, .03, COLS.steel); } else { B.part(px, py, pz, c, s, bp, .44, 0, .16, -.06, 1.35, .05, 2.7, .05, COLS.wood); B.part(px, py, pz, c, s, bp, .44, 0, .16, -.06, 2.82, .09, .3, .03, COLS.steel); } break;
-    case 2: if (a.aim) { B.part(px, py, pz, c, s, bp, .12, 1.42, .2, -Math.PI / 2, .5, .06, 1.4, .08, COLS.wood); B.part(px, py, pz, c, s, bp, .12, 1.42, .2, -Math.PI / 2, 1.38, .03, .42, .03, COLS.steel); }
-      else { B.part(px, py, pz, c, s, bp, -.31, .78, .05, -.12, .62, .06, 1.4, .08, COLS.wood); B.part(px, py, pz, c, s, bp, -.31, .78, .05, -.12, 1.5, .03, .42, .03, COLS.steel); } break;
-    case 3: B.part(px, py, pz, c, s, bp, .44, 0, .16, a.atk > 0 ? -1 : -.05, 1.2, .05, 2.4, .05, COLS.wood); B.part(px, py, pz, c, s, bp, .44, 0, .16, a.atk > 0 ? -1 : -.05, 2.3, .05, .34, .28, COLS.steel); break;
-    case 5: B.part(px, py, pz, c, s, bp, sxx, sy, 0, ra, -.86, .06, .5, .06, COLS.wood); B.part(px, py, pz, c, s, bp, sxx, sy, 0, ra, -1.12, .16, .15, .26, COLS.woodL); break;
-    case 6: B.part(px, py, pz, c, s, bp, sxx, sy, 0, ra - .5, -1.05, .04, .95, .07, COLS.steel); break;
-    case 7: B.part(px, py, pz, c, s, bp, sxx, sy, 0, ra, -.72, .26, .34, .02, COLS.white); break;
-    case 8: B.part(px, py, pz, c, s, bp, .44, 0, .2, 0, .5, .04, 1, .04, COLS.wood); break;
-    case 9: B.part(px, py, pz, c, s, bp, 0, 1.52, 0, 0, 0, 1.36, .05, .07, COLS.wood); R.Cy.part(px, py, pz, c, s, bp, .62, .78, 0, 0, 0, .3, .34, .3, COLS.woodL); R.Cy.part(px, py, pz, c, s, bp, -.62, .78, 0, 0, 0, .3, .34, .3, COLS.woodL);
-      B.part(px, py, pz, c, s, bp, .62, 1.22, 0, 0, 0, .02, .56, .02, COLS.black); B.part(px, py, pz, c, s, bp, -.62, 1.22, 0, 0, 0, .02, .56, .02, COLS.black); break;
-    case 10: B.part(px, py, pz, c, s, bp, .2, 1.1, .22, 0, .8, .06, 1.7, .06, COLS.wood); B.part(px, py, pz, c, s, bp, .2, 1.1, .22, 0, 1.8, .34, .42, .28, COLS.white); B.part(px, py, pz, c, s, bp, .2, 1.1, .22, 0, 1.5, .46, .2, .34, COLS.black); break;
-    case 11: B.part(px, py, pz, c, s, bp, sxx, sy, 0, ra, -.7, .06, .1, .34, COLS.iron); B.part(px, py, pz, c, s, bp, -sxx, sy, 0, la, -.7, .06, .1, .34, COLS.iron); break;
-    case 12: B.part(px, py, pz, c, s, bp, -.36, 1.02, .12, 0, 0, .2, .2, .56, COLS.canvas, .78); break;
+    case 1: if (a.atk > 0 || a.aim) { P_(B, .4, 1.15, .2, -1.45, .5, .05, 2.7, .05, COLS.wood); P_(B, .4, 1.15, .2, -1.45, 1.95, .09, .3, .03, COLS.steel); } else { P_(B, .44, 0, .16, -.06, 1.35, .05, 2.7, .05, COLS.wood); P_(B, .44, 0, .16, -.06, 2.82, .09, .3, .03, COLS.steel); } break;
+    case 2: if (a.aim) { P_(B, .12, 1.42, .2, -Math.PI / 2, .5, .06, 1.4, .08, COLS.wood); P_(B, .12, 1.42, .2, -Math.PI / 2, 1.38, .03, .42, .03, COLS.steel); }
+      else { P_(B, -.31, .78, .05, -.12, .62, .06, 1.4, .08, COLS.wood); P_(B, -.31, .78, .05, -.12, 1.5, .03, .42, .03, COLS.steel); } break;
+    case 3: P_(B, .44, 0, .16, a.atk > 0 ? -1 : -.05, 1.2, .05, 2.4, .05, COLS.wood); P_(B, .44, 0, .16, a.atk > 0 ? -1 : -.05, 2.3, .05, .34, .28, COLS.steel); break;
+    case 5: atHand(RH, B, .25, .06, .5, .06, COLS.wood); atHand(RH, B, .52, .16, .15, .26, COLS.woodL); break;
+    case 6: atHand(RH, B, .45, .04, .95, .07, COLS.steel, -.5); break;
+    case 7: atHand(RH, B, .12, .26, .34, .02, COLS.white); break;
+    case 8: P_(B, .44, 0, .2, 0, .5, .04, 1, .04, COLS.wood); break;
+    case 9: P_(B, 0, 1.52, 0, 0, 0, 1.36, .05, .07, COLS.wood); P_(R.Cy, .62, .78, 0, 0, 0, .3, .34, .3, COLS.woodL); P_(R.Cy, -.62, .78, 0, 0, 0, .3, .34, .3, COLS.woodL);
+      P_(B, .62, 1.22, 0, 0, 0, .02, .56, .02, COLS.black); P_(B, -.62, 1.22, 0, 0, 0, .02, .56, .02, COLS.black); break;
+    case 10: P_(B, .2, 1.1, .22, 0, .8, .06, 1.7, .06, COLS.wood); P_(B, .2, 1.1, .22, 0, 1.8, .34, .42, .28, COLS.white); P_(B, .2, 1.1, .22, 0, 1.5, .46, .2, .34, COLS.black); break;
+    case 11: atHand(RH, B, .06, .06, .1, .34, COLS.iron); atHand(LH, B, .06, .06, .1, .34, COLS.iron); break;
+    case 12: P_(B, -.36, 1.02, .12, 0, 0, .2, .2, .56, COLS.canvas, .78); break;
   }
-  if (a.lantern && R.night > .3) { B.part(px, py, pz, c, s, bp, -.4 * sc, .74, .14, 0, 0, .17, .24, .17, COLS.lant, 1.6); }
+  if (a.lantern && R.night > .3) atHand(LH, B, .14, .17, .24, .17, COLS.lant, 0, 1.6);
   switch (a.carry) {
-    case 'plank': B.part(px, py, pz, c, s, bp, .28, 1.56, .1, 0, 0, .3, .07, 2.5, COLS.woodL); break;
-    case 'sack': B.part(px, py, pz, c, s, bp, 0, 1.62, -.06, 0, 0, .62, .36, .44, COLS.canvas); break;
-    case 'cask': R.Cy.part(px, py, pz, c, s, bp, 0, 1.22, -.36, 0, 0, .5, .62, .5, COLS.woodL); R.Cy.part(px, py, pz, c, s, bp, 0, 1.22, -.36, 0, 0, .52, .08, .52, COLS.iron); break;
-    case 'buckets': B.part(px, py, pz, c, s, bp, 0, 1.52, 0, 0, 0, 1.36, .05, .07, COLS.wood); R.Cy.part(px, py, pz, c, s, bp, .62, .78, 0, 0, 0, .3, .34, .3, COLS.woodL); R.Cy.part(px, py, pz, c, s, bp, -.62, .78, 0, 0, 0, .3, .34, .3, COLS.woodL); break;
-    case 'iron': B.part(px, py, pz, c, s, bp, 0, 1.12, .42, 0, 0, .66, .08, .5, COLS.iron); B.part(px, py, pz, c, s, bp, 0, 1.2, .42, 0, 0, .5, .08, .36, COLS.iron, 1.3); break;
-    case 'papers': B.part(px, py, pz, c, s, bp, 0, 1.12, .36, 0, 0, .36, .2, .26, COLS.white); break;
-    case 'loaf': B.part(px, py, pz, c, s, bp, 0, 1.1, .36, 0, 0, .56, .2, .26, COLS.canvas, .8); break;
+    case 'plank': P_(B, .28, 1.56, .1, 0, 0, .3, .07, 2.5, COLS.woodL); break;
+    case 'sack': P_(B, 0, 1.62, -.06, 0, 0, .62, .36, .44, COLS.canvas); break;
+    case 'cask': P_(R.Cy, 0, 1.22, -.36, 0, 0, .5, .62, .5, COLS.woodL); P_(R.Cy, 0, 1.22, -.36, 0, 0, .52, .08, .52, COLS.iron); break;
+    case 'buckets': P_(B, 0, 1.52, 0, 0, 0, 1.36, .05, .07, COLS.wood); P_(R.Cy, .62, .78, 0, 0, 0, .3, .34, .3, COLS.woodL); P_(R.Cy, -.62, .78, 0, 0, 0, .3, .34, .3, COLS.woodL); break;
+    case 'iron': P_(B, 0, 1.12, .42, 0, 0, .66, .08, .5, COLS.iron); P_(B, 0, 1.2, .42, 0, 0, .5, .08, .36, COLS.iron, 1.3); break;
+    case 'papers': P_(B, 0, 1.12, .36, 0, 0, .36, .2, .26, COLS.white); break;
+    case 'loaf': P_(B, 0, 1.1, .36, 0, 0, .56, .2, .26, COLS.canvas, .8); break;
   }
 }
 function drawWagon(a) {
@@ -1821,7 +1980,7 @@ const RT = { followers: [], unseen: 99, time: 0, mode: 'title', mission: null, h
 const AG = [];                             // every living figure in the city
 const BRK = [];                            // things that can be smashed
 const P = { dp: 0, dead: false, x: 231, z: -40, y: 0, h: -1.57, ph: 0, amp: 0, hp: 100, st: 100, stWait: 0, atk: 0, atkHit: false, wave: 0, fall: 0, down: 0, inv: 0, carry: null, speed: 0, rallyCd: 0, sc: 1, id: 0, kx: 0, kz: 0, reload: 0,
-  o: { top: K(0xe8dcc0), legs: K(0x4a5a78), skin: COLS.skin[0], hair: COLS.hair[1], hat: 2, hatC: K(0x9a3a2e), apron: K(0x7a5a38), scarf: K(0xa8263b), prop: 5 } };
+  o: { top: K(0xe8dcc0), legs: K(0x4a5a78), skin: COLS.skin[0], hair: COLS.hair[1], hat: 2, hatC: K(0x9a3a2e), apron: K(0x7a5a38), scarf: K(0xa8263b), prop: 5, stripe: K(0xe2d6ba) } };
 const CAM = { yaw: 1.57, dist: 11.5, cur: 11.5, pitch: 0, manual: 0, shake: 0, x: 240, y: 8, z: -40, mode: 'follow', odist: 130, oy: 0, otx: 0, oty: 0, otz: 0, lane: 0 };
 
 const hexes = a => a.map(K);
@@ -1837,21 +1996,21 @@ const PAL = {
 function outfit(type) {
   const skin = pick(COLS.skin), hair = pick(COLS.hair);
   switch (type) {
-    case 'woman': return { type, top: pick(PAL.dress), legs: pick(PAL.skirt), skin, hair, hat: rnd() < .85 ? 3 : 0, hatC: COLS.white, skirt: true, apron: rnd() < .7 ? COLS.white : null };
-    case 'bourgeois': return { type, top: pick(PAL.coat), legs: K(0xe6dcc6), skin, hair: rnd() < .5 ? COLS.white : hair, hat: 1, hatC: COLS.black };
+    case 'woman': return { type, top: pick(PAL.dress), legs: pick(PAL.skirt), skin, hair, hat: rnd() < .85 ? 3 : 0, hatC: COLS.white, skirt: true, apron: rnd() < .7 ? COLS.white : null, fichu: rnd() < .7 ? pick(hexes([0xf2ecdc, 0xe8dcc0, 0xd8c9a8, 0xc9b8a0])) : null };
+    case 'bourgeois': return { type, top: pick(PAL.coat), legs: K(0xe6dcc6), skin, hair: rnd() < .5 ? COLS.white : hair, hat: 1, hatC: COLS.black, coat: true, waist: pick(hexes([0xd9cfa0, 0xe6dcc6, 0x8a3a3a, 0xc9a0b0, 0x6a7a5a])) };
     case 'lady': { const c = pick(PAL.silk); return { type, top: c, legs: c, skin, hair: COLS.white, hat: 5, hatC: K(0xe6dcc6), skirt: true }; }
     case 'child': return { type, top: pick(PAL.shirt), legs: pick(PAL.trou), skin, hair, hat: rnd() < .4 ? 2 : 0, hatC: pick(PAL.hat), scale: rnd(.58, .7) };
     case 'priest': return { type, top: COLS.black, legs: COLS.black, skin, hair, hat: 5, hatC: COLS.black, skirt: true };
     case 'water': return { type, top: K(0x6a7a8a), legs: pick(PAL.trou), skin, hair, hat: 5, hatC: K(0x4a3a2a), prop: 9 };
     case 'crier': return { type, top: K(0x8a3a2a), legs: pick(PAL.trou), skin, hair, hat: 1, hatC: COLS.black, prop: 7 };
-    case 'guet': return { type, top: K(0x4a5a7a), legs: K(0x3a4250), skin, hair, hat: 1, hatC: COLS.black, prop: 3 };
-    case 'garde': return { type, top: K(0x24408e), legs: COLS.white, skin, hair, hat: 1, hatC: COLS.black, belt: 1, prop: 2, scarf: K(0xb02a3e) };
-    case 'cav': return { type, top: K(0x1f2a52), legs: K(0xd9cfa0), skin, hair, hat: 4, hatC: COLS.black, plume: COLS.red, prop: 6 };
-    case 'swiss': return { type, top: K(0xb8302e), legs: COLS.white, skin, hair, hat: 4, hatC: COLS.black, belt: 1, prop: 2, plume: COLS.white };
-    case 'clerk': return { type, top: K(0x4a5a3a), legs: K(0x3a3a30), skin, hair, hat: 1, hatC: COLS.black, prop: 8 };
-    case 'militia': return { type, top: pick(PAL.coat), legs: K(0xe6dcc6), skin, hair, hat: 1, hatC: COLS.black, prop: rnd() < .5 ? 2 : 1, cock: 2 };
-    case 'invalide': return { type, top: K(0x5a6a8e), legs: K(0x8a8478), skin, hair: COLS.white, hat: 1, hatC: COLS.black, prop: 8 };
-    default: return { type: 'artisan', top: pick(PAL.shirt), legs: pick(PAL.trou), skin, hair, hat: pick([2, 2, 5, 0, 1]), hatC: pick(PAL.hat), apron: rnd() < .3 ? K(0x7a5a38) : null };
+    case 'guet': return { type, top: K(0x4a5a7a), legs: K(0x3a4250), skin, hair, hat: 1, hatC: COLS.black, prop: 3 , coat: true, waist: K(0xd9cfa0) };
+    case 'garde': return { type, top: K(0x24408e), legs: COLS.white, skin, hair, hat: 1, hatC: COLS.black, belt: 1, prop: 2, scarf: K(0xb02a3e) , coat: true, waist: COLS.white };
+    case 'cav': return { type, top: K(0x1f2a52), legs: K(0xd9cfa0), skin, hair, hat: 4, hatC: COLS.black, plume: COLS.red, prop: 6 , coat: true, waist: K(0xd9cfa0) };
+    case 'swiss': return { type, top: K(0xb8302e), legs: COLS.white, skin, hair, hat: 4, hatC: COLS.black, belt: 1, prop: 2, plume: COLS.white , coat: true, waist: COLS.white };
+    case 'clerk': return { type, top: K(0x4a5a3a), legs: K(0x3a3a30), skin, hair, hat: 1, hatC: COLS.black, prop: 8 , coat: true, waist: K(0xd9cfa0) };
+    case 'militia': return { type, top: pick(PAL.coat), legs: K(0xe6dcc6), skin, hair, hat: 1, hatC: COLS.black, prop: rnd() < .5 ? 2 : 1, cock: 2 , coat: true, waist: COLS.white };
+    case 'invalide': return { type, top: K(0x5a6a8e), legs: K(0x8a8478), skin, hair: COLS.white, hat: 1, hatC: COLS.black, prop: 8 , coat: true, waist: K(0xd9cfa0) };
+    default: return { type: 'artisan', top: pick(PAL.shirt), legs: pick(PAL.trou), skin, hair, hat: pick([2, 2, 5, 0, 1]), hatC: pick(PAL.hat), apron: rnd() < .3 ? K(0x7a5a38) : null, stripe: rnd() < .35 ? pick(hexes([0xe2d6ba, 0xd9c9a3, 0xa8263b])) : null };
   }
 }
 // what each kind of armed man can do. nerve = how fast a crowd breaks his resolve (0 = never)
@@ -1979,8 +2138,10 @@ function updCiv(a, dt) {
   }
   if (a.fall > 0) a.fall = Math.max(0, a.fall - dt * 3);
   switch (a.state) {
-    case 'wander': if (followPath(a, a.spd, dt)) { a.state = 'idle'; a.t = rnd(2, 8); } break;
-    case 'idle': a.amp *= .85; a.t -= dt; if (a.fx !== undefined) face(a, a.fx, a.fz, dt); if (a.t <= 0) { if (a.fixed) a.t = 5; else civDest(a); } break;
+    case 'wander': if (followPath(a, a.spd, dt)) { a.state = 'idle'; a.t = rnd(2, 8); if (a.spd0) { a.spd = a.spd0; a.spd0 = 0; } tryChat(a); } break;
+    case 'idle': a.amp *= .85; a.t -= dt;
+      if (a.chat) { const b = a.chat; if (b.dead || b.chat !== a || b.state !== 'idle' || d2(a.x, a.z, b.x, b.z) > 16) { a.chat = null; a.fx = undefined; } else { a.fx = b.x; a.fz = b.z; } }
+      if (a.fx !== undefined) face(a, a.fx, a.fz, dt); if (a.t <= 0) { if (a.fixed) a.t = 5; else { if (a.chat) { a.chat = null; a.fx = undefined; } civDest(a); } } break;
     case 'flee': if (followPath(a, 6.4, dt)) a.t = Math.min(a.t, .4); a.t -= dt; if (a.t <= 0) { a.path = null; a.state = a.gx !== undefined ? 'gather' : 'idle'; a.t = rnd(1, 3); } break;
     case 'follow': updFollower(a, dt);
       if (G.day < 2 && !RT.mission) { a.zeal -= dt; if (a.zeal <= 0) { say(a, pick(['I have work to do.', 'My shift starts soon.', 'Another day, citizen.', 'The children are waiting.'])); const i = RT.followers.indexOf(a); if (i >= 0) RT.followers.splice(i, 1); dropFollower(a); } }
@@ -2012,6 +2173,7 @@ function endCrowd(list) { for (const a of list) if (!a.dead && !a.follow) { a.ke
 /* ---- soldiers ---- */
 function crowdNear(x, z, r) { let n = 0; const r2 = r * r; for (const f of RT.followers) if (d2(f.x, f.z, x, z) < r2) n++; return n; }
 function soldierFire(a) {
+  scarePigeons(a.x, a.z, 30);
   const U = a.u, sx = a.x + Math.sin(a.h) * 1.3, sz = a.z + Math.cos(a.h) * 1.3;
   FX.flash(sx, 1.5, sz); SFX.musket(a.dp > 28);
   let acc = U.shoot.acc; if (P.speed > 7.5) acc -= .32; else if (P.speed > 4) acc -= .12;
@@ -2126,7 +2288,7 @@ const POP = {
     let n = 30 * (h < 7.5 ? .65 : h < 19.5 ? 1 : h < 21.3 ? .75 : .38);
     if (d === 'Outside the Walls') n *= .3; else if (/Halles|Palais|Faubourg Saint-Antoine|Grève/.test(d)) n *= 1.25; else if (/Germain|Invalides|Northern/.test(d)) n *= .7;
     if (G.day >= 2) n *= 1.15;
-    return Math.round(Math.min(46, n * (RT.popK || 1)));
+    return Math.round(Math.min(46, n * (RT.popK || 1) * (R.gfx === 'low' ? .75 : 1)));
   },
   typeAt(x, z) {
     const d = districtAt(x, z), h = G.clock / 60, r = rnd(), night = h > 21;
@@ -2188,7 +2350,7 @@ function updateAgents(dt) {
       if (af && bf) continue;
       if (af) { b.x += ux * push * 2; b.z += uz * push * 2; } else if (bf) { a.x -= ux * push * 2; a.z -= uz * push * 2; } else { a.x -= ux * push; a.z -= uz * push; b.x += ux * push; b.z += uz * push; }
     }
-    const dx = a.x - P.x, dz = a.z - P.z, R = ra + .42, dd = dx * dx + dz * dz;
+    const dx = a.x - P.x, dz = a.z - P.z, R = ra + (P.mount ? .95 : .42), dd = dx * dx + dz * dz;
     if (dd < R * R && dd > 1e-6) {
       const d = Math.sqrt(dd), ov = R - d;
       if (a.fixed || a.kind === 'wagon' || a.mount) { P.x -= dx / d * ov; P.z -= dz / d * ov; } else { a.x += dx / d * ov * .8; a.z += dz / d * ov * .8; P.x -= dx / d * ov * .2; P.z -= dz / d * ov * .2; }
@@ -2256,12 +2418,12 @@ function playerStrike() {
 function playerShoot() {            // only once the Gardes have shared their cartridges
   const fx = Math.sin(P.h), fz = Math.cos(P.h); let tgt = null, bd = 1e9;
   for (const a of AG) { if (a.dead || a.kind !== 'sol' || !a.hostile || a.down > 0) continue; const dx = a.x - P.x, dz = a.z - P.z, d = hyp(dx, dz); if (d > 30 || (dx * fx + dz * fz) / (d || 1) < .8 || !NAV.los(P.x, P.z, a.x, a.z)) continue; if (d < bd) { bd = d; tgt = a; } }
-  G.ammo--; P.reload = 2.4; P.aimT = .3; FX.flash(P.x + fx * 1.3, 1.5, P.z + fz * 1.3); SFX.musket(); CAM.shake = .2;
+  scarePigeons(P.x, P.z, 30); G.ammo--; P.reload = 2.4; P.aimT = .3; FX.flash(P.x + fx * 1.3, 1.5, P.z + fz * 1.3); SFX.musket(); CAM.shake = .2;
   if (RT.shotHook && RT.shotHook()) return;
   if (tgt && rnd() < .8) hitSoldier(tgt, 5);
 }
 function playerRally() {
-  if (P.rallyCd > 0) return; P.rallyCd = 2.2; P.wave = .9; SFX.shout(); RT.pulse = { x: P.x, z: P.z, t: 0, r: rallyRadius() };
+  if (P.rallyCd > 0) return; P.rallyCd = 2.2; P.wave = .9; SFX.shout(); scarePigeons(P.x, P.z, 8); RT.pulse = { x: P.x, z: P.z, t: 0, r: rallyRadius() };
   if (RT.rallyHook && RT.rallyHook()) return;
   for (const a of AG) if (a.kind === 'sol' && a.unit === 'garde' && a.hostile && !a.dead && a.down <= 0 && a.dp < 15) {
     if (canDefect() && rnd() < defectChance()) defect(a); else { a.state = 'held'; a.t = 2.6; a.aim = false; say(a, pick(['…', 'Don’t make me do this.', 'Stand back, citizen!'])); }
@@ -2292,20 +2454,20 @@ function updatePlayer(dt) {
     if (mag > .05 && !RT.freeze) {
       const fx = -Math.sin(CAM.yaw), fz = -Math.cos(CAM.yaw), rx = Math.cos(CAM.yaw), rz = -Math.sin(CAM.yaw);
       const wx = fx * -my + rx * mx, wz = fz * -my + rz * mx, want = Math.atan2(wx, wz);
-      P.h += clamp(angDiff(P.h, want), -11 * dt, 11 * dt);
+      const rid = P.mount > 0, tr = rid ? 5 : 11; P.h += clamp(angDiff(P.h, want), -tr * dt, tr * dt);
       const sprint = IN.sprint && P.st > 1 && !P.carry && !RT.slow;
-      let sp = sprint ? 9.4 : 6.2; if (P.carry) sp = P.carrySpd || 4.4; if (RT.slow) sp = Math.min(sp, RT.slow); sp *= clamp(mag * 1.25, .35, 1);
-      if (sprint) { P.st = Math.max(0, P.st - 15 * dt); P.stWait = .7; }
+      let sp = rid ? (sprint ? 14 : 8.5) : sprint ? 9.4 : 6.2; if (P.carry) sp = P.carrySpd || 4.4; if (RT.slow) sp = Math.min(sp, RT.slow); sp *= clamp(mag * 1.25, .35, 1);
+      if (sprint) { P.st = Math.max(0, P.st - (rid ? 6 : 15) * dt); P.stWait = .7; }
       const k = Math.max(.2, Math.cos(angDiff(P.h, want))), stp = sp * dt * k;
       P.x += Math.sin(P.h) * stp; P.z += Math.cos(P.h) * stp; P.speed = sp * k; moving = true;
-      const before = Math.floor(P.ph / Math.PI); P.ph += stp * 2.4; if (Math.floor(P.ph / Math.PI) !== before) SFX.step(sprint);
+      const before = Math.floor(P.ph / Math.PI); P.ph += stp * 2.4; if (Math.floor(P.ph / Math.PI) !== before) { if (rid) SFX.hoof(); else SFX.step(sprint); }
       P.amp = lerp(P.amp, sprint ? 1 : .75, .25);
     } else { P.amp *= .8; P.speed = 0; }
     if (P.atk > 0) { P.atk += dt / .34; if (!P.atkHit && P.atk > .4) { P.atkHit = true; playerStrike(); } if (P.atk >= 1) P.atk = 0; }
   }
   if (!moving || !IN.sprint) { P.stWait -= dt; if (P.stWait <= 0) P.st = Math.min(100, P.st + 14 * dt); }
   P.regenWait = (P.regenWait || 0) - dt; if (P.regenWait <= 0 && P.hp < 100 && P.hp > 0) P.hp = Math.min(100, P.hp + 2.5 * dt);
-  const r = COL.resolve(P.x, P.z, .45); P.x = r.x; P.z = r.z; clampWorld(P);
+  const r = COL.resolve(P.x, P.z, P.mount ? .8 : .45); P.x = r.x; P.z = r.z; clampWorld(P);
   P.cock = G.cock; P.prop = G.flags.armed ? PROP.musket : G.weapon ? PROP.pike : PROP.club; P.aim = P.aimT > 0;
 }
 function updateCamera(dt) {
@@ -2330,7 +2492,7 @@ function updateCamera(dt) {
   let tx = P.x + sx * CAM.cur, tz = P.z + sz * CAM.cur, ty = Math.max(1.6, hgt);
   if (CAM.shake > 0) { CAM.shake -= dt; tx += rnd(-.25, .25) * CAM.shake * 3; ty += rnd(-.2, .2) * CAM.shake * 3; }
   const s = Math.min(1, dt * 12); CAM.x += (tx - CAM.x) * s; CAM.y += (ty - CAM.y) * s; CAM.z += (tz - CAM.z) * s;
-  R.cam.position.set(CAM.x, CAM.y, CAM.z); R.cam.lookAt(P.x, 1.75 + (1 - k) * .4 + LN * k * .9, P.z);
+  R.cam.position.set(CAM.x, CAM.y, CAM.z); R.cam.lookAt(P.x, 1.75 + (1 - k) * .4 + LN * k * .9 + (P.mount ? .8 : 0), P.z);
 }
 function snapCamera() { CAM.yaw = P.h + Math.PI; CAM.cur = CAM.dist; CAM.x = P.x + Math.sin(CAM.yaw) * CAM.dist; CAM.z = P.z + Math.cos(CAM.yaw) * CAM.dist; CAM.y = 6; }
 
@@ -2348,7 +2510,7 @@ const AURA_TIERS = [[0, 'A face in the crowd'], [15, 'Known on your street'], [3
 function newGame() {
   return {
     v: 1, day: 0, clock: 360, sous: 12, loaves: 0, flour: 0, family: 3, fed: false, aura: 10, hp: 100, x: 231, z: -40, h: 0,
-    cock: 0, weapon: 0, ammo: 0, pamphlet: 0, heat: 0, flags: {}, done: {}, gigs: {}, seen: {}, choice: {}, ended: false,
+    cock: 0, weapon: 0, ammo: 0, pamphlet: 0, heat: 0, flags: {}, done: {}, gigs: {}, seen: {}, choice: {}, ended: false, inv: {}, kid: { k: 0, with: [] }, part: {},
     st: { earn: { honest: 0, shadow: 0, street: 0 }, spentBread: 0, spentOther: 0, bought: 0, seized: 0, shared: 0, civHits: 0, solHits: 0, solDown: 0, defect: 0, lost: 0, peakCrowd: 0, peakAura: 10, rallied: [], arrests: 0, hides: 0, hungry: 0, acts: [], days: [], gigCount: 0 },
     snap: { honest: 0, shadow: 0, street: 0, spent: 0, aura: 10 }
   };
@@ -2413,6 +2575,7 @@ function addHeat(n, min) {
 }
 const HEAT_MSG = ['', 'The Watch is looking for you. Break their line of sight.', 'Soldiers called out! Lose them in the alleys.', 'Cavalry! Horses cannot follow into narrow streets.', 'Shoot on sight. Run.'];
 function crime(type, tier) {
+  RT.lastCrime = type;
   switch (type) {
     case 'hitCiv': addHeat(G.day >= 3 ? 1.2 : .7); break;
     case 'hitSol': addHeat(1, Math.min(4, tier || 1)); break;
@@ -2520,6 +2683,7 @@ function handleUiInput() {       // keyboard / pad while a card or dialogue is u
   if (RT.mode === 'dialog') { if (IN.digit) chooseLine(IN.digit - 1); else if (IN.take('act') || IN.take('strike')) nextLine(); }
   else if (RT.mode === 'card' && UI.cardBtns) { if (IN.digit && UI.cardBtns[IN.digit - 1]) UI.cardBtns[IN.digit - 1](); else if (IN.take('act') && UI.cardBtns.length === 1 && UI.cardBtns[0]) UI.cardBtns[0](); }
   else if (RT.mode === 'map') { if (IN.take('map') || IN.take('pause') || IN.take('act')) closeMap(); }
+  else if (RT.mode === 'view') { if (IN.take('act') || IN.take('pause') || IN.take('map') || IN.take('strike')) leaveTower(); }
 }
 
 /* ---- HUD ---- */
@@ -2637,7 +2801,7 @@ const MORNING = [
   [['Lucie, your sister', 'Madame Petit says there are soldiers camped on the Champ de Mars. Germans and Swiss — the King’s foreign regiments. Twenty thousand of them around Paris, she says.'], ['Marguerite', 'Soldiers do not lower the price of bread. Work first, my son.'], ['Marguerite', 'But go to the Palais-Royal this afternoon and hear what they are reading out. They say only Monsieur Necker stands between us and famine. I want to know what is coming.']],
   [['Marguerite', 'Sunday. No work at Dubois’s today — and Lebrun has put the loaf up to sixteen sous.'], ['Lucie', 'All Paris walks at the Palais-Royal on a Sunday. If there is news from Versailles, it comes there first.'], ['Marguerite', 'Go and listen. And find us bread however you can — the bargemen at the Port au Blé still unload on a Sunday.']],
   [['Lucie', 'Listen! Every bell in Paris. They rang the tocsin all night long.'], ['Marguerite', 'Bread is eighteen sous, if Lebrun has any left by noon. Dubois has shut the shop — every man is called to his district.'], ['Marguerite', 'They say the electors at the Hôtel de Ville are enrolling a citizens’ militia. Your father would have gone. Go — but come back.']],
-  [['Marguerite', 'Twenty sous, and the queue was round the corner before dawn. There is no work anywhere. I have nothing left to pawn.'], ['Lucie', 'They are shouting it in the street: to the Invalides, for muskets! The whole Faubourg is going.'], ['Marguerite', 'Then go with them. But be careful, my son. And bring bread — if there is bread to be had in Paris. Buy it early; by noon there will be none.']]
+  [['Marguerite', 'Twenty sous, and the queue was round the corner before dawn. There is no work anywhere. I have nothing left to pawn.'], ['Lucie', 'They are shouting it in the street: to the Invalides, for muskets! The whole Faubourg is going.'], ['Marguerite', 'They will all be at the Bastille before the day is out, and so will you — I know you. Go to the Invalides with them or not, as you please. But bring bread first: by noon there will be none.']]
 ];
 const QUEUE_TALK = [
   'The woman ahead of you has been here since four. “My man brings home twenty sous,” she says. “Two loaves is twenty-eight. You do the sum.”',
@@ -2669,7 +2833,7 @@ function homeMenu() {
   if (lf) h += '<p class="good">You have bread for the household.</p>'; else h += '<p class="bad">You have no bread. If you sleep now, the household goes hungry — and a household can only bear so much of that.</p>';
   if (!late && canSleep) h += '<p style="font-size:14px;color:var(--soft)">It is only ' + clockLabel().split(' · ')[1] + '. Ending the day now gives up whatever the rest of it might bring.</p>';
   const b = [];
-  b.push({ label: lf ? 'Bread on the table — sleep until morning' : 'Go to bed without bread', pri: !!lf, off: !canSleep, fn: () => { if (G.day === 4 && !G.flags.fallen && !G.flags.confirmSleep) { G.flags.confirmSleep = 1; toast('Something is happening at the Bastille. Sleep through it? Choose again to confirm.'); homeMenu(); return; } endDay(false); } });
+  b.push({ label: lf ? 'Bread on the table — sleep until morning' : 'Go to bed without bread', pri: !!lf, off: !canSleep, fn: () => { if (G.day === 4 && !G.flags.bastilleDone) { toast('Not today. The whole Faubourg is marching on the Bastille — Lucie will not let you sleep through it.', 'bad'); return; } endDay(false); } });
   b.push({ label: 'Rest an hour', fn: () => fadeDo('You sit an hour with your mother and sister.', () => { passTime(60); P.hp = 100; P.st = 100; if (RT.unseen > 3) clearHeat(); }) });
   b.push({ label: 'Back to the street' });
   card({ kick: 'Rue de Charonne · the Moreau attic', title: 'Home', html: h, buttons: b });
@@ -2788,7 +2952,8 @@ function updateHeat(dt) {
   RT.unseen += dt; const stars = heatStars();
   if (G.heat > 0 && !RT.heatLock && RT.unseen > 4) G.heat = Math.max(0, G.heat - dt * (NAV.isAlley(P.x, P.z) ? 1.7 : 1) / 9);
   if (stars !== RT.lastStars) {
-    if (stars < (RT.lastStars || 0)) { for (const a of AG) if (a.kind === 'sol' && a.hostile && (a.pursuer ? a.ptier : a.u.tier) > stars) retire(a); if (!stars) { toast('You have lost them.', 'good'); } }
+    if (stars < (RT.lastStars || 0)) { for (const a of AG) if (a.kind === 'sol' && a.hostile && (a.pursuer ? a.ptier : a.u.tier) > stars) retire(a); if (!stars) { toast('You have lost them.', 'good'); const seen = AG.filter(a => a.kind === 'civ' && a.dp < 24).length;
+      if (RT.lastCrime && RT.lastCrime !== 'hitCiv' && RT.lastCrime !== 'theft' && seen >= 3 && (G.gigs.escape || 0) < 2) { G.gigs.escape = (G.gigs.escape || 0) + 1; addAura(2, 'the street enjoyed watching you lose the Watch'); } } }
     RT.lastStars = stars;
   }
   if (!stars || RT.noSpawn) return;
@@ -2811,7 +2976,7 @@ function applyDay() {
   R.outerBridge.rotation.x = G.flags.chains ? 0 : -Math.PI / 2; R.mainBridge.rotation.x = G.flags.fallen ? 0 : -Math.PI / 2;
   W.dyn.outerGate.off = !!G.flags.chains; W.dyn.moatGate.off = !!G.flags.fallen; W.dyn.lazGate.off = !!G.flags.lazOpen || G.day >= 4;
   NAV.rebuild(150, -24, 166, 14); NAV.rebuild(-8, -162, 0, -148);
-  RT.fires.length = 0; RT.hazards.length = 0; RT.props = []; BRK.length = 0; RT.rallyHook = RT.koHook = RT.shotHook = null; RT.heatLock = false; RT.noSpawn = false; RT.clockStop = false; RT.slow = 0; RT.freeze = false; RT.popK = 1; RT.bakerCrowd = false;
+  RT.fires.length = 0; RT.hazards.length = 0; RT.props = []; BRK.length = 0; BRK.push(...CLUTTER); RT.rallyHook = RT.koHook = RT.shotHook = null; RT.heatLock = false; RT.noSpawn = false; RT.clockStop = false; RT.slow = 0; RT.freeze = false; RT.popK = 1; RT.bakerCrowd = false;
   hideMeter(); RT.mg = null; RT.prog = null;
 }
 function startDay(d, resume) {
@@ -2819,7 +2984,7 @@ function startDay(d, resume) {
   fadeDo('<b>' + D.dow + ' · ' + D.date + '</b>' + D.title, () => {
     if (!resume) { G.day = d; G.clock = 360; G.fed = false; G.gigs = {}; G.heat = 0; G.snap = { honest: G.st.earn.honest, shadow: G.st.earn.shadow, street: G.st.earn.street, spent: G.st.spentBread + G.st.spentOther, aura: G.aura }; P.hp = 100; G.x = LOC.spawn[0]; G.z = LOC.spawn[1]; G.h = 0; }
     P.hp = resume ? G.hp || 100 : 100; P.st = 100; P.carry = null; RT.mission = null; disperseCrowd(); for (const a of AG) a.dead = true; AG.length = 0; clearFixtures(); UI.says.forEach(s => s.el.remove()); UI.says.length = 0;
-    applyDay(); placeAt(G.x, G.z, G.h); CAM.mode = 'follow'; setSky(hour(), D.oc); updFixtures(); POP.fill(); UI.dirty = true; RT.lastDistrict = null; RT.warned = {};
+    applyDay(); resetStreet(); placeAt(G.x, G.z, G.h); CAM.mode = 'follow'; setSky(hour(), D.oc); updFixtures(); POP.fill(); UI.dirty = true; RT.lastDistrict = null; RT.warned = {};
     if (!resume) { save(); store.set(SAVE_KEY + '-day', JSON.stringify(G)); }
     if (d === 3) SFX.tocsin(5); else if (d === 4) SFX.roll();
     return () => { if (!resume && !G.flags['morn' + d]) { G.flags['morn' + d] = 1; const L = MORNING[d].slice(); if (G.family < 3) L.splice(1, 0, ['Lucie', G.family === 1 ? 'I am so tired, Jean-Baptiste. I only want to sleep.' : 'I am not hungry. Truly. Let Maman have mine.']); talk(L, () => { banner(D.title, D.dow + ', ' + D.date); if (d === 0 && !G.flags.howto) { G.flags.howto = 1; showHowTo(); } }); } else banner(D.title, D.dow + ', ' + D.date); };
@@ -2877,6 +3042,7 @@ function gameOver() {
     buttons: [{ label: 'Try this day again', pri: true, fn: () => { let s = null; try { s = JSON.parse(store.get(SAVE_KEY + '-day')); } catch (e) { } if (s) { G = s; G.ended = false; G.family = Math.max(1, G.family); startDay(G.day, true); G.flags['morn' + G.day] = 0; } else location.reload(); } }, { label: 'See the historical record', fn: () => showDebrief() }] });
 }
 function knockout() {
+  if (P.mount) dismount(true);
   if (RT.koHook && RT.koHook()) return;
   const m = RT.mission; if (m) failMission(null, true);
   const arrested = heatStars() > 0, lost = arrested ? Math.ceil(G.sous / 2) : Math.min(G.sous, 2);
@@ -2891,7 +3057,7 @@ function knockout() {
 function updateClock(dt) {
   if (RT.clockStop) return;
   const b = G.clock; G.clock += dt * 2; const h0 = b / 60, h1 = G.clock / 60;
-  if (h0 < 12 && h1 >= 12) { if (d2(P.x, P.z, W.noonGun[0], W.noonGun[2]) < 70 * 70) { SFX.musket(true); FX.flash(W.noonGun[0], 1.6, W.noonGun[2] - .6); if (d2(P.x, P.z, W.noonGun[0], W.noonGun[2]) < 30 * 30) toast('Noon: the little sun-cannon of the Palais-Royal goes off.'); } else SFX.bell(196, .08); }
+  if (h0 < 12 && h1 >= 12) { scarePigeons(W.noonGun[0], W.noonGun[2], 45); if (d2(P.x, P.z, W.noonGun[0], W.noonGun[2]) < 70 * 70) { SFX.musket(true); FX.flash(W.noonGun[0], 1.6, W.noonGun[2] - .6); if (d2(P.x, P.z, W.noonGun[0], W.noonGun[2]) < 30 * 30) toast('Noon: the little sun-cannon of the Palais-Royal goes off.'); } else SFX.bell(196, .08); }
   if (h0 < 18 && h1 >= 18) SFX.bell(165, .1);
   if (h0 < 21 && h1 >= 21 && !G.loaves && !G.flour) toast('Nine o’clock. Still no bread for the household.', 'bad');
   if (h0 < 22.5 && h1 >= 22.5) toast('Half past ten. The Watch clears the streets at midnight — get home.', '');
@@ -2954,6 +3120,7 @@ function drawDynamic(dt) {
   }
   // breakables
   for (const b of BRK) {
+    if (b.clutter) continue;
     if (!b.alive || d2(b.x, b.z, P.x, P.z) > 90 * 90) continue; b.shake = Math.max(0, b.shake - dt); const sx = b.shake ? rnd(-.07, .07) : 0;
     switch (b.kind) {
       case 'booth': B.w(b.x + sx, 1.25, b.z, b.yaw || 0, 0, 1.3, 2.5, 1.3, cBlue, .7); B.w(b.x + sx, 2.7, b.z, b.yaw || 0, 0, 1.6, .4, 1.6, cSlate); B.w(b.x + sx + 2.6, 1.05, b.z, b.yaw || 0, 0, 4.2, .2, .2, K(0xe8e2d0)); B.w(b.x + sx + 1.4, 1.05, b.z, b.yaw || 0, 0, .9, .22, .22, cRed, .7); break;
@@ -2961,7 +3128,7 @@ function drawDynamic(dt) {
       case 'door': B.w(b.x + sx, (b.dh || 2.6) / 2, b.z, b.yaw || 0, 0, b.dw || 1.6, b.dh || 2.6, .22, cWoodD); B.w(b.x + sx, (b.dh || 2.6) * .5, b.z, b.yaw || 0, 0, (b.dw || 1.6) + .1, .14, .28, cIron, 1.4); break;
       case 'gate': B.w(b.x + sx, 1.9, b.z, b.yaw || 0, 0, .3, 3.8, 9.6, cWoodD); B.w(b.x + sx, 1.2, b.z, b.yaw || 0, 0, .4, .2, 9.7, cIron, 1.4); B.w(b.x + sx, 2.8, b.z, b.yaw || 0, 0, .4, .2, 9.7, cIron, 1.4); break;
     }
-    if (b.hp < b.max) { R.D.flatAt(b.x, .2, b.z, b.r + .5, cGold); }
+    if (b.hp < b.max && !b.clutter) { R.D.flatAt(b.x, .2, b.z, b.r + .5, cGold); }
   }
   // loose mission props
   for (const p of RT.props) {
@@ -2986,7 +3153,7 @@ function drawDynamic(dt) {
     const z = RT.hazards[i]; z.t -= dt; const k = 1 - z.t / z.T;
     R.D.flatAt(z.x, .22, z.z, z.r, cRed, .5 + k); R.Ring.flatAt(z.x, .23, z.z, z.r * (1.15 - k * .15), cRed);
     if (z.t <= 0) {
-      RT.hazards.splice(i, 1); FX.dust(z.x, z.z, z.big ? 10 : 5); if (z.big) { SFX.cannon(); FX.chips(z.x, .5, z.z, 10, 0x9a9488); CAM.shake = .4; } else SFX.musket(d2(z.x, z.z, P.x, P.z) > 400);
+      RT.hazards.splice(i, 1); scarePigeons(z.x, z.z, z.big ? 40 : 25); FX.dust(z.x, z.z, z.big ? 10 : 5); if (z.big) { SFX.cannon(); FX.chips(z.x, .5, z.z, 10, 0x9a9488); CAM.shake = .4; } else SFX.musket(d2(z.x, z.z, P.x, P.z) > 400);
       if (d2(z.x, z.z, P.x, P.z) < z.r * z.r) hurtPlayer(z.dmg, z.x + rnd(-1, 1), z.z - 2, !!z.big);
       for (const a of RT.followers) if (a.kind === 'civ' && d2(z.x, z.z, a.x, a.z) < z.r * z.r && rnd() < (z.big ? .7 : .35)) woundFollower(a);
       if (RT.hazardCrowd) for (const a of RT.hazardCrowd) if (!a.dead && a.down <= 0 && d2(z.x, z.z, a.x, a.z) < z.r * z.r && rnd() < .3) { a.down = 999; a.fall = .01; a.ttl = 40; a.cheer = false; RT.fallen = (RT.fallen || 0) + 1; }
@@ -3035,6 +3202,407 @@ function drawRats() {
 }
 function hazard(x, z, r, T, dmg, big) { RT.hazards.push({ x, z, r, t: T, T, dmg, big }); }
 
+/* ============ STREET LIFE YOU CAN TOUCH ============
+   Smashable clutter, horses for hire, pamphleteers, royal notices to tear down, and neighbours who need
+   a hand. All of it gives a player without a job something better to do than hit people. */
+const CLUTTER = [], POSTERS = [], LIVERY = [];
+const cCrate = K(C.woodL), cBarrel = K(C.wood), cHoop = K(C.iron), cPaper = K(0xece4cc), cInk = K(0x2a2420), cRoyal = K(0x24408e), cApple = K(0xb0302a);
+
+/* ---- clutter: colliders are added after the nav grid is built, so a crate never closes a lane to the AI ---- */
+function clutterBroken(b) {
+  b.ccol.off = true;
+  if (b.kind === 'barrel') for (let i = 0; i < 12; i++) FX.spawn(b.x, .6, b.z, rnd(-2, 2), rnd(1, 3), rnd(-2, 2), rnd(.5, .9), rnd(.2, .35), 0, .45, .08, .12, .9, false, -10);
+  if (rnd() < (b.kind === 'crate' ? .14 : .07)) addSous(1, 'street', 'a forgotten sou in the straw');
+  if (G.day < 3 && RT.time > (RT.vandalT || 0)) {
+    const w = AG.find(a => a.kind === 'sol' && !a.ally && !a.hostile && a.down <= 0 && a.dp < 16 && NAV.los(a.x, a.z, P.x, P.z));
+    if (w) { RT.vandalT = RT.time + 25; say(w, pick(['Oi! That belongs to someone!', 'Vandal! Stop there!'])); RT.lastCrime = 'vandal'; addHeat(.6, 1); }
+  }
+}
+function setupStreet() {
+  for (const c of W.clutter) {
+    const big = c[2] === 'cart', hp = big ? 4 : c[2] === 'barrel' ? 3 : 2;
+    CLUTTER.push({ x: c[0], z: c[1], kind: c[2], yaw: c[3], r: big ? .95 : .55, hp, max: hp, alive: true, shake: 0, clutter: true,
+      label: 'Smash the ' + (big ? 'handcart' : c[2]), ccol: COL.circ(c[0], c[1], big ? .9 : .5, 1.1, true), onBreak: clutterBroken });
+  }
+  for (const p of W.posters) POSTERS.push({ x: p[0], z: p[1], nx: p[2], nz: p[3], torn: false });
+  // horses for hire at the livery posts on the main streets
+  for (const L of [[206, 22, 'Faubourg'], [-58, 21, 'Saint-Honoré'], [-224, -95, 'the boulevards'], [-238, 147, 'the Left Bank'], [44, 104, 'the Grève']]) {
+    const q = NAV.nearestFree(L[0], L[1]); if (!q) continue;
+    const lv = { x: q[0], z: q[1], name: L[2], col: 1 + LIVERY.length % 4 };
+    lv.fix = fixture(q[0], q[1], 0, () => mkAgent('horse', q[0], q[1], {}, { mount: lv.col, nohit: true, post: true }));
+    LIVERY.push(lv);
+    poi({ x: q[0], z: q[1], r: 3, mk: 'shop', map: 'Horses for hire', show: () => !P.mount && !!lv.fix.a, label: () => (!RT.mission && !P.mount && lv.fix.a && !lv.fix.a.dead) ? (G.day >= 3 ? 'Take a militia horse' : 'Hire a horse — 2 sous') : null, use: () => hireHorse(lv) });
+  }
+  // more pamphleteers on the busy corners
+  for (const p of [[-38, 98, 0], [44, 56, 3.1], [-112, -24, 1.57], [262, 26, 3.1], [12, -84, 0]]) {
+    const q = NAV.nearestFree(p[0], p[1]); if (!q) continue;
+    fixture(q[0], q[1], p[2], () => mkCiv('crier', q[0], q[1], { state: 'idle', t: 9, crier: true }), () => hour() > 7 && hour() < 21);
+    pamphPOI(q[0], q[1]);
+  }
+  for (const p of [[-127, -14.5], [-2, -24], [224.5, 10.5]]) pamphPOI(p[0], p[1]);
+  // things whose position changes: my horse, the nearest notice, a neighbour waving
+  RT.dynPOI = {
+    horse: poi({ x: 0, z: 0, r: 2.6, label: () => (!P.mount && RT.myHorse && !RT.myHorse.dead && !RT.mission) ? 'Get back on your horse' : null, use: () => mount(RT.myHorse) }),
+    poster: poi({ x: 0, z: 0, r: 2.4, label: () => RT.nearPoster && !RT.mission ? 'Tear down the royal notice' : null, use: tearPoster }),
+    fav: poi({ x: 0, z: 0, r: 2.7, h: 3.4, mk: 'gig', map: 'Someone needs a hand', show: () => !!RT.fav, label: () => RT.fav && !RT.mission ? 'Ask what is wrong' : null, use: startFavour })
+  };
+}
+function resetStreet() {
+  for (const b of CLUTTER) { b.alive = true; b.hp = b.max; b.ccol.off = false; BRK.push(b); }
+  for (const p of POSTERS) p.torn = false;
+  RT.fav = null; RT.favT = 20; RT.myHorse = null; P.mount = 0;
+}
+
+/* ---- horses ---- */
+function hireHorse(lv) {
+  const a = lv.fix.a; if (!a || a.dead) return;
+  if (G.day >= 3) { talk([['A militia sergeant', 'Take him, citizen — the district needs men who can carry a message across Paris fast.']], () => mount(a, lv)); return; }
+  talk([['The livery man', 'Two sous for the day, and bring him back with four legs.', [
+    { t: 'Hire the horse (2 sous)', sub: G.sous < 2 ? 'You have not got 2 sous.' : 'Faster across Paris. E to get down.', off: G.sous < 2, fn: () => { addSous(-2, 'other'); mount(a, lv); } },
+    { t: 'Just take it', sub: 'He is a working man. The street will not like it.', fn: () => { addAura(-4, 'you stole a working man’s horse'); RT.lastCrime = 'theft'; addHeat(1, 1); deed('Stole a horse from a livery'); mount(a, lv); } },
+    { t: 'Not today' }]]]);
+}
+function mount(a, lv) {
+  if (!a || a.dead) return;
+  P.mount = a.mount; a.dead = true; if (lv) lv.fix.cd = 1e9; if (a === RT.myHorse) RT.myHorse = null;
+  P.x = a.x; P.z = a.z; SFX.hoof(); toast('In the saddle. ' + keyName('act') + ' to get down. No fighting on horseback.', '', 'horse');
+}
+function dismount(silent) {
+  if (!P.mount) return;
+  const side = NAV.nearestFree(P.x + Math.cos(P.h) * 1.4, P.z - Math.sin(P.h) * 1.4) || [P.x, P.z];
+  RT.myHorse = mkAgent('horse', P.x, P.z, {}, { mount: P.mount, nohit: true, keep: true, h: P.h });
+  P.mount = 0; P.x = side[0]; P.z = side[1]; if (!silent) SFX.hoof();
+}
+function drawHorse(a) {
+  const B = R.B, c = Math.cos(a.h), s = Math.sin(a.h), px = a.x, pz = a.z, hc = COLS.horse[(a.mount || 1) - 1], gr = Math.sin(RT.time * .7 + a.id) * .12;
+  B.part(px, 0, pz, c, s, 0, 0, 1.12, 0, 0, 0, .52, .6, 1.75, hc); B.part(px, 0, pz, c, s, 0, 0, 1.3, .78, .9 + gr, .38, .28, .78, .32, hc);
+  B.part(px, 0, pz, c, s, 0, 0, 1.3, .78, 1.5 + gr, .82, .24, .27, .56, hc, .9); B.part(px, 0, pz, c, s, 0, 0, 1.34, -.86, -.5, -.3, .1, .6, .1, COLS.black);
+  for (const l of [[.19, .62], [-.19, .62], [.19, -.62], [-.19, -.62]]) B.part(px, 0, pz, c, s, 0, l[0], .9, l[1], 0, -.45, .14, .9, .15, hc, .85);
+  B.part(px, 0, pz, c, s, 0, 0, 1.45, -.05, 0, 0, .58, .1, .74, cSaddle);
+  if (a.post) { B.w(px + Math.cos(a.h) * 1.1, .7, pz - Math.sin(a.h) * 1.1, 0, 0, .16, 1.4, .16, COLS.wood); }
+  R.D.flatAt(px, .16, pz, 1.05, COLS.black);
+}
+
+/* ---- pamphleteers ---- */
+const PROPAGANDA = [
+  ['What is the Third Estate? Everything! What has it been? Nothing!', 'The Assembly speaks for twenty-five million Frenchmen!', 'Read Sieyès! One sou!', 'Who pays the taxes? You do! Who pays none? Read it here!'],
+  ['Twenty thousand foreign soldiers around Paris — why?', 'The Assembly begs the King: send the troops away!', 'Necker is our only friend at Versailles!', 'Bread first, then a constitution!'],
+  ['NECKER DISMISSED! To arms!', 'They mean to starve Paris and shoot the Assembly!', 'Green for hope — take a cockade!', 'Citizens, close the theatres! Paris is in mourning!'],
+  ['Every district its militia! Every citizen his pike!', 'The hoarders have grain — the people have none!', 'Blue and red, the colours of Paris!', 'Find arms where you can!'],
+  ['The powder is in the Bastille!', 'Thirty thousand muskets at the Invalides!', 'Paris is in arms! Vive la Nation!', 'Down with the Bastille!']
+];
+const TAKE_IT = ['Bless you, citizen.', 'I will read it to my husband.', 'The Third Estate is everything!', 'Give me two — one for my brother.', 'Vive le Tiers!', 'About time someone said it.'];
+const NO_THANKS = ['Keep your scribblings.', 'Not in the street, young man!', 'I do not read that sort of thing.', 'Move along.'];
+function pamphPOI(x, z) {
+  poi({ x, z, r: 2.6, label: () => RT.mission || !AG.some(a => a.crier && !a.dead && d2(a.x, a.z, x, z) < 9) ? null : !G.gigs.pamph ? 'Help the pamphleteer' : 'Buy a pamphlet — 1 sou', use: () => {
+    talk([['A pamphleteer', pick(PROPAGANDA[G.day]) + ' …You there! Two hands and a loud voice — want to help spread the word?', [
+      { t: 'Hand out pamphlets', sub: G.gigs.pamph ? 'You have done your share today.' : 'Put a sheet in eight hands. Aura and a few sous.', off: !!G.gigs.pamph, fn: pamphMission },
+      { t: 'Buy one (1 sou)', sub: G.sous < 1 ? 'No money.' : 'Read it aloud at the Faubourg fountain.', off: G.sous < 1, fn: () => { addSous(-1, 'other'); G.pamphlet++; toast('A pamphlet. Read it aloud to your neighbours at the fountain.'); } },
+      { t: 'Not now' }]]]);
+  } });
+}
+function pamphMission() {
+  startMission({ id: 'pamph', title: 'Pamphlets for the Street', steps: [
+    { obj: 'Hand pamphlets to passers-by (0/8) — walk up to people', enter: m => { m.n = 0; m.given = new Set(); P.carry = 'papers'; P.carrySpd = 6.2; },
+      tick: m => {
+        if (!RT.stepPOI || !RT.stepPOI.who || RT.stepPOI.who.dead || RT.stepPOI.who.dp > 2.8) {
+          RT.stepPOI = null; let best = null, bd = 2.6;
+          for (const a of AG) if (a.kind === 'civ' && !a.follow && !a.scripted && !a.crier && a.down <= 0 && !m.given.has(a.id) && a.dp < bd) { bd = a.dp; best = a; }
+          if (best) RT.stepPOI = { x: best.x, z: best.z, r: 3, who: best, label: 'Hand a pamphlet over', use: () => {
+            const a = best; RT.stepPOI = null; m.given.add(a.id); a.fx = P.x; a.fz = P.z; if (!a.fixed) { a.state = 'idle'; a.t = 2; a.path = null; }
+            const posh = a.o.type === 'bourgeois' || a.o.type === 'lady' || a.o.type === 'priest';
+            if (posh && rnd() < .6) { say(a, pick(NO_THANKS)); return; }
+            m.n++; say(a, pick(TAKE_IT)); SFX.page(); setObjective('Hand pamphlets to passers-by (' + m.n + '/8)');
+            if (G.day < 2 && !m.warned) { const w = AG.find(s => s.kind === 'sol' && !s.ally && !s.hostile && s.down <= 0 && s.dp < 14 && NAV.los(s.x, s.z, P.x, P.z)); if (w) { m.warned = true; say(w, 'Seditious papers! Give me those!'); RT.lastCrime = 'papers'; addHeat(1, 1); } }
+          } };
+        } else { RT.stepPOI.x = RT.stepPOI.who.x; RT.stepPOI.z = RT.stepPOI.who.z; }
+        return m.n >= 8;
+      }, exit: () => { RT.stepPOI = null; P.carry = null; } }
+  ], onDone: () => { G.gigs.pamph = 1; passTime(40); addSous(3, 'street', 'the printer’s pennies'); addAura(6, 'the news is in eight more hands'); G.pamphlet++; deed('Handed out pamphlets in the street'); save(); } });
+}
+function updPamphleteers(dt) {
+  for (const a of AG) {
+    if (!a.crier || a.dead || a.dp > 30) continue;
+    a.shoutT = (a.shoutT === undefined ? rnd(1, 5) : a.shoutT) - dt;
+    if (a.shoutT <= 0) { a.shoutT = rnd(6, 10); say(a, pick(G.flags.fallen ? BARKS_WON : PROPAGANDA[G.day]), 4); a.wave = 1.2; if (a.dp < 18) SFX.shout(); }
+  }
+}
+
+/* ---- royal notices pasted on the walls ---- */
+function tearPoster() {
+  const p = RT.nearPoster; if (!p || p.torn) return;
+  p.torn = true; SFX.page(); FX.chips(p.x, 2.2, p.z, 8, 0xece4cc); G.gigs.posters = (G.gigs.posters || 0) + 1;
+  if (G.gigs.posters <= 4) { addAura(2, 'the King’s notice comes down'); if (G.gigs.posters === 1) deed('Tore down royal notices'); } else toast('Another notice in the gutter.');
+  const fans = AG.filter(a => a.kind === 'civ' && !a.follow && a.dp < 12 && a.down <= 0); if (fans.length) say(pick(fans), pick(['Bravo!', 'Ha! Paper kings!', 'Good riddance.']));
+  if (G.day < 3) { const w = AG.find(a => a.kind === 'sol' && !a.ally && !a.hostile && a.down <= 0 && a.dp < 18 && NAV.los(a.x, a.z, P.x, P.z)); if (w) { say(w, 'Defacing the King’s notices! Stop!'); RT.lastCrime = 'poster'; addHeat(1, 1); } }
+}
+
+/* ---- neighbours who need a hand ---- */
+const CALLS = ['Citizen! A moment, please!', 'You there — could you help me?', 'Monsieur! Please!'];
+function pickFavour() {
+  if (RT.fav || RT.mission || (G.gigs.favours || 0) >= 7 || hour() < 7 || hour() > 21 || G.flags.atBastille) return;
+  const c = AG.filter(a => a.kind === 'civ' && a.amb && !a.follow && !a.scripted && !a.fixed && a.down <= 0 && a.dp > 9 && a.dp < 32 && (a.state === 'idle' || a.state === 'wander') && /woman|artisan|bourgeois/.test(a.o.type));
+  if (!c.length) return;
+  const a = pick(c), w = a.o.type === 'woman';
+  const t = pick(w ? (G.day < 3 ? ['sack', 'child', 'apples', 'hassle', 'hassle'] : ['sack', 'child', 'apples']) : ['sack', 'apples']);
+  a.favour = t; a.keep = true; a.state = 'idle'; a.t = 1e9; a.path = null; a.want = null; a.favT = 100; RT.fav = a;
+}
+function releaseGiver(a, line) { a.favour = null; a.keep = false; a.mis = false; a.scripted = false; a.amb = true; a.fx = undefined; a.gx = undefined; a.state = 'idle'; a.t = rnd(2, 5); if (line) say(a, line); }
+function favourDone(a, aura, why, sous) {
+  G.gigs.favours = (G.gigs.favours || 0) + 1; G.st.favours = (G.st.favours || 0) + 1; passTime(10);
+  addAura(aura, why); if (sous) addSous(sous, 'honest', 'a thank-you');
+  if (G.gigs.favours === 1) deed('Helped neighbours with small favours');
+  releaseGiver(a, pick(['God bless you, citizen.', 'Marguerite raised a good son.', 'I will remember this.', 'Merci, merci!'])); save();
+}
+function startFavour() {
+  const a = RT.fav; if (!a || a.dead) { RT.fav = null; return; }
+  RT.fav = null; a.mis = true; a.fx = P.x; a.fz = P.z;
+  const who = a.o.type === 'woman' ? 'A neighbour' : 'A journeyman', fail = () => releaseGiver(a, 'Never mind, then.');
+  switch (a.favour) {
+    case 'sack': {
+      const dest = NAV.randomNear(a.x, a.z, 14, 28) || [a.x + 8, a.z];
+      startMission({ id: 'favour', title: 'A Neighbour’s Load', steps: [
+        ST_.say([[who, pick(['My back is not what it was. Could you carry this sack of charcoal to my door? Just along there.', 'The carter left my flour in the street. Would you bring it up to my door?'])]]),
+        ST_.run(() => { a.scripted = true; a.state = 'gather'; a.gx = dest[0] + 1.2; a.gz = dest[1]; a.fx = dest[0]; a.fz = dest[1]; }),
+        ST_.carry('Carry the sack to the door', [a.x, a.z], dest, 1, 'sack', { spd: 4.6 })
+      ], onDone: () => favourDone(a, 2, 'you carried a neighbour’s load', 1), onFail: fail });
+      break;
+    }
+    case 'child': {
+      const p = NAV.randomNear(a.x, a.z, 22, 40) || [a.x + 20, a.z], kid = mis(mkNpc('A lost child', p[0], p[1], rnd(TAU), outfit('child')));
+      kid.noFace = true; kid.fix = null;
+      startMission({ id: 'favour', title: 'The Lost Child', steps: [
+        ST_.say([['A frantic mother', 'My little Pierre! He was here a moment ago… He wanders off after the horses. Please, help me find him!']]),
+        { obj: 'Find the lost child (look for the small boy)', mark: () => [kid.x, kid.z, 1.8], tick: () => kid.dp < 2.8 },
+        ST_.run(() => { kid.escort = true; kid.espd = 4.4; say(kid, 'I only wanted to see the horses…'); }),
+        { obj: 'Bring the child back to his mother', mark: () => [a.x, a.z, 2.2], tick: () => d2(kid.x, kid.z, a.x, a.z) < 12 && near([a.x, a.z], 4.5) }
+      ], onDone: () => { kid.dead = true; favourDone(a, 3, 'you brought a lost child home'); }, onFail: () => { kid.dead = true; fail(); } });
+      break;
+    }
+    case 'apples': {
+      const pts = []; for (let i = 0; i < 4; i++) { const q = NAV.randomNear(a.x, a.z, 2.5, 7); if (q) pts.push({ kind: 'apple', x: q[0], z: q[1] }); }
+      startMission({ id: 'favour', title: 'Spilled Apples', steps: [
+        ST_.say([[who, 'Oh, my basket! A cart caught it — my apples are all over the street. Help me, before the urchins have them!']]),
+        { obj: 'Gather the spilled apples (0/' + pts.length + ')', enter: m => { m.left = pts.slice(); RT.props.push(...pts); }, mark: m => m.left && m.left[0] ? [m.left[0].x, m.left[0].z, 1.2] : null,
+          tick: m => { for (const q of m.left) if (near([q.x, q.z], 1.5)) { m.left.splice(m.left.indexOf(q), 1); RT.props.splice(RT.props.indexOf(q), 1); SFX.coin(); setObjective('Gather the spilled apples (' + (pts.length - m.left.length) + '/' + pts.length + ')'); break; } return !m.left.length; } }
+      ], onDone: () => favourDone(a, 2, 'you saved a market woman’s apples', 1), onFail: fail });
+      break;
+    }
+    case 'hassle': {
+      const g = mis(mkSol('guet', a.x + 1.5, a.z + .9, { state: 'held', t: 1e9, ally: true })); g.h = Math.atan2(a.x - g.x, a.z - g.z); a.fx = g.x; a.fz = g.z;
+      const strong = G.aura >= 15 || G.day >= 2;
+      talk([['A man of the Watch', 'No licence, no stall! Pack it up, woman, or I take the lot to the Châtelet.'], ['A street seller', 'Eleven years I have sold here! Citizen — say something to him!', [
+        { t: 'Speak up for her', sub: strong ? 'Calmly. The street knows you.' : 'He does not know you yet (Aura 15 helps).', fn: () => {
+          if (strong) { say(g, pick(['Hm. Mind she is gone by dark.', 'Fine. I have better things to do.'])); retire(g); favourDone(a, 3, 'you stood up for a street seller'); }
+          else { say(g, 'And who are you? Move along, joiner.'); setTimeout(() => retire(g), 2500); releaseGiver(a, 'He will be back tomorrow…'); } } },
+        { t: 'Call the street to jeer him off', sub: 'He will go. The Watch will remember your face.', fn: () => {
+          const jeer = spawnCrowd(6, a.x, a.z, 5, { fx: g.x, fz: g.z }); jeer.forEach(j => { j.cheer = true; j.ttl = 25; }); SFX.cheer(.8);
+          say(g, 'Bah! Rabble!'); retire(g); if (G.day < 3) { RT.lastCrime = 'jeer'; addHeat(1, 1); } favourDone(a, 4, 'the street ran the Watch off');
+          setTimeout(() => endCrowd(jeer), 6000); } },
+        { t: 'Walk away', fn: () => { retire(g); releaseGiver(a, 'I see. Thank you for nothing.'); } }]]]);
+      break;
+    }
+    default: fail();
+  }
+}
+
+/* ---- every frame ---- */
+function updStreet(dt) {
+  if (P.mount && (P.carry || P.down > 0)) dismount(true);
+  updPamphleteers(dt);
+  // favours: someone waves you over now and then
+  RT.favT = (RT.favT === undefined ? 20 : RT.favT) - dt;
+  if (RT.favT <= 0) { RT.favT = rnd(18, 32); pickFavour(); }
+  const f = RT.fav;
+  if (f) {
+    if (f.dead || f.dp > 70 || (f.favT -= dt) <= 0) { if (!f.dead) releaseGiver(f); RT.fav = null; }
+    else { RT.dynPOI.fav.x = f.x; RT.dynPOI.fav.z = f.z; f.fx = P.x; f.fz = P.z; if (!f.called && f.dp < 22) { f.called = true; say(f, pick(CALLS)); } if (Math.random() < dt * .5) f.wave = 1; }
+  }
+  // the nearest notice still on a wall
+  let np = null, nd = 64; for (const p of POSTERS) { if (p.torn) continue; const d = d2(p.x, p.z, P.x, P.z); if (d < nd) { nd = d; np = p; } }
+  RT.nearPoster = np; if (np) { RT.dynPOI.poster.x = np.x; RT.dynPOI.poster.z = np.z; }
+  if (RT.myHorse && !RT.myHorse.dead) { RT.dynPOI.horse.x = RT.myHorse.x; RT.dynPOI.horse.z = RT.myHorse.z; }
+}
+function drawStreet(dt) {
+  const B = R.B, t = RT.time;
+  for (const b of CLUTTER) {
+    const dd = d2(b.x, b.z, P.x, P.z); if (dd > 80 * 80) continue;
+    if (!b.alive) { B.w(b.x + .2, .05, b.z, b.yaw + .7, 0, .9, .06, .2, cCrate, .8); B.w(b.x - .2, .05, b.z + .2, b.yaw - .4, 0, .7, .06, .2, cCrate, .7); continue; }
+    b.shake = Math.max(0, b.shake - dt); const x = b.x + (b.shake ? rnd(-.06, .06) : 0);
+    if (b.kind === 'crate') { B.w(x, .4, b.z, b.yaw, 0, .8, .8, .8, cCrate); B.w(x, .82, b.z, b.yaw, 0, .84, .05, .84, cCrate, .8); }
+    else if (b.kind === 'barrel') { R.Cy.w(x, .5, b.z, 0, 0, .72, 1, .72, cBarrel); R.Cy.w(x, .78, b.z, 0, 0, .75, .07, .75, cHoop); R.Cy.w(x, .22, b.z, 0, 0, .75, .07, .75, cHoop); }
+    else { B.w(x, .62, b.z, b.yaw, 0, 1.2, .14, 1.9, cCrate); B.w(x, .78, b.z, b.yaw, 0, 1.2, .3, .08, cCrate, .85);
+      R.Wh.w(x + Math.cos(b.yaw) * .66, .45, b.z - Math.sin(b.yaw) * .66, b.yaw, 0, .1, .9, .9, cBarrel, .8); R.Wh.w(x - Math.cos(b.yaw) * .66, .45, b.z + Math.sin(b.yaw) * .66, b.yaw, 0, .1, .9, .9, cBarrel, .8);
+      B.w(x + Math.sin(b.yaw) * 1.4, .55, b.z + Math.cos(b.yaw) * 1.4, b.yaw, .35, .9, .06, .9, cBarrel, .8); }
+  }
+  for (const p of POSTERS) {
+    if (d2(p.x, p.z, P.x, P.z) > 70 * 70) continue; const yaw = Math.atan2(p.nx, p.nz);
+    if (p.torn) { B.w(p.x, 2.78, p.z, yaw, 0, .9, .14, .02, cPaper, .8); continue; }
+    B.w(p.x, 2.3, p.z, yaw, 0, .9, 1.15, .02, cPaper); B.w(p.x + p.nx * .012, 2.72, p.z + p.nz * .012, yaw, 0, .5, .12, .02, cRoyal);
+    for (let i = 0; i < 4; i++) B.w(p.x + p.nx * .012, 2.45 - i * .18, p.z + p.nz * .012, yaw, 0, .66, .04, .02, cInk);
+  }
+  for (const q of RT.props) if (q.kind === 'apple') { B.w(q.x, .12, q.z, 0, 0, .24, .22, .24, cApple); R.Ring.flatAt(q.x, .18, q.z, .6, cGold, .6 + Math.sin(t * 6) * .2); }
+}
+/* ============ SMALL LIFE: pigeons, chimney smoke, neighbours chatting, old folk on doorsteps ============
+   All of it is cheap: a handful of instanced boxes, a few particles, a little arithmetic per frame. */
+
+/* ---- pigeons ---- */
+const FLOCKS = [];
+const cPigeon = [K(0x7d8594), K(0x737b88), K(0x8a909a), K(0x6e6a66), K(0xd8d4cc)], cPigeonWing = K(0x8f96a2), cPigeonNeck = K(0x4f7266), cPigeonHead = K(0x5d6470), cPigeonTail = K(0x4a4f58);
+let _flockT = 2, _cooT = 6;
+function pigeonHours() { const h = hour(); return h > 6 && h < 20.8; }
+function spawnFlock() {
+  const p = NAV.randomNear(P.x, P.z, 14, 40, true); if (!p || noGo(p[0], p[1]) || !insideWalls(p[0], p[1])) return;
+  const n = rndi(5, 11), F = { x: p[0], z: p[1], state: 'ground', birds: [] };
+  for (let i = 0; i < n; i++) {
+    const s = NAV.randomNear(p[0], p[1], .3, 2.4) || p, a = rnd(TAU), r = rnd(6, 11);
+    F.birds.push({ x: s[0] + Math.cos(a) * r, y: rnd(6, 9), z: s[1] + Math.sin(a) * r, tx: s[0], tz: s[1], h: rnd(TAU), vx: 0, vy: 0, vz: 0, ph: rnd(TAU),
+      mode: 'land', t: rnd(.6, 2.5), peck: 0, col: rnd() < .08 ? cPigeon[4] : pick(cPigeon.slice(0, 4)), sc: rnd(.9, 1.1), delay: 0 });
+  }
+  FLOCKS.push(F);
+}
+function flush(F, fx, fz) {
+  if (F.state === 'fly') return; F.state = 'fly'; F.t = 0;
+  for (const b of F.birds) {
+    let a = Math.atan2(b.x - fx, b.z - fz) + rnd(-.7, .7); if (!isFinite(a)) a = rnd(TAU);
+    const sp = rnd(6, 9); b.mode = 'fly'; b.vx = Math.sin(a) * sp; b.vz = Math.cos(a) * sp; b.vy = rnd(4, 6.5); b.delay = rnd(0, .25); b.turn = rnd(-.35, .35); b.t = 0;
+  }
+  const d = hyp(F.x - P.x, F.z - P.z); if (d < 30) SFX.flutter(clamp(1 - d / 30, .25, 1));
+  for (const G2 of FLOCKS) if (G2 !== F && G2.state !== 'fly' && d2(G2.x, G2.z, F.x, F.z) < 64) flush(G2, fx, fz);
+}
+function scarePigeons(x, z, r) { for (const F of FLOCKS) if (F.state !== 'fly' && d2(F.x, F.z, x, z) < r * r) flush(F, x, z); }
+function updPigeons(dt) {
+  const maxF = R.gfx === 'low' ? 2 : 3;
+  _flockT -= dt;
+  if (_flockT <= 0) {
+    _flockT = rnd(2.5, 4); let near = 0;
+    for (const F of FLOCKS) if (F.state !== 'fly' && d2(F.x, F.z, P.x, P.z) < 60 * 60) near++;
+    if (near < maxF && pigeonHours() && !(RT.mission && RT.mission.id === 'bastille')) spawnFlock();
+    // a street child cannot resist a flock of pigeons
+    const F = FLOCKS.find(f => f.state === 'ground' && d2(f.x, f.z, P.x, P.z) < 45 * 45);
+    if (F && rnd() < .35) {
+      const kid = AG.find(a => a.kind === 'civ' && a.amb && a.o.type === 'child' && !a.follow && !a.scripted && !a.spd0 && a.down <= 0 && (a.state === 'idle' || a.state === 'wander') && d2(a.x, a.z, F.x, F.z) < 20 * 20);
+      if (kid && goTo(kid, F.x, F.z)) { kid.spd0 = kid.spd; kid.spd = 5.6; kid.state = 'wander'; say(kid, pick(['Ha!', 'Shoo! Shoo!', 'I nearly got one!'])); }
+    }
+  }
+  for (let i = FLOCKS.length - 1; i >= 0; i--) {
+    const F = FLOCKS[i];
+    if (F.state !== 'fly') {
+      if (d2(F.x, F.z, P.x, P.z) > 80 * 80 || !pigeonHours()) { FLOCKS.splice(i, 1); continue; }
+      // what makes pigeons go up: a running man, a horse, a cart, anyone stepping right into them
+      const dp = hyp(F.x - P.x, F.z - P.z);
+      if ((dp < 4.5 && P.speed > 6.6) || (dp < 6 && P.mount) || dp < 1.6) { flush(F, P.x, P.z); continue; }
+      for (const a of AG) {
+        if (a.dead || a.down > 0) continue; const da = d2(a.x, a.z, F.x, F.z);
+        if (da > 16) continue;
+        const rushing = a.amp > .85 || a.spd0 || a.state === 'flee' || a.state === 'chase' || ((a.mount || a.kind === 'wagon') && a.amp > .3);
+        if ((da < 9 && rushing) || da < 1.2) { flush(F, a.x, a.z); break; }
+      }
+      if (F.state === 'fly') continue;
+      _cooT -= dt; if (_cooT <= 0) { _cooT = rnd(5, 11); if (dp < 9) SFX.coo(); }
+    }
+    let alive = 0;
+    for (const b of F.birds) {
+      if (b.gone) continue; alive++;
+      if (b.mode === 'land') {                                    // gliding down to a spot on the cobbles
+        const dx = b.tx - b.x, dz = b.tz - b.z, d = hyp(dx, dz);
+        b.h = Math.atan2(dx, dz); b.ph += dt * 22;
+        const k = Math.min(1, dt * 5 / Math.max(d, .01)); b.x += dx * Math.min(k, 1); b.z += dz * Math.min(k, 1);
+        b.y = Math.max(0, Math.min(b.y - dt * 1.5, d * .8));            // a glide path that reaches the ground with the bird
+        if (d < .2 && b.y <= 0) { b.mode = 'ground'; b.y = 0; b.t = rnd(.3, 2); }
+      } else if (b.mode === 'ground') {                           // pecking about
+        b.t -= dt; if (b.peck > 0) b.peck -= dt;
+        if (b.walk) { const dx = b.wx - b.x, dz = b.wz - b.z, d = hyp(dx, dz); if (d < .05) b.walk = false; else { b.h = Math.atan2(dx, dz); b.x += dx / d * Math.min(d, .42 * dt); b.z += dz / d * Math.min(d, .42 * dt); b.ph += dt * 14; } }
+        if (b.t <= 0) { b.t = rnd(.5, 2.2); const r = rnd(); if (r < .45) b.peck = .45; else if (r < .9) { const p = NAV.randomNear(F.x, F.z, 0, 2.4); if (p) { b.walk = true; b.wx = p[0]; b.wz = p[1]; } } else b.h += rnd(-1.5, 1.5); }
+      } else {                                                    // flying away
+        if (b.delay > 0) { b.delay -= dt; continue; }
+        b.t += dt; b.vy += (1.1 - b.vy) * Math.min(1, dt * 1.4);
+        const a = Math.atan2(b.vx, b.vz) + b.turn * dt, sp = hyp(b.vx, b.vz); b.vx = Math.sin(a) * sp; b.vz = Math.cos(a) * sp;
+        b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; b.h = a; b.ph += dt * ((b.t % 1.3) < .8 ? 26 : 4);
+        if (b.t > 8 || d2(b.x, b.z, R.cam.position.x, R.cam.position.z) > 110 * 110) b.gone = true;
+      }
+    }
+    if (!alive) FLOCKS.splice(i, 1);
+  }
+}
+function drawPigeons() {
+  const B = R.B, cx = R.cam.position.x, cz = R.cam.position.z;
+  for (const F of FLOCKS) for (const b of F.birds) {
+    if (b.gone || d2(b.x, b.z, cx, cz) > 75 * 75) continue;
+    const s = b.sc, c = Math.cos(b.h), sn = Math.sin(b.h), air = b.mode !== 'ground';
+    const bp = air ? (b.vy > 2 ? -.35 : -.05) : b.peck > 0 ? Math.sin((.45 - b.peck) / .45 * Math.PI) * .7 : 0;
+    const bob = !air && b.walk ? Math.sin(b.ph) * .03 : 0;
+    B.part(b.x, b.y, b.z, c, sn, bp, 0, .14 * s, 0, 0, 0, .16 * s, .14 * s, .3 * s, b.col);
+    B.part(b.x, b.y, b.z, c, sn, bp, 0, .2 * s, .11 * s + bob, 0, 0, .12 * s, .12 * s, .1 * s, cPigeonNeck);
+    B.part(b.x, b.y, b.z, c, sn, bp, 0, .27 * s, .16 * s + bob, 0, 0, .09 * s, .09 * s, .1 * s, cPigeonHead);
+    B.part(b.x, b.y, b.z, c, sn, bp, 0, .15 * s, -.2 * s, .2, 0, .12 * s, .03 * s, .15 * s, cPigeonTail);
+    if (!air) { for (const sd of [1, -1]) B.part(b.x, b.y, b.z, c, sn, bp, sd * .085 * s, .17 * s, -.03, 0, 0, .03 * s, .1 * s, .26 * s, cPigeonWing, .95); continue; }
+    // wings beat about the bird's own fore-and-aft axis (heading turned a quarter so the part's x-axis runs nose to tail)
+    const fl = Math.sin(b.ph) * 1.05 + .15, wc = Math.cos(b.h - Math.PI / 2), ws = Math.sin(b.h - Math.PI / 2);
+    B.part(b.x, b.y, b.z, wc, ws, 0, 0, .17 * s, .06 * s, Math.PI / 2 - fl, .17 * s, .16 * s, .32 * s, .02, cPigeonWing);
+    B.part(b.x, b.y, b.z, wc, ws, 0, 0, .17 * s, -.06 * s, -(Math.PI / 2 - fl), .17 * s, .16 * s, .32 * s, .02, cPigeonWing);
+  }
+}
+
+/* ---- chimney smoke near the player: thicker at breakfast and supper ---- */
+let _smokeT = 0, _smokers = [];
+function drawChimneys(dt) {
+  if (!dt || R.gfx === 'low' || !W.chimneys.length) return;
+  _smokeT -= dt;
+  if (_smokeT <= 0) {
+    _smokeT = 1.5; const cx = R.cam.position.x, cz = R.cam.position.z;
+    _smokers = W.chimneys.filter(c => d2(c[0], c[2], cx, cz) < 60 * 60 && c[3]).sort((a, b) => d2(a[0], a[2], cx, cz) - d2(b[0], b[2], cx, cz)).slice(0, 6);
+  }
+  const h = hour(), rate = (h > 6 && h < 9.5) || (h > 17.5 && h < 22) ? 1.5 : h > 22 || h < 5 ? .3 : .45;
+  for (const c of _smokers) if (Math.random() < dt * rate) { const k = rnd(.58, .7); FX.spawn(c[0] + rnd(-.1, .1), c[1], c[2] + rnd(-.1, .1), rnd(.05, .45), rnd(.6, 1), rnd(-.12, .12), rnd(4, 6), rnd(.45, .7), .5, k, k, k * 1.02, .3, false, 0); }
+}
+
+/* ---- neighbours who stop to talk ---- */
+function tryChat(a) {
+  if (!a.amb || a.fixed || a.chat || rnd() > .55) return;
+  for (const b of AG) {
+    if (b === a || b.dead || b.kind !== 'civ' || !b.amb || b.fixed || b.chat || b.follow || b.scripted || b.state !== 'idle' || b.o.type === 'child') continue;
+    if (d2(a.x, a.z, b.x, b.z) > 3.4 * 3.4) continue;
+    a.chat = b; b.chat = a; a.t = b.t = rnd(7, 16); return;
+  }
+}
+
+/* ---- old folk on the doorsteps (fixtures, so they only exist near the player) ---- */
+function setupLife() {
+  W.seats.forEach((s, i) => {
+    // a little stone step to sit on: it is added after the street plan is made, like the crates, so it never blocks a route
+    const nx = Math.sin(s[2]), nz = Math.cos(s[2]), bx = s[0] - nx * .12, bz = s[1] - nz * .12, hw = nx ? .28 : .75, hd = nx ? .75 : .28;
+    COL.rect(bx - hw, bz - hd, bx + hw, bz + hd, .4, true);
+    fixture(s[0], s[1], s[2], () => {
+      const a = mkCiv(pick(['woman', 'woman', 'artisan']), s[0], s[1], { state: 'idle', t: 1e9, sit: true });
+      if (rnd() < .6) a.o.hair = COLS.hair[4]; a.lantern = false; return a;
+    }, () => hour() > 7.5 && hour() < 20.5 && ((i * 7 + G.day * 3) % 10) < 6);
+  });
+}
+
+/* ---- performance readout (F) and graphics setting ---- */
+R.gfx = 'auto'; R.showPerf = false;
+const GFX_LABEL = { auto: 'Auto', high: 'High', low: 'Low' };
+function wallTex(on) {
+  const d = R.matStatic.defines || (R.matStatic.defines = {});
+  if (on === ('WALLTEX' in d)) return; if (on) d.WALLTEX = ''; else delete d.WALLTEX; R.matStatic.needsUpdate = true;
+}
+function applyGfx(m) {
+  R.gfx = m; store.set('liberte-city-gfx', m);
+  if (m === 'low') { R.maxPR = Math.min(window.devicePixelRatio || 1, .75); if (R.pr > R.maxPR) { R.pr = R.maxPR; R.resize(); } wallTex(false); }
+  else { R.maxPR = Math.min(window.devicePixelRatio || 1, 1.6); wallTex(true); R.shadowVeto = false; }
+  setShadows(m === 'high' || (m === 'auto' && R.pr >= .75));
+}
+function cycleGfx() { applyGfx({ auto: 'high', high: 'low', low: 'auto' }[R.gfx] || 'auto'); toast('Graphics: ' + GFX_LABEL[R.gfx] + (R.gfx === 'auto' ? ' — adjusts itself to keep the game smooth' : R.gfx === 'low' ? ' — no shadows, plainer walls, lower resolution' : ' — always shadows and textured walls'), '', 'gfx'); }
+function togglePerf() { R.showPerf = !R.showPerf; $('perf').classList.toggle('hide', !R.showPerf); R.pfT = 0; R.pfN = 0; }
+function updPerf(dt) {
+  R.pfT += dt; R.pfN++;
+  const inf = R.renderer.info.render; R.pfCalls = inf.calls; R.pfTris = inf.triangles;
+  if (R.pfT < .5) return;
+  const fps = R.pfN / R.pfT; R.pfT = 0; R.pfN = 0;
+  let people = 0; for (const a of AG) if (!a.dead && a.kind !== 'wagon' && a.kind !== 'horse' && d2(a.x, a.z, R.cam.position.x, R.cam.position.z) < 135 * 135) people++;
+  $('perf').textContent = fps.toFixed(0) + ' fps · graphics ' + GFX_LABEL[R.gfx] + ' · resolution ' + R.pr.toFixed(2) + '× · shadows ' + (R.sun.castShadow ? 'on' : 'off') + ' · ' + R.pfCalls + ' draws · ' + Math.round(R.pfTris / 1000) + 'k triangles · ' + people + ' people';
+}
 /* ============================ 10 · MISSIONS ============================ */
 // A mission is a list of steps: { obj, mark, enter(m), tick(m, dt) -> true when finished, exit(m) }.
 function startMission(def) {
@@ -3045,7 +3613,7 @@ function startMission(def) {
 function nextStep() {
   const m = RT.mission; if (!m) return; const prev = m.steps[m.i]; if (prev && prev.exit) prev.exit(m);
   m.i++; m.t = 0; RT.stepPOI = null;
-  if (m.i >= m.steps.length) { RT.mission = null; cleanupMission(); setObjective(''); if (m.onDone) m.onDone(m); save(); return; }
+  if (m.i >= m.steps.length) { RT.mission = null; cleanupMission(); setObjective(''); if (m.onDone) m.onDone(m); kidInit(); G.part[m.id] = 1; if (RT.kid && ['march', 'barriere', 'lazare', 'bastille'].includes(m.id)) RT.kidPending = { id: m.id }; save(); return; }
   const s = m.steps[m.i]; m.mark = typeof s.mark === 'function' ? s.mark(m) : (s.mark || null);
   if (s.obj !== undefined && s.obj !== null) setObjective(typeof s.obj === 'function' ? s.obj(m) : s.obj);
   if (s.enter) s.enter(m);
@@ -3058,7 +3626,7 @@ function cleanupMission() {
 }
 function failMission(msg, silent) {
   const m = RT.mission; if (!m) return; RT.mission = null; const s = m.steps[m.i]; if (s && s.exit) s.exit(m);
-  cleanupMission(); setObjective(''); if (m.onFail) m.onFail(m); if (msg) { toast(msg, 'bad'); SFX.bad(); }
+  cleanupMission(); setObjective(''); if (m.onFail) m.onFail(m); if (RT.kid && ['march', 'barriere', 'lazare', 'bastille'].includes(m.id)) RT.kidPending = { id: m.id, failed: true }; if (msg) { toast(msg, 'bad'); SFX.bad(); }
 }
 function updateMission(dt) {
   const m = RT.mission; if (!m) return; m.t += dt; const s = m.steps[m.i]; if (!s) return;
@@ -3088,12 +3656,13 @@ const ST_ = {
 function crowdSmash(dt) {            // a crowd makes short work of a door
   for (const b of BRK) { if (!b.alive || !b.crowd) continue; const n = crowdNear(b.x, b.z, 10); if (n < 2) continue; b.acc = (b.acc || 0) + n * .2 * dt; if (b.acc >= 1) { b.acc = 0; hitBreakable(b, 1); } }
 }
+const BARGE_PAY = [12, 12, 10, 8, 0], PRESS_PAY = [10, 10, 8, 7, 0];
 function gigDone(id, pay, cat, mins, auraGain, text) { G.gigs[id] = 1; G.st.gigCount++; passTime(mins); if (pay) addSous(pay, cat, text); if (auraGain) addAura(auraGain, null, true); UI.dirty = true; save(); }
 function mis(a) { a.mis = true; a.keep = true; return a; }
 function travel(html, x, z, h, mins, after) {
   fadeDo(html, () => {
     passTime(mins); placeAt(x, z, h); POP.clear();
-    for (const a of RT.followers) { const p = NAV.randomNear(x, z, 2.5, 9) || [x, z]; a.x = p[0]; a.z = p[1]; a.path = null; }
+    for (const a of RT.followers.concat(RT.kid && !RT.kid.dead ? [RT.kid] : [])) { const p = NAV.randomNear(x, z, 2.5, 9) || [x, z]; a.x = p[0]; a.z = p[1]; a.path = null; }
     updFixtures(); POP.fill(); return after;
   });
 }
@@ -3112,16 +3681,16 @@ function gigAtelier() {
 }
 function gigBarge() {
   startMission({ id: 'barge', title: 'Seine Barge Unloading', steps: [
-    ST_.say([['Thibault, barge master', 'Flour from the mills of Corbeil, and the bakers screaming for it. Four sacks to the granary door, twelve sous — and mind the plank.'], ['Thibault', 'Funny thing, citizen. You will carry enough flour today for a thousand loaves. Tonight you will be lucky to afford one.']]),
+    ST_.say([['Thibault, barge master', 'Flour from the mills of Corbeil, and the bakers screaming for it. Four sacks to the granary door, ' + BARGE_PAY[G.day] + ' sous — and mind the plank.' + (G.day >= 2 ? ' Less than last week, I know. Half the barges are stuck at the barrières and the merchants are holding back.' : '')], ['Thibault', 'Funny thing, citizen. You will carry enough flour today for a thousand loaves. Tonight you will be lucky to afford one.']]),
     ST_.carry('Carry flour sacks from the barge to the granary', LOC.barge, LOC.grenier, 4, 'sack', { spd: 4.2 })
-  ], onDone: () => { gigDone('barge', 12, 'honest', 360, 2, 'a day unloading the flour barge'); deed('Unloaded a flour barge at the Port au Blé (12 sous)'); } });
+  ], onDone: () => { gigDone('barge', BARGE_PAY[G.day], 'honest', 360, 2, 'a day unloading the flour barge'); deed('Unloaded a flour barge at the Port au Blé (' + BARGE_PAY[G.day] + ' sous)'); } });
 }
 function gigPress() {
   startMission({ id: 'press', title: 'The Hand-Press', steps: [
     ST_.say([['Citizen Brune, printer', 'Ink the forme, lay the sheet, pull the bar. Two hundred and fifty pulls an hour, until evening, if you want your wage.'], ['Brune', 'Do you know why every printer in Paris wants a shop here? The Palais-Royal belongs to the Duke of Orléans. The police may not set foot in it. Here, we print what we please.']]),
     ST_.mini('Pull the bar of the press', 'Pull!', 10, { speed: 1.3, onHit: () => { SFX.door(); } })
   ], onDone: m => {
-    const pay = 10 + Math.min(3, Math.floor(m.q.perfect / 2)); gigDone('press', pay, 'honest', 380, 2, 'a day at the press'); G.pamphlet++;
+    const pay = PRESS_PAY[G.day] + Math.min(G.day >= 2 ? 1 : 3, Math.floor(m.q.perfect / 2)); if (G.day >= 2) toast('Brune pays less than last week: “Everyone prints now, and half of it is pasted up for nothing.”', '', 'wage'); gigDone('press', pay, 'honest', 380, 2, 'a day at the press'); G.pamphlet++;
     deed('Worked the press at the Palais-Royal (' + pay + ' sous)'); toast('Brune lets you keep a pamphlet. People in the Faubourg would hear it read — try the fountain.', '');
   } });
 }
@@ -3376,7 +3945,7 @@ function lazareMission() {
 }
 function invalidesScene() {
   card({ kick: 'Tuesday, July 14 · mid-morning', title: 'The Cellars of the Invalides', html: '<p>The ditch is crossed, the gate forced — no one fires. You go down into the vaults with a thousand others, by torchlight, and come up into the sun with a musket in your hands.</p><p><b>Some thirty thousand muskets</b>, and a dozen cannon dragged away by hand. The regiments camped a few hundred paces off on the Champ de Mars never move: their colonels have told General Besenval that the men will not march against Parisians.</p><p class="bad">But there is almost no powder. Days ago it was carted across the city — two hundred and fifty barrels — to the safest place the King owns in Paris.</p><p class="big"><b>À la Bastille!</b></p>',
-    buttons: [{ label: 'To the Bastille', pri: true, fn: () => { G.flags.armed = 1; addAura(8, 'armed at the Invalides'); deed('Took a musket from the cellars of the Invalides'); for (const a of RT.followers) if (a.kind === 'civ' && !a.o.skirt && rnd() < .6) a.prop = PROP.musket; SFX.cheer(1); save(); } }] });
+    buttons: [{ label: 'To the Bastille', pri: true, fn: () => { G.flags.armed = 1; if (RT.kid) RT.kidPending = { id: 'invalides' }; addAura(8, 'armed at the Invalides'); deed('Took a musket from the cellars of the Invalides'); for (const a of RT.followers) if (a.kind === 'civ' && !a.o.skirt && rnd() < .6) a.prop = PROP.musket; SFX.cheer(1); save(); } }] });
 }
 function bastilleMission() {
   const HULIN = 'Pierre-Augustin Hulin';
@@ -3386,12 +3955,12 @@ function bastilleMission() {
     if (bigEvery) { m.bt = (m.bt || 4) - dt; if (m.bt <= 0) { m.bt = bigEvery * rnd(.8, 1.3); hazard(P.x + rnd(-5, 5), clamp(P.z + rnd(-5, 5), -12, 30), 3, 1.7, 32, true); } }
   };
   startMission({ id: 'bastille', title: 'Powder and Stone', story: true, steps: [
-    ST_.run(m => { RT.clockStop = true; G.clock = Math.max(G.clock, 13.4 * 60); G.flags.atBastille = 1; RT.popK = .25; RT.noHeat = true; G.heat = 0; RT.towerFire = true; m.fallen0 = RT.fallen = 0;
+    ST_.run(m => { kidAtBastille(); RT.clockStop = true; G.clock = Math.max(G.clock, 13.4 * 60); G.flags.atBastille = 1; RT.popK = .25; RT.noHeat = true; G.heat = 0; RT.towerFire = true; m.fallen0 = RT.fallen = 0;
       m.list = spawnCrowd(34, 158, 24, 22, { fx: 158, fz: -20, cock: 2, arm: [PROP.pike, PROP.musket, PROP.club, PROP.none] }); m.list.forEach(mis); RT.hazardCrowd = m.list;
       RT.koHook = () => { P.hp = 60; P.inv = 4; placeAt(158 + rnd(-10, 10), 31); G.st.wounds = (G.st.wounds || 0) + 1; toast('Hands drag you back out of the line of fire. Breathe. Go again.', 'bad'); return true; }; }),
     ST_.say([['', 'The Bastille. Eight towers, walls thirty paces high, cannon on the battlements trained on your own street. Inside: the Governor, the Marquis de Launay, with eighty-two old pensioners and thirty-two Swiss — and the powder.'], ['', 'Since ten this morning delegations from the Hôtel de Ville have gone in to ask for it. The crowd has waited three hours. “They are playing for time!” Two men are already on the roof of the perfumer’s shop, hacking at the chains of the outer drawbridge.']]),
     ST_.smash('Cut the chains of the drawbridge (strike the two winches) — watch the ground for fire from the towers', () => [addBreakable({ x: LOC.chainL[0], z: LOC.chainL[1], r: .9, hp: 7, kind: 'winch', metal: true, label: 'Cut the chain' }), addBreakable({ x: LOC.chainR[0], z: LOC.chainR[1], r: .9, hp: 7, kind: 'winch', metal: true, label: 'Cut the chain' })]),
-    ST_.run(m => { G.flags.chains = 1; W.dyn.outerGate.off = true; NAV.rebuild(150, 6, 166, 14); m.drop = .7; SFX.crash(); CAM.shake = .6; FX.dust(158, 14, 14); G.clock = 15 * 60; moveCrowd(m.list.slice(0, 22), 158, 1, 11, 158, -20); banner('The bridge is down!', 'About half past one — the crowd pours into the outer court'); SFX.cheer(1.2); }),
+    ST_.run(m => { kidAtChains(); G.flags.chains = 1; W.dyn.outerGate.off = true; NAV.rebuild(150, 6, 166, 14); m.drop = .7; SFX.crash(); CAM.shake = .6; FX.dust(158, 14, 14); G.clock = Math.max(G.clock, 15 * 60); moveCrowd(m.list.slice(0, 22), 158, 1, 11, 158, -20); banner('The bridge is down!', 'About half past one — the crowd pours into the outer court'); SFX.cheer(1.2); }),
     { obj: 'Into the Cour du Gouvernement — and keep moving: they are firing from the towers', mark: [LOC.court[0], LOC.court[1], 5], tick: (m, dt) => { if (m.drop > 0) { m.drop -= dt; R.outerBridge.rotation.x = -Math.PI / 2 * Math.max(0, m.drop / .7); } fire(m, dt, 1.25); return near(LOC.court, 5.5); } },
     ST_.say([['', 'The inner drawbridge is up. The crowd believes it was lured into the court to be shot; nobody will ever know who fired first. For two hours men with fowling pieces and pikes fight a fortress. Nearly a hundred of them will die here.'], ['', 'Half past three. Drums in the rue Saint-Antoine: the Gardes Françaises, with cannon dragged from the Invalides — led by a former sergeant, Pierre-Augustin Hulin, who this morning ran a laundry.']]),
     ST_.run(m => { m.h = mis(mkNpc(HULIN, 132, 20, 1.57, OUTF.hulin)); m.h.route = true; goTo(m.h, 152, 5); m.gd = [0, 1, 2, 3].map(i => mis(mkSol('garde', 128 - i * 1.6, 17 + (i % 2) * 4, { ally: true, cock: 2, state: 'post' }))); m.gd.forEach((g, i) => { g.kind = 'civ'; g.state = 'gather'; g.gx = 146 + i * 7; g.gz = 4 + (i % 2) * 2; g.fx = 158; g.fz = -22; g.scripted = true; g.aim = false; });
@@ -3417,9 +3986,9 @@ function bastilleMission() {
     ST_.use('Cross the plank over the moat and take the Governor’s note', LOC.plank, 'Step out onto the plank', null, 3.4),
     ST_.mini('Keep your balance over the moat', 'Balance', 4, { speed: 1.5, width: .2 }),
     ST_.info({ kick: 'The Governor’s note', title: '“We Have Twenty Thousand Pounds of Powder”', html: '<p class="quote">“We have twenty thousand pounds of powder. We shall blow up the garrison and the whole neighbourhood unless you accept our capitulation.”<br>— De Launay, from the Bastille, five in the evening</p><p>You read it out. The answer comes from a thousand throats: <b>“No capitulation! Down with the bridges!”</b></p><p>Hulin’s gunners run the cannon forward to the edge of the moat. Inside, the old pensioners of the garrison have had enough of firing on Parisians; they will not let the Governor near the powder magazine.</p><p>In history, it was a man named Stanislas Maillard who walked that plank.</p>' }),
-    ST_.run(m => { G.flags.fallen = 1; W.dyn.moatGate.off = true; NAV.rebuild(150, -24, 166, -12); m.drop = .9; RT.towerFire = false; RT.hazards.length = 0; G.clock = 17 * 60 + 20; SFX.crash(); CAM.shake = .8; SFX.cheer(1.5); SFX.tocsin(5); banner('The Bastille is taken', 'Tuesday, July 14, 1789 — about half past five', 'pass'); m.list.forEach(a => { if (!a.dead && a.down <= 0) a.cheer = true; }); moveCrowd(m.list, 158, -6, 9, 158, -22); for (const a of RT.followers) a.cheer = true; G.ammo = 0; RT.shotHook = null; deed('Stormed the Bastille'); addAura(15, 'a conqueror of the Bastille'); }),
+    ST_.run(m => { G.flags.fallen = 1; W.dyn.moatGate.off = true; NAV.rebuild(150, -24, 166, -12); m.drop = .9; RT.towerFire = false; RT.hazards.length = 0; G.clock = Math.max(G.clock, 17 * 60 + 20); SFX.crash(); CAM.shake = .8; SFX.cheer(1.5); SFX.tocsin(5); banner('The Bastille is taken', 'Tuesday, July 14, 1789 — about half past five', 'pass'); m.list.forEach(a => { if (!a.dead && a.down <= 0) a.cheer = true; }); moveCrowd(m.list, 158, -6, 9, 158, -22); for (const a of RT.followers) a.cheer = true; G.ammo = 0; RT.shotHook = null; deed('Stormed the Bastille'); addAura(15, 'a conqueror of the Bastille'); }),
     { obj: 'Cross the great drawbridge', mark: [LOC.bastGate[0], LOC.bastGate[1], 3], tick: (m, dt) => { if (m.drop > 0) { m.drop -= dt; R.mainBridge.rotation.x = -Math.PI / 2 * Math.max(0, m.drop / .9); } return near(LOC.bastGate, 3.2); } },
-    ST_.info(m => ({ kick: 'Inside the Bastille', title: 'Seven Prisoners', html: '<p>The crowd came for powder and found it: two hundred and fifty barrels. They came also to free the victims of royal tyranny — and found <b>seven prisoners</b>: four forgers, two men who had lost their minds, and a count locked up at his own family’s request.</p><p>It does not matter. For four hundred years this fortress has stood over the Faubourg Saint-Antoine with its guns pointing inward. Tonight it has no garrison.</p><p>Around you in the court lie the dead: <b>ninety-eight of the attackers</b> were killed, most of them working men of this quarter' + (G.st.lost ? ' — ' + G.st.lost + ' of them people who followed you' : '') + '. One defender died in the fighting. More are about to.</p>' })),
+    ST_.info(m => ({ kick: 'Inside the Bastille', title: 'Seven Prisoners', html: '<p>The crowd came for powder and found it: two hundred and fifty barrels. They came also to free the victims of royal tyranny — and found <b>seven prisoners</b>: four forgers, two men who had lost their minds, and a count locked up at his own family’s request.</p><p>It does not matter. For four hundred years this fortress has stood over the Faubourg Saint-Antoine with its guns pointing inward. Tonight it has no garrison.</p><p>Around you in the court lie the dead: <b>ninety-eight of the attackers</b> were killed, most of them working men of this quarter' + (G.st.lost ? ' — ' + G.st.lost + ' of them people who followed you' : '') + '. One defender died in the fighting. More are about to.</p>' + kidBastilleNote() })),
     ST_.run(m => { for (const a of m.list) a.cheer = false; for (const a of RT.followers) a.cheer = false; m.dl = mis(mkNpc('Governor de Launay', 158, -13.5, 0, OUTF.launay)); m.h.route = null; m.h.path = null; m.h.x = 156.4; m.h.z = -12.6; m.h.h = 0; moveCrowd(m.list, 158, -3, 8, 158, -13); }),
     { enter: m => { m.ch = null; talk([[HULIN, 'This is the Governor. He has surrendered to me, and I have given my word that he will reach the Hôtel de Ville alive, to answer to the Electors.'], ['Voices in the crowd', 'He fired on us! He drew us into the court and fired! Hang him! Hang him here!'],
       [HULIN, 'You — joiner. They listen to you. Will you walk at his side?', [
@@ -3451,7 +4020,8 @@ function bastilleMission() {
 }
 function epilogue() {
   const there = G.flags.fallen && !G.flags.lateBastille, fed = G.fed;
-  card({ kick: 'Wednesday, July 15, 1789', title: 'The Morning After', html:
+  kidInit(); card({ kick: 'Wednesday, July 15, 1789', title: 'The Morning After', html:
+    (G.kid.wounded ? '<p>Toinot is home, his arm bound to his chest, telling anyone who will listen that he took the Bastille. The Widow Tessier will not look at you.</p>' : '<p>Toinot is already out in the street with a stone from the Bastille in his pocket.</p>') +
     (there ? '<p>You wake with powder in the creases of your hands.' : '<p>You were not at the Bastille. Most of Paris was not: in a city of six hundred thousand, the roll of “Conquerors of the Bastille” would list fewer than a thousand names. Everyone else was queuing, or hiding, or working — or asleep.') + (fed ? ' There was bread on the table last night.' : ' There was no bread on the table last night.') + '</p>' +
     '<p>At Versailles, the King’s hunting diary for July 14 holds a single word: <i>Rien</i> — “Nothing.” When the Duke de La Rochefoucauld-Liancourt woke him with the news, Louis is said to have asked, “Is it a revolt?” — “No, Sire. It is a revolution.”</p>' +
     '<ul><li><b>July 15:</b> the King announces that the regiments will leave Paris. The astronomer Bailly becomes mayor; the Marquis de Lafayette takes command of the citizen militia — soon the National Guard.</li><li><b>July 16:</b> Necker is recalled.</li><li><b>July 17:</b> Louis XVI comes to Paris and pins the blue-and-red cockade to his hat. With the white of the Bourbons between them, the colours become the <i>tricolore</i>.</li><li>The Bastille is pulled down, stone by stone.</li></ul>' +
@@ -3465,28 +4035,35 @@ function storyBeat() {
   const home = { t: lf ? 'Bread in hand. The day is yours — be home before midnight' : 'Be home before midnight', at: h >= 19.5 ? LOC.home : null };
   switch (d) {
     case 0: if (!G.gigs.atelier && h < 10) return { t: 'Go to the Dubois workshop for the day\u2019s work (he hires before 10)', at: LOC.atelier }; return bread() || home;
-    case 1: if (!G.flags.prNews) return h < 10 ? (bread() || { t: 'This afternoon: hear the news read at the Palais-Royal, across Paris to the west', at: null }) : { t: 'Hear the news read at the Palais-Royal', at: LOC.orator }; return bread() || home;
-    case 2: if (!G.flags.necker) return { t: 'Sunday: go to the Palais-Royal — news from Versailles comes there first', at: LOC.prGarden };
-      if (!G.cock) return { t: 'Take a leaf from the chestnut trees for a cockade', at: LOC.leaf };
-      if (!G.flags.charged) return { t: 'The procession is forming at the Palais-Royal gate', at: [-149.5, 12] };
-      if (!G.flags.burn_trone && h >= 20.5) return bread() || { t: 'After dark: a crowd is gathering at the fountain in the Faubourg — the barrières', at: LOC.fountain };
-      return bread() || (h < 20.5 && !G.flags.burn_trone ? { t: 'Bread in hand. Tonight, after half past eight, something is planned at the Faubourg fountain', at: null } : home);
-    case 3: if (!G.flags.militia) return { t: 'Enrol in the citizens’ militia at the Hôtel de Ville', at: LOC.hdv };
-      if (!G.done.lazare && h < 19) return { t: 'Grain is hidden at the convent of Saint-Lazare: lead 8 people to its gate, in the north' + (RT.followers.length ? ' (' + RT.followers.length + '/8)' : ''), at: LOC.lazOut };
-      if (!G.weapon) return bread() || { t: 'Paris needs arms: Gérard the smith forges pikes', at: LOC.smith };
+    case 1: if (!G.flags.prNews) return h < 10 ? (bread() || { t: 'This afternoon, if you like: hear the news read at the Palais-Royal', at: null }) : (bread() || { t: 'Optional: hear the news read at the Palais-Royal', at: LOC.orator }); return bread() || home;
+    case 2: {
+      const J = id => G.inv[id] === 'with' || G.inv[id] === 'alone';
+      if (!G.flags.necker) return h < 12.7 ? (bread() || { t: 'Sunday. All Paris walks at the Palais-Royal — if there is news from Versailles, it comes there first', at: LOC.prGarden }) : (bread() || home);
+      if (J('march') && !G.flags.charged && h < 16) return { t: 'The procession is forming at the Palais-Royal gate', at: [-149.5, 12] };
+      if (J('barriere') && !G.flags.burn_trone) return { t: h >= 20.5 ? 'Meet the men with torches at the Faubourg fountain' : 'Tonight after half past eight: the men with torches meet at the Faubourg fountain', at: h >= 20.5 ? [223.4, 2.2] : null };
       return bread() || home;
-    case 4: if (G.flags.lateBastille) return { t: 'The Bastille fell at half past five. Paris is cheering in the streets — go and see, then go home', at: h < 21 ? LOC.bastPlace : LOC.home }; if (G.flags.bastilleDone) return home;
-      if (!G.flags.armed) return near(LOC.espl, 60) ? { t: 'The Invalides: speak to the old pensioner, then go down to the cellars', at: LOC.invGate } : (lf || G.sous < D.price || bakerySold(BAKERS[1]) ? { t: 'To the Invalides for muskets! The march musters at the Faubourg fountain', at: LOC.fountain } : { t: 'Buy bread first (' + D.price + ' sous) — by noon there will be none. Then: the Invalides', at: bakerySold(BAKERS[0]) ? LOC.bakerH : LOC.bakery });
-      if (!G.flags.atBastille) return { t: 'The powder is at the Bastille. March!', at: near(LOC.espl, 80) ? LOC.espl : LOC.bastPlace };
-      return { t: 'The Bastille', at: LOC.bastPlace };
+    }
+    case 3: {
+      if ((G.inv.lazare === 'with' || G.inv.lazare === 'alone') && !G.done.lazare && h < 19) return { t: 'Grain is hidden at the convent of Saint-Lazare: lead 8 people to its gate, in the north' + (RT.followers.length ? ' (' + RT.followers.length + '/8)' : ''), at: LOC.lazOut };
+      const b = bread(); if (b) return b;
+      if (!G.flags.militia) return { t: 'Optional: your district is enrolling a citizens’ militia at the Hôtel de Ville', at: LOC.hdv };
+      if (!G.weapon) return { t: 'Optional: Gérard the smith is forging pikes', at: LOC.smith };
+      return home;
+    }
+    case 4: if (G.flags.bastilleDone) return home;
+      if (G.flags.atBastille) return { t: 'The Bastille', at: LOC.bastPlace };
+      if (G.flags.armed) return { t: 'The powder is at the Bastille. March!', at: near(LOC.espl, 80) ? LOC.espl : LOC.bastPlace };
+      if ((G.inv.invalides === 'with' || G.inv.invalides === 'alone') && h < 13) return near(LOC.espl, 60) ? { t: 'The Invalides: speak to the old pensioner, then go down to the cellars', at: LOC.invGate } : { t: 'March to the Invalides: the muster is at the Faubourg fountain', at: [224.6, 1.4] };
+      if (h >= 12) return { t: 'The whole Faubourg is marching on the Bastille. Go.', at: LOC.bastPlace };
+      return bread() || { t: 'Bread in hand. By noon the whole Faubourg will be marching on the Bastille', at: null };
   }
   return null;
 }
 function objectiveMarker() { const m = RT.mission; if (m) return m.mark; const b = RT.beat; return b && b.at ? [b.at[0], b.at[1], 2.4] : null; }
 const SIDE = [
   { id: 'atelier', title: 'The Cabinetmaker’s Shift', where: 'Dubois workshop, Faubourg', what: 'A day\u2019s work at the bench, hired before 10 am. +11 sous.', st: () => G.day >= 2 ? 'closed' : G.gigs.atelier ? 'today' : hour() >= 10 ? 'late' : 'open' },
-  { id: 'barge', title: 'Seine Barge Unloading', where: 'Port au Blé, Place de Grève', what: 'A day carrying flour sacks, hired before 10:30 am. +12 sous.', st: () => G.day >= 4 ? 'closed' : G.gigs.barge ? 'today' : hour() >= 10.5 ? 'late' : 'open' },
-  { id: 'press', title: 'The Hand-Press', where: 'Print shop, Palais-Royal', what: 'A day pulling the bar, hired 8 am to noon. +10–13 sous and a pamphlet.', st: () => G.day >= 4 ? 'closed' : G.gigs.press ? 'today' : (hour() < 8 || hour() >= 12) ? 'late' : 'open' },
+  { id: 'barge', title: 'Seine Barge Unloading', where: 'Port au Blé, Place de Grève', get what() { return 'A day carrying flour sacks, hired before 10:30 am. +' + BARGE_PAY[G.day] + ' sous.'; }, st: () => G.day >= 4 ? 'closed' : G.gigs.barge ? 'today' : hour() >= 10.5 ? 'late' : 'open' },
+  { id: 'press', title: 'The Hand-Press', where: 'Print shop, Palais-Royal', get what() { return 'A day pulling the bar, hired 8 am to noon. +' + PRESS_PAY[G.day] + '–' + (PRESS_PAY[G.day] + (G.day >= 2 ? 1 : 3)) + ' sous and a pamphlet.'; }, st: () => G.day >= 4 ? 'closed' : G.gigs.press ? 'today' : (hour() < 8 || hour() >= 12) ? 'late' : 'open' },
   { id: 'water', title: 'The Water-Carrier’s Yoke', where: 'Mère Catherine, rue de Charonne', what: 'Carry water for a neighbour. +Aura.', st: () => G.gigs.water ? 'today' : hour() >= 20 ? 'late' : 'open' },
   { id: 'news', title: 'Read the News Aloud', where: 'Trogneux fountain, Faubourg', what: 'Needs a pamphlet from the Palais-Royal. +Aura.', st: () => G.gigs.news ? 'today' : G.pamphlet > 0 ? 'open' : 'need' },
   { id: 'share', title: 'Bread for the Widow', where: 'Widow Tessier, by the fountain', what: 'Give away a loaf you can hardly spare. +Aura.', st: () => G.gigs.share ? 'today' : G.loaves > 0 ? 'open' : 'need' },
@@ -3499,6 +4076,14 @@ const SIDE = [
   { id: 'tocsin', title: 'Ring the Tocsin', where: 'Saint-Gervais, behind the Hôtel de Ville', what: 'Raise the whole quarter. Big Aura, big trouble.', st: () => G.done.tocsin ? 'done' : ((G.day === 2 && hour() >= 17) || G.day === 3) ? 'open' : 'closed' },
   { id: 'pikes', title: 'Forging Pikes', where: 'Gérard’s forge, Faubourg', what: 'Bring iron from a burnt barrière. A pike, Aura.', st: () => G.done.pikes ? 'done' : (G.flags.burn_trone || G.day >= 3) ? 'open' : 'closed' }
 ];
+SIDE.push(
+  { id: 'favour', title: 'Neighbours in Need', where: 'Anyone waving you over (gold marker)', what: 'Carry a load, find a lost child, stand up to the Watch. +Aura.', st: () => (G.gigs.favours || 0) >= 7 ? 'today' : 'open' },
+  { id: 'pamph', title: 'Pamphlets for the Street', where: 'Pamphleteers shouting on busy corners', what: 'Hand out 8 sheets. +Aura, 3 sous.', st: () => G.gigs.pamph ? 'today' : (hour() < 7 || hour() > 21) ? 'late' : 'open' },
+  { id: 'posters', title: 'Down with the Royal Notices', where: 'Printed ordinances pasted on corner walls', what: 'Tear them down for Aura — out of sight of the Watch.', st: () => (G.gigs.posters || 0) >= 4 ? 'today' : 'open' },
+  { id: 'horse', title: 'A Horse for Hire', where: 'Livery posts on the main streets', what: '2 sous for the day. Much faster across Paris.', st: () => 'open' });
+SIDE.push(
+  { id: 'piece', title: 'Hauling for Lacroix', where: 'The timber yard behind the Dubois workshop', what: 'Piecework, any day: 1 sou a load (about 1½ hours each), up to 5 loads.', st: () => (G.gigs.piece || 0) >= 5 ? 'today' : (hour() < 6 || hour() > 19.5) ? 'late' : 'open' },
+  { id: 'tower', title: 'The Towers of Notre-Dame', where: 'The quay below the Hôtel de Ville', what: 'Climb up and watch Paris from above — and the smoke of whatever is happening.', st: () => (hour() < 6 || hour() > 21.5) ? 'late' : 'open' });
 const sideSt = id => SIDE.find(s => s.id === id).st();
 function taskListHTML() {
   let h = ''; const b = storyBeat(), m = RT.mission, tag = { open: ['Open', ''], today: ['Done today', 'ok'], done: ['Done', 'ok'], late: ['Not at this hour', ''], need: ['Not yet', ''] };
@@ -3516,17 +4101,17 @@ function setupPOIs() {
   poi({ x: LOC.mother[0], z: LOC.mother[1], r: 2.4, label: () => (noM() && (hour() < 9 || hour() > 18.5)) ? 'Talk to your mother' : null, use: () => { const lf = G.loaves + G.flour; talk([['Marguerite', lf ? 'You have bread! Bring it up, my son, bring it up.' : hour() > 18 ? 'Nothing? …Then we will manage. We have managed before.' : G.sous >= DAYS[G.day].price ? 'You have the price of a loaf in your purse. Go to Lebrun before he sells out.' : 'A loaf is ' + DAYS[G.day].price + ' sous and you have ' + G.sous + '. I do not ask how you find the rest. Only come home.']]); } });
   poi({ x: LOC.atelier[0], z: LOC.atelier[1], mk: 'gig', map: 'Workshop: a day\u2019s work (+11)', show: () => sideSt('atelier') === 'open', label: () => { if (RT.mission) return null; return sideSt('atelier') === 'open' ? 'Work the day for Maître Dubois (+11 sous)' : 'Talk to Maître Dubois'; },
     use: () => { const s = sideSt('atelier'); if (s === 'open') gigAtelier(); else talk([['Maître Dubois', G.day === 2 ? 'It is Sunday, Jean-Baptiste. The shop is shut — and the way orders are, it may as well stay shut on Monday.' : G.day >= 3 ? 'No work. The district has called out every man, and I have locked up the tools. God knows when anyone will order a commode again.' : s === 'today' ? 'That is all the work I have. Nobody is buying furniture; the gentry are frightened and the rest are hungry.' : 'The day\u2019s work was given out hours ago. Come at first light — I take on hands before ten.']]); } });
-  poi({ x: LOC.bargeMaster[0], z: LOC.bargeMaster[1], mk: 'gig', map: 'Barge: a day\u2019s work (+12)', show: () => sideSt('barge') === 'open', label: () => RT.mission || G.day >= 4 ? null : sideSt('barge') === 'open' ? 'Unload the flour barge for the day (+12 sous)' : 'Talk to the barge master',
+  poi({ x: LOC.bargeMaster[0], z: LOC.bargeMaster[1], mk: 'gig', map: 'Barge: a day\u2019s work (+12)', show: () => sideSt('barge') === 'open', label: () => RT.mission || G.day >= 4 ? null : sideSt('barge') === 'open' ? 'Unload the flour barge for the day (+' + BARGE_PAY[G.day] + ' sous)' : 'Talk to the barge master',
     use: () => { const s = sideSt('barge'); if (s === 'open') gigBarge(); else talk([['Thibault, barge master', s === 'today' ? 'You have done your share, joiner. Leave some sacks for the next hungry man.' : 'The gang was hired at dawn, joiner. Be on the quay before half past ten tomorrow.']]); } });
   poi({ x: LOC.printer[0], z: LOC.printer[1], mk: 'gig', map: 'Print shop: press work', show: () => sideSt('press') === 'open' || sideSt('pressrun') === 'open', label: () => RT.mission || G.day >= 4 ? null : 'Talk to Brune the printer',
     use: () => { const a = sideSt('press'), b = sideSt('pressrun'); talk([['Citizen Brune', a === 'open' || b === 'open' ? 'You have the shoulders for the bar. What will it be?' : 'Nothing for you now, citizen. Come back in working hours.', [
-      { t: 'Work the day on the press (+10 to 13 sous)', sub: a === 'open' ? 'Honest work — it will take most of the day.' : a === 'today' ? 'You have done your day\u2019s work here.' : 'He hires pressmen between eight and noon.', off: a !== 'open', fn: gigPress },
+      { t: 'Work the day on the press (+' + PRESS_PAY[G.day] + ' to ' + (PRESS_PAY[G.day] + (G.day >= 2 ? 1 : 3)) + ' sous)', sub: a === 'open' ? 'Honest work — it will take most of the day.' : a === 'today' ? 'You have done your day\u2019s work here.' : 'He hires pressmen between eight and noon.', off: a !== 'open', fn: gigPress },
       { t: 'Guard the shop and post the broadsides (+15 sous)', sub: b === 'open' ? 'Not strictly legal. Paris will read what you paste up.' : b === 'done' ? 'Done.' : G.day < 1 ? 'Brune does not know you well enough yet. Try tomorrow.' : 'Not at this hour.', off: b !== 'open', fn: gigPressRun },
       { t: 'Nothing today' }]]]); } });
   poi({ x: LOC.catherine[0], z: LOC.catherine[1], r: 2.5, mk: 'gig', map: 'Mère Catherine: water', show: () => sideSt('water') === 'open', label: () => RT.mission ? null : sideSt('water') === 'open' ? 'Offer to fetch water for Mère Catherine' : 'Talk to Mère Catherine', use: () => { if (sideSt('water') === 'open') gigWater(); else talk([['Mère Catherine', 'The buckets are full, bless you. Go and earn your bread.']]); } });
   poi({ x: 221.8, z: 9.4, r: 2.4, mk: 'gig', map: 'Fountain: read the news', show: () => sideSt('news') === 'open', label: () => (noM() && sideSt('news') === 'open') ? 'Read your pamphlet aloud to the neighbours' : null, use: readNews });
-  poi({ x: LOC.widow[0], z: LOC.widow[1], r: 2.4, mk: 'gig', map: 'Widow Tessier', show: () => sideSt('share') === 'open', label: () => RT.mission ? null : sideSt('share') === 'open' ? 'Give a loaf to Widow Tessier' : 'Talk to Widow Tessier',
-    use: () => { if (sideSt('share') === 'open') { G.loaves--; G.gigs.share = 1; G.st.shared++; UI.dirty = true; talk([['Widow Tessier', 'A whole loaf? Jean-Baptiste, I cannot… I have had nothing since Tuesday but what the sisters gave. God see this and remember it.']], () => { addAura(8, 'bread shared when you had little'); deed('Gave a loaf to a starving neighbour'); save(); }); } else talk([['Widow Tessier', G.gigs.share ? 'I have told everyone on the stair what you did.' : 'My husband was a mason. Twenty-five years on the scaffolds — and when he fell, the guild paid for the coffin and nothing after. Have you a crust to spare, child?']]); } });
+  poi({ x: LOC.widow[0] + 0, z: LOC.widow[1], r: 2.4, mk: 'gig', map: 'Widow Tessier', show: () => sideSt('share') === 'open', label: () => RT.mission ? null : sideSt('share') === 'open' ? 'Give a loaf to Widow Tessier' : 'Talk to Widow Tessier',
+    use: () => { if (sideSt('share') === 'open') { G.loaves--; G.gigs.share = 1; G.st.shared++; UI.dirty = true; talk([['Widow Tessier', 'A whole loaf? Jean-Baptiste, I cannot… I have had nothing since Tuesday but what the sisters gave. God see this and remember it.']], () => { addAura(8, 'bread shared when you had little'); deed('Gave a loaf to a starving neighbour'); save(); }); } else talk([...(G.kid && G.kid.k >= 2 && !G.kid.wounded ? [['Widow Tessier', 'You take my Toinot into these riots, Jean-Baptiste. He is all I have left. Bring him back to me in one piece.']] : G.kid && G.kid.wounded ? [['Widow Tessier', 'Go away. Just go away.']] : []), ['Widow Tessier', G.gigs.share ? 'I have told everyone on the stair what you did.' : 'My husband was a mason. Twenty-five years on the scaffolds — and when he fell, the guild paid for the coffin and nothing after. Have you a crust to spare, child?']]); } });
   poi({ x: LOC.fouine[0], z: LOC.fouine[1], r: 2.5, mk: 'gig', map: 'La Fouine: smuggling (+22)', show: () => sideSt('smuggle') === 'open', label: () => (noM() && sideSt('smuggle') !== 'closed' && hour() >= 19) ? (sideSt('smuggle') === 'open' ? 'Hear La Fouine’s offer (+22 sous)' : 'Talk to La Fouine') : null, use: () => { if (sideSt('smuggle') === 'open') gigSmuggle(); else talk([['La Fouine', 'One run a night, joiner. Greedy men get hanged.']]); } });
   poi({ x: LOC.angel[0], z: LOC.angel[1], r: 2.5, mk: 'gig', map: 'Mère Angélique: the hoarder', show: () => sideSt('wagon') === 'open', label: () => (noM() && G.day >= 1 && G.day <= 3) ? (sideSt('wagon') === 'open' ? 'Hear what Mère Angélique is shouting about' : 'Talk to Mère Angélique') : null, use: () => { if (sideSt('wagon') === 'open') gigWagon(); else talk([['Mère Angélique', G.done.wagon ? 'Six sacks to the Halle! They are still talking about it.' : 'Come back by daylight and I will tell you something about flour.']]); } });
   poi({ x: LOC.depotLady[0], z: LOC.depotLady[1], r: 2.5, mk: 'gig', map: 'Jeanne: free the Gardes', show: () => sideSt('gardes') === 'open', label: () => (noM() && sideSt('gardes') === 'open') ? 'Ask the laundress what is wrong' : null, use: gigGardes });
@@ -3545,15 +4130,15 @@ function setupPOIs() {
   poi({ x: LOC.camille[0] + 1.6, z: LOC.camille[1], r: 2.8, label: () => (noM() && G.day >= 1 && G.day <= 3 && !(G.day === 2 && !G.flags.necker)) ? 'Talk to Camille Desmoulins' : null,
     use: () => talk([['Camille Desmoulins', G.day === 1 ? 'I am a l-lawyer without clients, citizen, which leaves me a great deal of time to read the newspapers. What I read frightens me.' : G.day === 2 ? 'I climbed onto that table choked with ideas — and for once I did not stammer. To arms, citizen! Have you your cockade?' : 'Blue and red now, I see. Good. Green was hope — but it was also the colour of the Count of Artois, and we want nothing of his.']]) });
   poi({ x: LOC.leaf[0], z: LOC.leaf[1], r: 2.8, mk: 'story', map: 'A green leaf', show: () => G.day === 2 && G.flags.necker && !G.cock, label: () => (noM() && G.day === 2 && G.flags.necker && !G.cock) ? 'Pluck a leaf for your cap' : null,
-    use: () => { G.cock = 1; SFX.good(); addAura(8, 'a green cockade: the colour of hope'); toast('With a cockade, more people will answer when you rally them (' + keyName('rally') + ').', ''); save(); marchMission(); } });
-  poi({ x: -149.5, z: 12, r: 4, mk: 'story', map: 'The procession', show: () => G.day === 2 && G.cock && !G.flags.charged, label: () => (noM() && G.day === 2 && G.cock && !G.flags.charged && G.flags.necker) ? 'Join the procession' : null, use: marchMission });
+    use: () => { G.cock = 1; SFX.good(); addAura(8, 'a green cockade: the colour of hope'); toast('With a cockade, more people will answer when you rally them (' + keyName('rally') + ').', ''); save(); } });
+  poi({ x: -149.5, z: 12, r: 4, mk: 'story', map: 'The procession', show: () => G.day === 2 && G.flags.necker && !G.flags.charged && hour() < 16 && (G.inv.march === 'with' || G.inv.march === 'alone'), label: () => (noM() && G.day === 2 && !G.flags.charged && G.flags.necker && hour() < 16) ? 'Join the procession' : null, use: marchMission });
   fixture(223.4, 2.2, .6, () => { const a = mkNpc('A journeyman with a torch', 223.4, 2.2, .6, outfit('artisan')); a.lantern = true; return a; }, () => G.day === 2 && hour() >= 20.5 && !G.flags.burn_trone);
-  poi({ x: 223.4, z: 2.2, r: 2.8, mk: 'story', map: 'The barrières', show: () => G.day === 2 && hour() >= 20.5 && !G.flags.burn_trone, label: () => (noM() && G.day === 2 && hour() >= 20.5 && !G.flags.burn_trone) ? 'Hear the man with the torch' : null, use: barriereMission });
+  poi({ x: 223.4, z: 2.2, r: 2.8, mk: 'story', map: 'The barrières', show: () => G.day === 2 && hour() >= 20.5 && !G.flags.burn_trone && (G.inv.barriere === 'with' || G.inv.barriere === 'alone'), label: () => (noM() && G.day === 2 && hour() >= 20.5 && !G.flags.burn_trone) ? 'Hear the man with the torch' : null, use: barriereMission });
   poi({ x: LOC.hdv[0] - 1.6, z: LOC.hdv[1], r: 2.8, mk: 'story', map: 'Enrol in the militia', show: () => G.day === 3 && !G.flags.militia, label: () => (noM() && G.day >= 3) ? (G.flags.militia ? 'Talk to the Elector' : 'Enrol in the citizens’ militia') : null,
     use: () => { if (!G.flags.militia) electorTalk(); else talk([['Elector of Paris', G.day === 4 ? 'The Governor of the Bastille will not give up his powder. We have sent a third delegation. Pray God he sees sense before the crowd loses patience.' : 'Arms? The Provost of the Merchants keeps promising muskets. I have seen none. Find them where you can.']]); } });
-  poi({ x: LOC.lazOut[0], z: LOC.lazOut[1], r: 5, mk: 'story', map: 'Saint-Lazare', show: () => G.day === 3 && !G.done.lazare && G.flags.militia && hour() < 19, label: () => (noM() && G.day === 3 && !G.done.lazare && hour() < 19) ? (RT.followers.length >= 8 ? 'Lead the crowd against the convent gate' : 'Saint-Lazare: you need 8 followers (' + RT.followers.length + '/8' + (crowdCap() < 8 ? ', Aura holds ' + crowdCap() : '') + ')') : null,
+  poi({ x: LOC.lazOut[0], z: LOC.lazOut[1], r: 5, mk: 'story', map: 'Saint-Lazare', show: () => G.day === 3 && !G.done.lazare && hour() < 19 && (G.inv.lazare === 'with' || G.inv.lazare === 'alone'), label: () => (noM() && G.day === 3 && !G.done.lazare && hour() < 19) ? (RT.followers.length >= 8 ? 'Lead the crowd against the convent gate' : 'Saint-Lazare: you need 8 followers (' + RT.followers.length + '/8' + (crowdCap() < 8 ? ', Aura holds ' + crowdCap() : '') + ')') : null,
     use: () => { if (RT.followers.length >= 8) lazareMission(); else toast(crowdCap() < 8 ? 'One man does not open a convent. Your Aura holds only ' + crowdCap() + ' followers — earn more trust.' : 'One man does not open a convent. Rally neighbours with ' + keyName('rally') + '.'); } });
-  const muster = (x, z) => { fixture(x, z, 0, () => { const a = mkNpc('A militia sergeant', x, z, 0, outfit('militia')); a.cock = 2; return a; }, () => G.day === 4 && !G.flags.armed); poi({ x, z, r: 3, mk: 'story', map: 'Muster for the Invalides', show: () => G.day === 4 && !G.flags.armed, label: () => (noM() && G.day === 4 && !G.flags.armed) ? 'March with the Faubourg to the Invalides' : null, use: () => talk([['A militia sergeant', 'Thirty thousand muskets in the cellars of the Invalides, citizen, and the old pensioners will not lift a finger to stop us. It is an hour’s march across Paris. Are you coming?', [{ t: 'March to the Invalides', sub: 'About an hour and a quarter. Your followers come with you.', fn: () => travel('<b>Across Paris</b>Down the rue Saint-Antoine, past the Hôtel de Ville, over the Pont Royal — ten thousand, twenty thousand people, more at every corner.', LOC.espl[0], LOC.espl[1], 0, 75, () => { RT.invCrowd = spawnCrowd(26, -252, 180, 16, { fx: -252, fz: 204, cock: 2, cheer: false }); RT.invCrowd.forEach(a => { a.ttl = 500; }); banner('Les Invalides', 'Thirty thousand muskets in the cellars'); }) }, { t: 'Not yet', sub: G.loaves + G.flour ? '' : 'You have no bread for tonight. There will be none by afternoon.' }]]]) }); };
+  const muster = (x, z) => { fixture(x, z, 0, () => { const a = mkNpc('A militia sergeant', x, z, 0, outfit('militia')); a.cock = 2; return a; }, () => G.day === 4 && !G.flags.armed && hour() < 13); poi({ x, z, r: 3, mk: 'story', map: 'Muster for the Invalides', show: () => G.day === 4 && !G.flags.armed && hour() < 13, label: () => (noM() && G.day === 4 && !G.flags.armed && hour() < 13) ? 'March with the Faubourg to the Invalides' : null, use: () => talk([['A militia sergeant', 'Thirty thousand muskets in the cellars of the Invalides, citizen, and the old pensioners will not lift a finger to stop us. It is an hour’s march across Paris. Are you coming?', [{ t: 'March to the Invalides', sub: 'About an hour and a quarter. Your followers come with you.', fn: () => travel('<b>Across Paris</b>Down the rue Saint-Antoine, past the Hôtel de Ville, over the Pont Royal — ten thousand, twenty thousand people, more at every corner.', LOC.espl[0], LOC.espl[1], 0, 75, () => { RT.invCrowd = spawnCrowd(26, -252, 180, 16, { fx: -252, fz: 204, cock: 2, cheer: false }); RT.invCrowd.forEach(a => { a.ttl = 500; }); banner('Les Invalides', 'Thirty thousand muskets in the cellars'); }) }, { t: 'Not yet', sub: G.loaves + G.flour ? '' : 'You have no bread for tonight. There will be none by afternoon.' }]]]) }); };
   muster(224.6, 1.4); muster(57, 66);
   poi({ x: LOC.pensioner[0], z: LOC.pensioner[1], r: 2.6, label: () => noM() ? 'Talk to the old pensioner' : null, use: () => talk([['An old pensioner', G.day === 4 ? 'The Governor ordered us to draw the hammers from the muskets so they could never fire. Twenty of us, six hours’ work — and we managed twenty muskets. Old hands are slow, citizen. Terribly slow.' : G.day === 3 ? 'They have been carting powder out of here by night. To the Bastille, I hear. Somebody up there is frightened.' : 'Fontenoy. That is where I left the leg. The King gives us soup and a bed here — and expects us to keep his muskets oiled. Thirty thousand of them, down below.']]) });
   poi({ x: LOC.invGate[0], z: LOC.invGate[1], r: 3.2, mk: 'story', map: 'The Invalides cellars', show: () => G.day === 4 && !G.flags.armed, label: () => (noM() && G.day === 4 && !G.flags.armed) ? 'Go down into the cellars' : (noM() && G.day === 4 && G.flags.armed && !G.flags.atBastille) ? 'March on the Bastille' : null,
@@ -3566,15 +4151,218 @@ function updateStory(dt) {
   RT.beatT = (RT.beatT || 0) - dt; if (RT.beatT <= 0) { RT.beatT = .4; RT.beat = storyBeat(); if (!RT.mission) setObjective(RT.beat ? RT.beat.t : ''); }
   if (RT.mission || RT.mode !== 'play') return;
   if (G.day === 2 && !G.flags.necker && near(LOC.prGarden, 24) && P.z < -12 && P.z > -68 && P.x > -146 && P.x < -108) neckerScene();
-  if (G.day === 4 && !G.flags.bastilleDone && !G.flags.atBastille && hour() >= 17.6) {
-    G.flags.fallen = G.flags.chains = G.flags.bastilleDone = G.flags.lateBastille = 1; applyDay(); SFX.tocsin(4);
-    banner('The Bastille has fallen', 'Half past five — and you were not there', 'pass'); deed('Was elsewhere when the Bastille fell'); save();
-  }
   if (G.day === 4 && !G.flags.bastilleDone && (G.flags.armed || hour() >= 11) && near(LOC.bastPlace, 26)) { if (!G.flags.armed && !G.flags.atBastille) { G.flags.atBastille = 1; toast('You come to the Bastille without a musket — like most of the crowd.'); } bastilleMission(); }
   if (G.day === 3 && !G.flags.gun && !BRK.some(b => b.gun) && near(LOC.gunsmith, 60)) addBreakable({ x: LOC.gunsmith[0], z: LOC.gunsmith[1] - .3, r: 1, hp: 6, kind: 'door', gun: true, label: 'Break in the gunsmith’s door', onBreak: () => { G.flags.gun = 1; G.weapon = 1; addHeat(1.2); deed('Looted a gunsmith’s shop for arms'); talk([['', 'The crowd behind you strips the racks in a minute: fowling-pieces, old pistols, a halberd from the reign of Louis XIV. You come away with a boar-spear as good as any pike — and not one grain of powder.'], ['', 'All over Paris on July 13, gunsmiths’ shops were emptied like this. The new militia called it looting, and hanged a few men for it.']]); } });
   const c = W.camp; if (P.x > c[0] && P.x < c[2] && P.z > c[1] && P.z < c[3]) { if (!(RT.campT > RT.time)) { RT.campT = RT.time + 6; toast('This is the army’s camp. The sentries have orders to fire.', 'bad'); crime('trespass'); } }
 }
 
+/* ============ HOW INVOLVED DO YOU WANT TO BE? ============
+   Bread, the news of Necker and the Bastille happen to you. Four other events are invitations: Toinot,
+   the thirteen-year-old apprentice from your stair, runs up with the news and you choose whether to go,
+   to go without him, or to stay out of it. Take him along to three or four of them and the Bastille,
+   where he follows you either way, will cost him. */
+OUTF.toinot = { top: K(0x8a6a48), legs: K(0x5a4632), skin: COLS.skin[0], hair: COLS.hair[3], hat: 2, hatC: K(0x3a5a7a), scale: .76, stripe: K(0xd9c9a3), apron: K(0x7a5a38) };
+const KID_HOME = [213.6, 7.6];
+const INVITES = [
+  { id: 'march', day: 2, from: 12.7, to: 15.5, ok: () => G.flags.necker && !G.flags.charged,
+    lines: ['Jean-Baptiste! They took the busts of Necker and the Duke of Orléans out of Curtius’s waxworks — they are carrying them down the rue Saint-Honoré in black crêpe! Everybody is following!'],
+    why: 'Nothing in it for your purse. But it is your city — and Necker was the one minister who kept grain coming.', title: 'the procession' },
+  { id: 'barriere', day: 2, from: 20.6, to: 23.3, ok: () => !G.flags.burn_trone,
+    lines: ['They are going to burn the Barrière du Trône tonight! The customs men are scared stiff — and Pierrot says the office is stuffed with food they confiscated!'],
+    why: 'Every tollhouse is a tax on your supper — and a share of what is inside would feed the household tonight.', title: 'the burning of the barrière' },
+  { id: 'lazare', day: 3, from: 7.2, to: 16.5, ok: () => !G.done.lazare,
+    lines: ['The monks of Saint-Lazare have their barns full of grain while we queue since four in the morning! The whole Faubourg Saint-Denis is going to open them up!'],
+    why: 'Grain for the market — and a porter’s share of flour for the man who carries it.', title: 'Saint-Lazare' },
+  { id: 'invalides', day: 4, from: 7.3, to: 11, ok: () => !G.flags.armed,
+    lines: ['They are marching to the Invalides for muskets — thirty thousand of them! The old soldiers there won’t even fight!'],
+    why: 'A musket of your own. And the Bastille’s cannon are pointed down your street.', title: 'the Invalides' }
+];
+const KID_GLEE = ['Did you see it? Wait till I tell Grand-mère! …No — I won’t tell Grand-mère.', 'That was the best day of my life! Next time I want a pike of my own!', 'I’m not scared of anything now. Not soldiers, not horses — nothing!', 'Where next, Jean-Baptiste? Wherever you go, I go.'];
+const kidName = 'Toinot';
+function kidInit() { G.inv = G.inv || {}; G.kid = G.kid || { k: 0, with: [] }; G.part = G.part || {}; }
+function newKid(x, z) { const a = mkNpc(kidName, x, z, 0, OUTF.toinot); a.fixed = false; a.keep = true; a.fix = null; RT.kidAgent = a; return a; }
+function kidGoHome(a, line) {
+  if (!a || a.dead) return; if (line) say(a, line);
+  a.escort = false; a.keep = false; a.route = true; a.pspd = 4.4; goTo(a, KID_HOME[0], KID_HOME[1]); a.onArrive = x => { x.dead = true; };
+  if (RT.kid === a) RT.kid = null;
+}
+function startInvite(v) {
+  let a = RT.kidAgent && !RT.kidAgent.dead ? RT.kidAgent : null;
+  if (a && a.fix) { a.fix.a = null; a.fix = null; }
+  if (!a || a.dp > 70) { if (a) a.dead = true; const p = NAV.randomNear(P.x, P.z, 18, 28) || NAV.randomNear(P.x, P.z, 6, 14) || [P.x + 6, P.z]; a = newKid(p[0], p[1]); }
+  a.route = null; a.path = null; a.escort = true; a.espd = 7.4; a.keep = true; a.fixed = false; a.noFace = false;
+  RT.invite = { v, a, t: 0, called: false };
+}
+function deliverInvite(v, a) {
+  kidInit(); a.escort = false; a.fx = P.x; a.fz = P.z;
+  if (v.news) { neckerByKid(a); return; }
+  if (v.bastille) {
+    talk([[kidName, 'Jean-Baptiste! They are all at the Bastille — the whole Faubourg! They want the powder, and the Governor won’t give it up. I’m going too, whatever anyone says!', [
+      { t: 'Then stay close to me.', fn: () => { G.inv.bastille = 'with'; kidJoin(a, 'Right behind you!'); } },
+      { t: 'Go home, Toinot!', sub: 'He won’t. Not today.', fn: () => { G.inv.bastille = 'with'; kidJoin(a, 'Not today, Jean-Baptiste. Not today.'); } }]]]);
+    return;
+  }
+  const L = v.lines.map(l => [kidName, l]);
+  L.push(['', v.why, [
+    { t: 'Let’s go!', sub: 'Toinot comes with you.', fn: () => { G.inv[v.id] = 'with'; kidJoin(a, 'Allons-y!'); } },
+    { t: 'Go home, Toinot. I’ll go.', sub: 'He sulks, but he does as he is told.', fn: () => { G.inv[v.id] = 'alone'; kidGoHome(a, 'It’s not fair…'); } },
+    { t: 'We should both stay out of this.', sub: 'It will happen without you.', fn: () => { G.inv[v.id] = 'skip'; kidGoHome(a, 'Fine. Fine!'); toast('You stay out of ' + v.title + '. Paris will go on without you.', '', 'choice'); } }]]);
+  talk(L);
+}
+function kidJoin(a, line) { a.escort = true; a.espd = 6.6; a.keep = true; RT.kid = a; if (line) say(a, line); }
+function neckerByKid(a) {
+  talk([[kidName, 'Jean-Baptiste! Necker is dismissed! The King sent him away — a rider came from Versailles at noon!'],
+    [kidName, 'A young lawyer jumped up on a table at the Café de Foy with a pistol in each hand and shouted “To arms!” Everyone is pulling leaves off the chestnut trees for cockades — green, for hope. Here, I brought you one!']], () => {
+    G.flags.necker = 1; if (!G.cock) G.cock = 1; addAura(4, 'you wear the green leaf'); deed('Heard of Necker’s dismissal from Toinot'); banner('Necker is dismissed', 'Sunday, July 12 — the news reaches Paris', 'pass'); save();
+    const m = INVITES[0]; if (hour() < m.to && !G.flags.charged) deliverInvite(m, a); else kidGoHome(a);
+  });
+}
+// a mission (or the Invalides) has just ended; Toinot reacts
+function kidAfter(id, failed) {
+  kidInit(); const a = RT.kid; if (!a || a.dead) return;
+  if (failed) { kidGoHome(a, 'Let’s go home, Jean-Baptiste.'); return; }
+  if (['march', 'barriere', 'lazare', 'invalides'].includes(id) && !G.kid.with.includes(id)) { G.kid.with.push(id); G.kid.k = G.kid.with.length; }
+  if (id === 'bastille') { kidGoHome(a, 'We took the Bastille! Wait till I tell Grand-mère!'); return; }
+  const line = KID_GLEE[Math.min(KID_GLEE.length - 1, G.kid.k - 1)];
+  if (id === 'invalides') { say(a, line); return; }             // he marches on with you
+  talk([[kidName, line]], () => kidGoHome(a));
+}
+function kidAtBastille() {
+  kidInit(); let a = RT.kid && !RT.kid.dead ? RT.kid : null;
+  if (!a) { const p = NAV.randomNear(P.x, P.z, 3, 7) || [P.x + 2, P.z]; a = newKid(p[0], p[1]); say(a, G.kid.k ? 'You didn’t think I’d miss this one?' : 'Grand-mère can’t keep me home today. Nobody can!'); }
+  kidJoin(a); G.inv.bastille = 'with';
+}
+function kidAtChains() {
+  const a = RT.kid; if (!a || a.dead) return;
+  if (G.kid.k >= 3) {
+    a.escort = false; a.down = 999; a.fall = .01; a.ttl = 7; RT.kid = null; G.kid.wounded = 1;
+    say(a, 'Jean-Bap—!'); toast('Toinot is hit! Men drag him back out of the line of fire.', 'bad'); SFX.bad(); deed('Toinot was wounded at the Bastille');
+  } else say(a, 'I’m right behind you!');
+}
+function kidBastilleNote() {
+  kidInit();
+  if (G.kid.wounded) return '<p class="bad">Toinot is among the wounded: a musket ball through the arm. The surgeon says he will keep it. He is thirteen. Before today you had taken him into ' + G.kid.k + ' of this week’s troubles.</p>';
+  return '<p>Toinot stayed at your back all afternoon, white as chalk and grinning. ' + (G.kid.k ? 'He has been at your side more than once this week. Today his luck held.' : 'You kept him out of the worst of this week — and today his luck held.') + '</p>';
+}
+function forcedBastille() {
+  travel('<b>The Faubourg marches</b>You cannot stay away. The whole street is going — the bakers’ boys, the Widow Tessier’s neighbours, men you have known all your life — and the crowd carries you down the rue Saint-Antoine.', LOC.bastPlace[0], 27, Math.PI, 15, () => { if (RT.invCrowd) { RT.invCrowd.forEach(a => { a.dead = true; }); RT.invCrowd = null; } });
+}
+
+/* ---- watching from a distance: smoke over the city, gunfire carried on the wind ---- */
+function eventPlumes() {
+  const d = G.day, h = hour(), L = [];
+  if (d === 2 && h >= 14.9 && h < 16.3) L.push([-205, 60, .5, .78, 1]);                                  // dust over the Tuileries
+  if (d === 2 && h >= 20.8) for (const k in W.barr) L.push([W.barr[k].box[0], W.barr[k].box[1], 1.3, .2, 7]);   // the barrières burn
+  if (d === 3) for (const k in W.barr) L.push([W.barr[k].box[0], W.barr[k].box[1], .45, .3, 7]);
+  if (d === 4 && h >= 13.4 && !G.flags.fallen) L.push([158, -45, 1.8, .55, 30]);                          // powder smoke over the Bastille
+  if (d === 4 && G.flags.fallen && h < 21) L.push([158, -45, .7, .45, 30]);
+  return L;
+}
+function drawPlumes(dt) {
+  if (!dt) return; const cx = R.cam.position.x, cz = R.cam.position.z;
+  for (const p of eventPlumes()) {
+    const dd = hyp(p[0] - cx, p[1] - cz); if (dd < 50 || dd > 760) continue;
+    if (Math.random() < dt * 3.2 * p[2]) { const k = p[3] + rnd(-.06, .06); FX.spawn(p[0] + rnd(-5, 5), p[4] + rnd(0, 5), p[1] + rnd(-5, 5), rnd(-.5, 1.4), rnd(3, 6), rnd(-.8, .8), rnd(9, 13), rnd(6, 10), 3.4, k, k * .97, k * .95, .5, false, 0); }
+  }
+  // the battle can be heard across the Faubourg and the Marais
+  if (G.day === 4 && hour() >= 13.4 && !G.flags.fallen && !G.flags.atBastille && RT.mode === 'play') {
+    RT.distT = (RT.distT || 3) - dt; const dd = hyp(158 - P.x, -40 - P.z);
+    if (RT.distT <= 0 && dd < 420) { RT.distT = rnd(3, 8); SFX.musket(true); if (rnd() < .25) setTimeout(() => SFX.drum(), 300); }
+  }
+}
+
+/* ---- the towers of Notre-Dame ---- */
+function towerTarget() {
+  const d = G.day, h = hour();
+  if (d === 2 && h >= 20.8) return [342, 20];
+  if (d === 2 && h >= 14.5 && h < 16.5) return [-205, 60];
+  return [158, -40];
+}
+function towerView() {
+  fadeDo('<b>Notre-Dame</b>You cross to the Cité and climb three hundred and eighty-seven steps to the top of the north tower.', () => {
+    passTime(35); const nz = rivZ(74), t = towerTarget();
+    CAM.tp = [62, 44, nz - 2.6]; CAM.vyaw = Math.atan2(t[0] - 62, t[1] - (nz - 2.6)); CAM.vp = -.2;   // the real towers stand 69 m over a much lower city CAM.mode = 'tower';
+    R.cam.far = 900; R.cam.updateProjectionMatrix(); setMode('view'); setPrompt('act', 'Climb back down (look around with the mouse, stick or arrows)');
+    if (!G.seen.tower) { G.seen.tower = 1; addAura(1, null, true); }
+  }, 900);
+}
+function leaveTower() {
+  setMode('play');
+  fadeDo('You climb back down.', () => { CAM.mode = 'follow'; R.cam.far = 460; R.cam.updateProjectionMatrix(); passTime(20); snapCamera(); setSky(hour(), DAYS[G.day].oc); });
+}
+function towerCamera(dt) {
+  if (IN.camDX || IN.camDY) { CAM.vyaw -= IN.camDX * .004; CAM.vp = clamp(CAM.vp + IN.camDY * .003, -.6, .25); IN.camDX = IN.camDY = 0; }
+  CAM.vyaw -= IN.mx * dt * .9; CAM.vp = clamp(CAM.vp - IN.my * dt * .5, -.6, .25);
+  const p = CAM.tp; R.cam.position.set(p[0], p[1], p[2]); R.cam.lookAt(p[0] + Math.sin(CAM.vyaw) * 100, p[1] + CAM.vp * 100, p[2] + Math.cos(CAM.vyaw) * 100);
+  R.scene.fog.near = 180; R.scene.fog.far = 820;
+}
+
+/* ---- the grind: piecework at the timber yard, any day ---- */
+function pieceworkMission() {
+  const drop = NAV.nearestFree(283, 41) || [283, 41];
+  startMission({ id: 'piece', title: 'Hauling for Lacroix', steps: [
+    ST_.say([['Lacroix, timber merchant', G.day >= 2 ? pick(['Still a sou a load, joiner. Bread is ' + DAYS[G.day].price + ' and I know it — but nobody is ordering furniture in a week like this.', 'One sou. The carters won\u2019t come through the barrières, the shops are shut. I can\u2019t pay what I don\u2019t take in.']) : pick(['A sou a load, joiner: three planks to the cart by the workshop. Mind your back.', 'The world may be ending, but the Faubourg still needs oak. A sou a load.'])]]),
+    ST_.carry('Haul planks from the timber pile to the cart', LOC.timber, drop, 3, 'plank', { spd: 4.5 })
+  ], onDone: () => { G.gigs.piece = (G.gigs.piece || 0) + 1; passTime(85); addSous(1, 'honest', 'a load hauled'); if (G.gigs.piece === 1) deed('Hauled timber by the load at Lacroix’s yard'); save(); } });
+}
+
+/* ---- the frame ---- */
+function updChoices(dt) {
+  if (RT.mode !== 'play') return; kidInit();
+  const h = hour(), d = G.day;
+  if (RT.kidAgent && RT.kidAgent.dead) { if (RT.kid === RT.kidAgent) RT.kid = null; RT.kidAgent = null; }
+  if (RT.kidPending && !RT.mission) { const p = RT.kidPending; RT.kidPending = null; kidAfter(p.id, p.failed); if (RT.mode !== 'play') return; }
+  // invitations that were never answered close; the events go ahead without you
+  for (const v of INVITES) if (v.day === d && h >= v.to && G.inv[v.id] === undefined) { G.inv[v.id] = 'missed'; if (RT.invite && RT.invite.v === v) { kidGoHome(RT.invite.a); RT.invite = null; } }
+  if (d === 2 && h >= 16 && !G.flags.charged) { G.flags.charged = 1; toast('Word runs through the streets: the Royal-Allemand charged the crowd in the Tuileries gardens.', '', 'news'); }
+  // the boy you took along wanders home if the thing you were going to do is over
+  if (RT.kid && !RT.mission) { const v = INVITES.find(x => G.inv[x.id] === 'with' && x.day === d && !G.kid.with.includes(x.id)); if (!v && !(d === 4 && !G.flags.bastilleDone)) kidGoHome(RT.kid, 'I’d better go home.'); else if (v && !v.ok()) kidGoHome(RT.kid, 'It’s all over. I’m going home.'); }
+  if (RT.kid && !RT.kid.dead && RT.kid.dp > 60) { const p = NAV.randomNear(P.x, P.z, 4, 10); if (p) { RT.kid.x = p[0]; RT.kid.z = p[1]; RT.kid.path = null; } }
+  if (!RT.invite && !RT.mission && !P.mount) {
+    if (d === 2 && !G.flags.necker && h >= 12.75) startInvite({ news: true });
+    else if (d === 4 && !G.flags.atBastille && !G.flags.armed && h >= 12 && !G.inv.bastille) startInvite({ bastille: true });
+    else for (const v of INVITES) if (v.day === d && h >= v.from && h < v.to && G.inv[v.id] === undefined && v.ok() && !RT.kid) { startInvite(v); break; }
+  }
+  const I = RT.invite;
+  if (I) {
+    const a = I.a; I.t += dt;
+    if (!a || a.dead || RT.mission) { if (a && !a.dead && RT.mission) kidGoHome(a); RT.invite = null; }
+    else {
+      if (!I.called && a.dp < 26) { I.called = true; say(a, 'Jean-Baptiste! Jean-Baptiste!', 3); SFX.shout(); }
+      if (a.dp < 2.8) { RT.invite = null; deliverInvite(I.v, a); }
+      else if (I.t > 80 && !I.v.news && !I.v.bastille) { RT.invite = null; kidGoHome(a, 'Fine — be like that!'); }
+    }
+  }
+  if (d === 4 && !G.flags.bastilleDone && !G.flags.atBastille && h >= 16.5 && !RT.mission) forcedBastille();
+}
+function setupChoices() {
+  // Toinot about the stair and the fountain when he is not off somewhere with you
+  const f = fixture(KID_HOME[0], KID_HOME[1], .4, () => { const a = mkNpc(kidName, KID_HOME[0], KID_HOME[1], .4, OUTF.toinot); RT.kidAgent = a; return a; },
+    () => hour() > 7 && hour() < 21 && !RT.kid && !RT.invite && !(G.kid && G.kid.wounded));
+  poi({ x: KID_HOME[0], z: KID_HOME[1], r: 2.4, label: () => (!RT.mission && f.a && !f.a.dead && f.a.dp < 3) ? 'Talk to Toinot' : null, use: () => {
+    kidInit(); const d = G.day, k = G.kid.k;
+    const L = [['Bonjour, Jean-Baptiste! Maître Dubois let me sweep the shop again. One day I’ll make an armoire as fine as yours!', 'Grand-mère says the bread used to be eight sous. Was it really?'],
+      ['Grand-mère says the soldiers on the Champ de Mars are Germans. Have you ever seen a German, Jean-Baptiste?', 'Pierrot says the King is going to close the Assembly. What is the Assembly, exactly?'],
+      [G.flags.necker ? 'Necker! Necker! Everyone is wearing a leaf — look, I have two!' : 'Grand-mère made me promise to stay home. It’s Sunday, she says. As if that matters.'],
+      ['They are handing out pikes at the district! I asked for one and the sergeant laughed at me.', 'Did you hear the bells all night? I counted to four hundred and fell asleep.'],
+      ['Everyone says today is the day.']][d];
+    const lines = [[kidName, pick(L)]]; if (k >= 2) lines.push([kidName, 'Grand-mère cried when I told her where we went. But you’ll take me next time, won’t you?']);
+    talk(lines);
+  } });
+  const t = NAV.nearestFree(70, 102) || [70, 102];
+  poi({ x: t[0], z: t[1], r: 3, mk: 'gig', map: 'Notre-Dame: the lookout', show: () => hour() > 6 && hour() < 21.5, label: () => (!RT.mission && hour() > 6 && hour() < 21.5) ? 'Cross to the Cité and climb the towers of Notre-Dame' : null, use: towerView });
+  const lp = NAV.nearestFree(293.5, 48.5) || [293.5, 48.5];
+  fixture(lp[0], lp[1], -1.2, () => mkNpc('Lacroix, timber merchant', lp[0], lp[1], -1.2, Object.assign(outfit('artisan'), { top: K(0x5a4030), hat: 5, hatC: K(0x3a2a1c) })), () => hour() > 6 && hour() < 19.6);
+  poi({ x: lp[0], z: lp[1], r: 2.6, mk: 'gig', map: 'Timber yard: piecework (+1 a load)', show: () => (G.gigs.piece || 0) < 5 && hour() > 6 && hour() < 19.5,
+    label: () => RT.mission || hour() < 6 || hour() > 19.5 ? null : (G.gigs.piece || 0) < 5 ? 'Haul timber for Lacroix — 1 sou a load (' + (G.gigs.piece || 0) + '/5 today)' : 'Talk to Lacroix',
+    use: () => { if ((G.gigs.piece || 0) < 5) pieceworkMission(); else talk([['Lacroix, timber merchant', 'That is all the hauling there is today, joiner. Come back tomorrow.']]); } });
+}
+function participationText() {
+  kidInit();
+  const ev = [['march', 'the procession on July 12', () => G.part.march], ['barriere', 'the burning of the barrière', () => G.flags.burnedByYou], ['lazare', 'Saint-Lazare', () => G.done.lazare], ['invalides', 'the Invalides', () => G.flags.armed]];
+  return ev.map(e => e[1] + ': ' + (e[2]() ? (G.kid.with.includes(e[0]) ? 'took part, with Toinot' : 'took part') : G.inv[e[0]] === 'skip' ? 'chose to stay out' : 'not there'));
+}
+function toinotText() { kidInit(); const n = G.kid.k + ' time' + (G.kid.k === 1 ? '' : 's'); return G.kid.wounded ? 'wounded at the Bastille, after being taken along ' + n + ' before' : 'came through unhurt (taken along ' + n + ' before the Bastille)'; }
 /* ============================ 11 · DEBRIEF ============================ */
 const QUESTIONS = [
   'For two days in this game nothing “happens” except the price of bread. Using your own ledger as evidence, explain why a Parisian worker might have been ready to revolt before Necker was dismissed. What actually changed on July 12 — people’s conditions, or something else?',
@@ -3604,7 +4392,7 @@ function summaryText() {
     '• Districts where people rallied to me: ' + (s.rallied.length ? s.rallied.join(', ') : 'none'),
     '• Neighbours I struck: ' + s.civHits + ' · soldiers I struck: ' + s.solHits + ' · Gardes Françaises won over: ' + s.defect + ' · followers shot down: ' + s.lost + ' · times arrested: ' + s.arrests,
     '• The gouging baker: ' + (G.choice.baker === 'paid' ? 'I paid his price' : G.choice.baker === 'taxed' ? 'I led a taxation populaire (bread at the people’s price)' : 'no encounter'),
-    '• Governor de Launay: ' + launayText(), '');
+    '• Governor de Launay: ' + launayText(), '• Toinot, the boy from my stair: ' + toinotText(), '• How involved I was: ' + participationText().join('; '), '');
   L.push('DAY BY DAY');
   for (const r of s.days) { const D = DAYS[r.d]; L.push(D.dow + ' ' + D.date + ' — bread ' + D.price + ' sous · earned: honest ' + r.honest + ', smuggling ' + r.shadow + ', street ' + r.street + ' · household ' + (r.fed ? 'FED' : 'HUNGRY') + ' · purse at night ' + r.sous + ' sous'); for (const a of s.acts) if (a[0] === r.d) L.push('    – ' + a[1]); }
   L.push('', 'MY ANSWERS');
@@ -3618,7 +4406,7 @@ function showDebrief() {
   let h = '<div class="kick" style="text-align:center">Liberté City · Paris, July 10–14, 1789</div><h1>Historical Record &amp; Debrief</h1><div class="tri"><i></i><i></i><i></i></div>';
   h += '<p class="verdict">Your path: <b>' + pf[0] + '</b></p><p style="text-align:center;max-width:640px;margin:0 auto 6px">' + pf[1] + '</p>';
   h += '<h2>1 · Your record</h2><div class="grid">' + stat(s.hungry + ' of ' + Math.max(1, s.days.length), 'nights your household went hungry') + stat(e.honest + ' s', 'earned by honest labour') + stat(e.shadow + ' s', 'earned by smuggling') + stat(e.street + ' s', 'earned by street action') + stat(s.spentBread + ' s', 'spent on bread (' + s.bought + ' bought)') + stat(Math.round(s.peakAura) + '/100', 'peak Aura') + stat(s.peakCrowd, 'largest crowd you led') + stat(s.rallied.length, 'districts rallied') + stat(s.civHits, 'neighbours you struck') + stat(s.defect, 'Gardes Françaises won over') + stat(s.lost, 'followers shot down') + stat(s.seized, 'loaves got by crowd action') + '</div>';
-  h += '<p><b>Districts where people rallied to you:</b> ' + (s.rallied.length ? esc(s.rallied.join(', ')) : 'none') + '.<br><b>The gouging baker:</b> ' + (G.choice.baker === 'paid' ? 'you paid his price.' : G.choice.baker === 'taxed' ? 'you led a <i>taxation populaire</i> — bread at the people’s price.' : 'you never faced him.') + '<br><b>Governor de Launay:</b> ' + esc(launayText()) + '.</p>';
+  h += '<p><b>Districts where people rallied to you:</b> ' + (s.rallied.length ? esc(s.rallied.join(', ')) : 'none') + '.<br><b>The gouging baker:</b> ' + (G.choice.baker === 'paid' ? 'you paid his price.' : G.choice.baker === 'taxed' ? 'you led a <i>taxation populaire</i> — bread at the people’s price.' : 'you never faced him.') + '<br><b>Governor de Launay:</b> ' + esc(launayText()) + '.<br><b>Toinot:</b> ' + esc(toinotText()) + '.</p><p><b>How involved you chose to be:</b></p><ul>' + participationText().map(t => '<li>' + esc(t) + '</li>').join('') + '<li>the Bastille: you were there (no one in the Faubourg could stay away)</li></ul>';
   h += '<table class="tl">'; for (const r of s.days) { const D = DAYS[r.d], acts = s.acts.filter(a => a[0] === r.d).map(a => esc(a[1])).join('; '); h += '<tr><td>' + D.date.replace(', 1789', '') + '</td><td>Bread ' + D.price + ' sous. Earned ' + (r.honest + r.shadow + r.street) + ' (honest ' + r.honest + ', smuggling ' + r.shadow + ', street ' + r.street + '). Household <b class="' + (r.fed ? 'good' : 'bad') + '">' + (r.fed ? 'fed' : 'hungry') + '</b>.' + (acts ? ' ' + acts + '.' : '') + '</td></tr>'; } h += '</table>';
   if (tot) h += '<p>Of every 100 sous you earned, <b>' + Math.round(e.honest / tot * 100) + '</b> came from wages, <b>' + Math.round(e.shadow / tot * 100) + '</b> from smuggling and <b>' + Math.round(e.street / tot * 100) + '</b> from street action. You spent <b>' + s.spentBread + '</b> sous on bread — ' + Math.round(s.spentBread / Math.max(1, tot + 12) * 100) + '% of everything you had.</p>';
   h += '<h2>2 · What really happened</h2><table class="tl">' +
@@ -3629,7 +4417,7 @@ function showDebrief() {
     '<tr><td>July 14</td><td>A huge crowd took some 30,000 muskets from the Invalides, then marched on the Bastille for powder. After hours of negotiation and about four hours of fighting — and the arrival of Gardes Françaises with cannon — the fortress surrendered around 5:30 p.m. Ninety-eight attackers died. Governor de Launay was killed on the way to the Hôtel de Ville. Seven prisoners were freed.</td></tr>' +
     '<tr><td>After</td><td>The King withdrew his troops, recalled Necker, and on July 17 came to Paris to accept the new cockade. The official list of 954 “Conquerors of the Bastille” is mostly working people from the Faubourg Saint-Antoine; according to historian George Rudé, joiners and cabinetmakers — men like Jean-Baptiste — were the largest groups among them.</td></tr></table>';
   h += '<h2>3 · What this game changed or simplified</h2><ul>' +
-    '<li><b>Jean-Baptiste Moreau and his family are invented.</b> So are Dubois, Lebrun, La Fouine and the rest. Desmoulins, Hulin, de Launay, Necker and the events around them are real. The word <i>sans-culotte</i> for working Parisians like him only became common a year or two later.</li>' +
+    '<li><b>Jean-Baptiste Moreau and his family are invented.</b> So are Toinot, Dubois, Lebrun, La Fouine and the rest. Desmoulins, Hulin, de Launay, Necker and the events around them are real. The word <i>sans-culotte</i> for working Parisians like him only became common a year or two later.</li>' +
     '<li><b>The money is scaled down.</b> A real labourer earned perhaps 20–30 sous a day and a skilled journeyman somewhat more — but a household ate two loaves or more, so bread could swallow well over half of a family’s income, and for the poorest most of it. The game halves both sides: one loaf, one short wage.</li>' +
     '<li><b>The price did not really climb every day.</b> Officially the loaf stayed near 14½ sous. The game’s rising price (14 → 20) and its sold-out bakeries stand in for what Parisians actually faced: queues, shortages and the fear that tomorrow there would be none.</li>' +
     '<li><b>Paris is squeezed</b> to about a tenth of its size, with a handful of landmarks, and the streets are a sketch. Real Paris held some 600,000 people.</li>' +
@@ -3657,20 +4445,21 @@ function showHowTo() {
   card({ kick: 'How to play', title: 'Bread, Aura and Heat', html:
     '<table><tr><th>Do</th><th>Keyboard</th><th>Touch</th></tr><tr><td>Walk · run</td><td><kbd>W A S D</kbd> or arrows · hold <kbd>Shift</kbd></td><td>Left stick · push it to the edge</td></tr><tr><td>Talk, buy, enter, take a job</td><td><kbd>E</kbd> or <kbd>Enter</kbd></td><td><kbd>ACT</kbd></td></tr><tr><td>Strike, smash, fire</td><td><kbd>Space</kbd></td><td><kbd>STRIKE</kbd></td></tr><tr><td>Rally people to you</td><td><kbd>Q</kbd></td><td><kbd>RALLY</kbd></td></tr><tr><td>Pocket map &amp; ledger</td><td><kbd>M</kbd> or <kbd>Tab</kbd></td><td><kbd>MAP</kbd></td></tr><tr><td>Look around</td><td>Drag with the mouse · wheel zooms</td><td>Drag on the picture</td></tr></table>' +
     '<p><b>Bread.</b> Every day before midnight, bring a four-pound loaf home. Top-left shows your purse, today’s price and how much hunger your household can still bear. Three hungry nights and you are turned out.</p>' +
-    '<p><b>Aura</b> — the gold bar — is how far the street trusts you. It decides how many people fall in behind you when you rally them. It grows when you work beside your neighbours, share bread, carry news and stand up for them. <b>Strike a neighbour and it collapses, and your crowd melts away.</b> Some things in Paris can only be done by a crowd.</p>' +
+    '<p><b>Aura</b> — the gold bar — is how far the street trusts you. It decides how many people fall in behind you when you rally them. It grows when you work beside your neighbours, share bread, carry news and stand up for them. <b>Strike a neighbour and it collapses, and your crowd melts away.</b> Some things in Paris can only be done by a crowd.</p><p><b>No job today?</b> Help neighbours who wave you over, hand out pamphlets for the pamphleteers, or tear down the King\u2019s notices — all of it builds Aura. Crates and barrels can be smashed freely; a horse can be hired for 2 sous.</p>' +
     '<p><b>Heat</b> — the fleurs-de-lis, top-right — is the garrison’s interest in you: first the Watch, then the Gardes Françaises, then the Royal-Allemand cavalry, then the Swiss. Break their line of sight, duck into narrow alleys (horses cannot follow) or lie low in a tavern. A big enough crowd makes soldiers lose heart — and the Gardes Françaises may come over to you if you call on them.</p>' +
     '<p style="font-size:14px;color:var(--soft)">The game saves by itself. Gold markers are work and errands; red markers are the story; blue are bread and taverns.</p>' });
 }
 function showTeacher() {
   card({ kick: 'For teachers', title: 'Using Liberté City', html:
     '<p><b>What it is.</b> A 35–50 minute open-world simulation of Paris from July 10 to 14, 1789, built as homework or a supplement, not as a lesson in itself. Students play a journeyman joiner of the Faubourg Saint-Antoine who must bring home a loaf of bread every night.</p>' +
-    '<p><b>What it is meant to teach.</b></p><ul><li>The revolution of July 1789 grew out of a subsistence crisis: two deliberately uneventful days establish the wage-and-bread squeeze <i>before</i> Necker’s dismissal.</li><li>Crowds were not random: the Aura meter makes collective action depend on trust, and punishes violence against neighbours.</li><li>The sequence and geography of July 12–14: Palais-Royal, the barrières, Saint-Lazare, the militia, the Invalides, the Bastille.</li><li>Popular ideas of justice (<i>taxation populaire</i>) and their dark edge (the death of de Launay).</li></ul>' +
+    '<p><b>How much of the story is optional.</b> Bread every day, the news of Necker\u2019s dismissal and the Bastille are compulsory. The procession, the burning of the barrière, Saint-Lazare and the Invalides are invitations a student may accept, accept without the neighbour boy, or refuse — and the debrief records which. Taking the boy along to three or more of them gets him wounded at the Bastille.</p><p><b>What it is meant to teach.</b></p><ul><li>The revolution of July 1789 grew out of a subsistence crisis: two deliberately uneventful days establish the wage-and-bread squeeze <i>before</i> Necker’s dismissal.</li><li>Crowds were not random: the Aura meter makes collective action depend on trust, and punishes violence against neighbours.</li><li>The sequence and geography of July 12–14: Palais-Royal, the barrières, Saint-Lazare, the militia, the Invalides, the Bastille.</li><li>Popular ideas of justice (<i>taxation populaire</i>) and their dark edge (the death of de Launay).</li></ul>' +
     '<p><b>What students hand in.</b> The game ends with a <i>Historical Record &amp; Debrief</i>: their choices and ledger, what really happened, what the game simplified, and three discussion questions with answer boxes. One button copies everything as plain text for your LMS.</p>' +
     '<p><b>Good to know.</b> Progress saves in the browser (one save per device). Violence is not graphic, but the killing of de Launay is described. Prices and wages are scaled; the debrief says exactly how. It runs from a single HTML file and needs an internet connection only to load the 3D library.</p>' });
 }
 function showPause() {
   card({ kick: 'Paused', title: 'Liberté City', html: '<p style="text-align:center">' + DAYS[G.day].dow + ', ' + DAYS[G.day].date + ' · ' + clockLabel() + '</p>', buttons: [
     { label: 'Resume', pri: true }, { label: 'How to play', fn: showHowTo }, { label: SFX.muted ? 'Sound: off' : 'Sound: on', fn: () => { toggleMute(); showPause(); } },
+    { label: 'Graphics: ' + GFX_LABEL[R.gfx], fn: () => { cycleGfx(); showPause(); } }, { label: 'Performance readout: ' + (R.showPerf ? 'on' : 'off') + ' (F)', fn: () => { togglePerf(); showPause(); } },
     { label: 'Save & quit to title', fn: () => { if (RT.mission) failMission(null, true); save(); location.reload(); } }] });
 }
 function toggleMute() { const m = SFX.toggle(); $('bMute').style.opacity = m ? .45 : 1; $('bMute').textContent = m ? '×' : '♪'; }
@@ -3680,14 +4469,16 @@ function meleeNear() {
 }
 function tryStrike() {
   if (P.down > 0 || P.atk > 0 || P.carry || RT.freeze) return;
+  if (P.mount) { toast('No fighting from the saddle. ' + keyName('act') + ' to get down.', '', 'horse'); return; }
   if (G.ammo > 0 && P.reload <= 0 && !meleeNear()) { playerShoot(); return; }
-  P.atk = .01; P.atkHit = false; SFX.swing();
+  P.atk = .01; P.atkHit = false; SFX.swing(); scarePigeons(P.x, P.z, 5);
 }
 function updatePrompt() {
   if (RT.mg) { RT.near = null; setPrompt('strike', RT.mg.label); return; }
   const sp = RT.stepPOI;
   if (sp && d2(sp.x, sp.z, P.x, P.z) < sp.r * sp.r) { RT.near = sp; setPrompt('act', typeof sp.label === 'function' ? sp.label() : sp.label); return; }
   const p = nearestPOI(); if (p) { RT.near = p; setPrompt('act', p._l); return; }
+  if (P.mount) { RT.near = DISMOUNT; setPrompt('act', 'Get down from the horse'); return; }
   RT.near = null; const reach = weaponReach() + 1.2;
   for (const b of BRK) if (b.alive && hyp(b.x - P.x, b.z - P.z) - b.r < reach) { setPrompt('strike', b.label); return; }
   for (const a of AG) if (a.kind === 'sol' && a.unit === 'garde' && a.hostile && a.dp < 15 && a.down <= 0) { setPrompt('rally', 'Call on the Gardes Françaises to join the people'); return; }
@@ -3695,6 +4486,7 @@ function updatePrompt() {
   if (RT.mission && RT.mission.id === 'bastille' && RT.rallyHook) { setPrompt('rally', 'Calm the crowd'); return; }
   setPrompt(null);
 }
+const DISMOUNT = { use: () => dismount() };
 let _slow = 0, _save = 0, _mini = 0;
 function update(dt) {
   updateClock(dt); if (RT.mode !== 'play') return;
@@ -3711,7 +4503,7 @@ function update(dt) {
     for (const a of AG) { if (a.dead) continue; if (a.kind === 'sol' && a.hostile) { if (a.mount) nw = true; else nf = true; } else if (a.escort || a.lead) nf = true; }
     if (nf) NAV.flood(NAV.field, P.x, P.z, false, 150); if (nw) NAV.flood(NAV.fieldW, P.x, P.z, true, 190);
   }
-  updateAgents(dt); POP.update(dt); updateHeat(dt); updateMission(dt); if (RT.mode !== 'play') return; updateStory(dt); crowdSmash(dt); updBarks(dt); updRats(dt); updatePrompt();
+  updateAgents(dt); POP.update(dt); updateHeat(dt); updateMission(dt); if (RT.mode !== 'play') return; updateStory(dt); crowdSmash(dt); updBarks(dt); updRats(dt); updStreet(dt); updChoices(dt); updPigeons(dt); updatePrompt();
   _slow -= dt;
   if (_slow <= 0) {
     _slow = .5; updFixtures(); setSky(hour(), DAYS[G.day].oc);
@@ -3724,19 +4516,24 @@ function update(dt) {
 const _fw = new THREE.Vector3();
 function render(dt) {
   const m = RT.mode;
-  if (m === 'play' || m === 'title' || m === 'debrief') updateCamera(dt); else { R.cam.position.set(CAM.x, CAM.y, CAM.z); }
+  if (m === 'view') towerCamera(dt); else if (m === 'play' || m === 'title' || m === 'debrief') updateCamera(dt); else { R.cam.position.set(CAM.x, CAM.y, CAM.z); }
   const cam = R.cam; cam.getWorldDirection(_fw);
   R.sky.position.copy(cam.position); R.stars.position.copy(cam.position); R.sunSpr.position.copy(cam.position).addScaledVector(R.sunDir, 400);
-  R.sun.position.set(P.x, 0, P.z).addScaledVector(R.sunDir, 200); R.sun.target.position.set(P.x, 0, P.z); R.sun.target.updateMatrixWorld();
+  { // shadow box centred on the player (or the orbit target), snapped to whole shadow-map texels so edges don't crawl
+    const fx = CAM.mode === 'orbit' ? CAM.otx : P.x, fz = CAM.mode === 'orbit' ? CAM.otz : P.z, tx = 110 / 1024, sx = Math.round(fx / tx) * tx, sz = Math.round(fz / tx) * tx;
+    R.sun.position.set(sx, 0, sz).addScaledVector(R.sunDir, 200); R.sun.target.position.set(sx, 0, sz); R.sun.target.updateMatrixWorld();
+  }
   const cx = cam.position.x, cz = cam.position.z;
   for (let i = 0; i < AG.length; i++) {
     const a = AG[i]; if (a.dead) continue; const dx = a.x - cx, dz = a.z - cz, dd = dx * dx + dz * dz;
     if (dd > 135 * 135 || (dd > 100 && dx * _fw.x + dz * _fw.z < -4)) continue;
-    if (a.kind === 'wagon') drawWagon(a); else drawPerson(a);
+    a.far = dd > (R.gfx === 'low' ? 22 * 22 : 34 * 34);
+    if (a.kind === 'wagon') drawWagon(a); else if (a.kind === 'horse') drawHorse(a); else drawPerson(a);
   }
   if (m !== 'title' && m !== 'debrief') drawPerson(P);
-  drawDynamic(m === 'play' ? dt : 0); if (m !== 'title' && m !== 'debrief') drawRats(); FX.update(m === 'play' || m === 'title' || m === 'debrief' ? dt : 0);
-  R.B.end(); R.Cy.end(); R.Wh.end(); R.D.end(); R.Ring.end(); R.Mk.end();
+  drawDynamic(m === 'play' ? dt : 0); if (m !== 'title' && m !== 'debrief') { drawRats(); drawStreet(m === 'play' ? dt : 0); drawPlumes(m === 'play' || m === 'view' ? dt : 0); drawChimneys(m === 'play' || m === 'view' ? dt : 0); drawPigeons(); } FX.update(m === 'play' || m === 'view' || m === 'title' || m === 'debrief' ? dt : 0);
+  R.B.end(); R.Cy.end(); R.Wh.end(); R.D.end(); R.Ring.end(); R.Mk.end(); R.Hd.end(); R.Hs.end(); R.Tp.end();
+  if ((R.frameN = (R.frameN || 0) + 1) % 2 === 0 || m !== 'play') R.renderer.shadowMap.needsUpdate = true;
   R.renderer.render(R.scene, cam);
   if (m !== 'title' && m !== 'debrief') { updateHUD(); updLabels(dt); if (--_mini <= 0) { _mini = 3; drawMini(); } }
   if (UI.bannerT > 0) { UI.bannerT -= dt; if (UI.bannerT <= 0) $('hBanner').classList.remove('on'); }
@@ -3745,11 +4542,11 @@ let _last = 0;
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(.05, (now - _last) / 1000); _last = now; if (!(dt > 0)) return;
-  RT.time += dt; R.t = RT.time; IN.poll();
+  RT.time += dt; R.t = RT.time; IN.poll(); if (IN.take('perf')) togglePerf();
   try {
     if (RT.mode === 'play') { if (IN.take('pause')) showPause(); else if (IN.take('map')) openMap(); else update(dt); }
     else handleUiInput();
-    IN.flush(); render(dt); adaptQuality(dt);
+    IN.flush(); render(dt); if (R.showPerf) updPerf(dt); adaptQuality(dt);
   } catch (e) { IN.flush(); if (!RT.err) { RT.err = 1; console.error(e); } }
 }
 function beginGame(resume) {
@@ -3765,7 +4562,7 @@ function beginGame(resume) {
   }
 }
 function init() {
-  try { buildWorld(); buildBarricades(); NAV.build(); initRender(); buildMapImage(); setupFixtures(); setupPOIs(); }
+  try { buildWorld(); buildBarricades(); NAV.build(); initRender(); buildMapImage(); setupFixtures(); setupPOIs(); setupStreet(); setupChoices(); setupLife(); applyGfx(store.get('liberte-city-gfx') || 'auto'); }
   catch (e) { console.error(e); $('loadMsg').textContent = 'Paris could not be built on this device: ' + e.message; return; }
   G = newGame(); RT.props = [];
   CAM.mode = 'orbit'; CAM.otx = 168; CAM.otz = -22; CAM.oty = 9; CAM.oy = 56; CAM.odist = 138; CAM.yaw = 2.3; P.x = 168; P.z = -22;
