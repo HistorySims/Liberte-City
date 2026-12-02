@@ -43,12 +43,14 @@ When the computer catches up, it puts them back.
 | Talk, buy, enter, take a job | `E` or `Enter` | **ACT** |
 | Strike, smash, fire | `Space` | **STRIKE** |
 | Rally people to you | `Q` | **RALLY** |
-| Pocket map and ledger | `M` or `Tab` | **MAP** |
+| Pocket map and ledger (tap a place to make it your target) | `M` or `Tab` | **MAP** |
 | Look around | Drag with the mouse, wheel to zoom | Drag on the picture |
 | Pause | `P` or `Esc` | **II** button |
 | Performance readout | `F` | Pause → Performance readout |
 
 ## How it plays
+
+- **Finding the way.** A small chevron at your feet points along the streets toward your objective (gold), or toward a place you picked from the pocket map (blue). The beacon follows your pick, and it is let go when you arrive.
 
 - **Bread.** A loaf costs 14 sous on July 10 and 11, then 16, 18 and 20. Honest work (the cabinetmaker's bench, the flour barges, the printer's press) pays 10–13 sous for a whole day at first, and less as the city seizes up. Smuggling wine past the customs wall pays more; so does the street. Three hungry nights and the household is turned out.
 - **Aura** (the gold bar) is how far the street trusts you. It decides how many people follow you when you rally them. It grows when you work beside your neighbours, share bread, read the news aloud and stand up for people. **Strike a neighbour and it collapses and your crowd walks away**, so beating people up is a dead end. Several key events (the barrière, Saint-Lazare, the Abbaye) need a crowd.

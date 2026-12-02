@@ -2953,6 +2953,7 @@ function mapMarkers() {            // everything worth a dot: [x, z, colour, lab
   const out = [];
   for (const p of POI) { if (!p.mk || (p.show && !p.show())) continue; out.push([p.x, p.z, p.mk === 'story' ? '#a8263b' : p.mk === 'shop' ? '#24408e' : '#b98410', p.map || '', 0]); }
   const o = objectiveMarker(); if (o) out.push([o[0], o[1], '#a8263b', 'Objective', 1]);
+  if (G.target) out.push([G.target.x, G.target.z, '#3a7ab8', 'Your target', 1]);
   return out;
 }
 function drawMini() {
@@ -2980,7 +2981,7 @@ function openMap() {
   }
   g.fillStyle = '#2c6a35'; g.strokeStyle = '#f4eedf'; g.beginPath(); g.arc(X(LOC.home[0]), Z(LOC.home[1]), 8, 0, TAU); g.fill(); g.stroke(); g.fillStyle = '#fff'; g.font = 'bold 10px sans-serif'; g.fillText('H', X(LOC.home[0]), Z(LOC.home[1]) + 4);
   g.save(); g.translate(X(P.x), Z(P.z)); g.rotate(-P.h + Math.PI); g.fillStyle = '#1f1b16'; g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.moveTo(0, -13); g.lineTo(9, 10); g.lineTo(0, 5); g.lineTo(-9, 10); g.closePath(); g.fill(); g.stroke(); g.restore();
-  $('mapKey').innerHTML = '<span><i style="background:#2c6a35"></i>H · Home</span><span><i style="background:#a8263b"></i>Story</span><span><i style="background:#b98410"></i>Work &amp; errands</span><span><i style="background:#24408e"></i>Bread · taverns</span>' + key.join('');
+  $('mapKey').innerHTML = '<span><i style="background:#2c6a35"></i>H · Home</span><span><i style="background:#a8263b"></i>Story</span><span><i style="background:#b98410"></i>Work &amp; errands</span><span><i style="background:#24408e"></i>Bread · taverns</span>' + key.join(''); wireMapTargets(mk);
   $('mapR').innerHTML = ledgerHTML();
   const ab = $('abandonBtn'); if (ab) ab.onclick = () => { closeMap(); failMission('You walk away from the job.'); };
   $('mapClose').onclick = closeMap; $('mapHelp').onclick = () => { closeMap(); showHowTo(); };
@@ -3323,7 +3324,7 @@ function drawDynamic(dt) {
     const col = p.mk === 'story' ? cRed : p.mk === 'shop' ? cBlue : cGold;
     R.Mk.w(p.x, (p.h || 3.3) + Math.sin(t * 2.4 + p.x) * .16, p.z, t * 1.6 + p.x, 0, 1, 1.5, 1, col);
   }
-  const om = objectiveMarker();
+  const om = wayTarget();                                  // a place picked on the map takes the beacon
   // a far objective's beacon is drawn 380 m off in its direction, inside the camera's range
   if (om && RT.mode !== 'title') { const qx = R.cam.position.x, qz = R.cam.position.z, bdx = om[0] - qx, bdz = om[1] - qz, bd = hyp(bdx, bdz), bo = clamp((bd - 12) / 26, 0, 1), fk = Math.min(1, 380 / (bd || 1)); R.beacon.visible = bo > .02; R.beacon.material.opacity = bo * .9; R.beacon.position.set(qx + bdx * fk, 23, qz + bdz * fk); R.Ring.flatAt(om[0], .2, om[1], (om[2] || 2.2) * (1 + Math.sin(t * 4) * .06), cGold); } else R.beacon.visible = false;
   if (RT.pulse) { const pu = RT.pulse; pu.t += dt; R.Ring.flatAt(pu.x, .21, pu.z, pu.r * Math.min(1, pu.t / .45), cGold, 1 - pu.t / .7); if (pu.t > .7) RT.pulse = null; }
@@ -5072,6 +5073,53 @@ function drawSavant() {
   const c = Math.cos(a.h), s = Math.sin(a.h);
   R.B.part(a.x, 0, a.z, c, s, 0, .3, 1.05, .5 + SAVANT.slide * .7, 0, 0, .26, .05, 2.8, COLS.woodL);                            // held at his side, the far end sliding into the stone
 }
+/* ---- finding the way: a small chevron at Jean-Baptiste's feet points along the streets toward the objective, or toward
+   a place picked from the pocket map. A picked place takes over the beacon too, and is let go once he gets there. ---- */
+const WAY = { t: 0, dir: null, tx: 0, tz: 0 }, cWayGold = K(0xe0a830), cWayBlue = K(0x3a7ab8);
+function wayTarget() {
+  const T = G.target; if (T) return [T.x, T.z, T.name];
+  const o = objectiveMarker(); return o ? [o[0], o[1], null] : null;
+}
+function setTarget(x, z, name) { G.target = { x, z, name }; toast('Heading for ' + name + '. The chevron at your feet shows the way.', '', 'way'); }
+function clearTarget(quiet) { if (G.target && !quiet) toast('Target cleared.', '', 'way'); G.target = null; }
+function updWayfind(dt) {
+  const T = wayTarget(); if (!T) { WAY.dir = null; return; }
+  const d = hyp(T[0] - P.x, T[1] - P.z);
+  if (G.target && d < 7) { toast('You have reached ' + G.target.name + '.', '', 'way'); clearTarget(true); WAY.dir = null; return; }
+  if (d < 9) { WAY.dir = null; return; }
+  if ((WAY.t -= dt) > 0 && WAY.tx === T[0] && WAY.tz === T[1]) return;
+  WAY.t = .6; WAY.tx = T[0]; WAY.tz = T[1];
+  // along the streets: aim at the first point of the walking route that is a few strides off; straight at it if there is no route
+  let ax = T[0], az = T[1];
+  if (!P.boat && NAV.free(P.x, P.z) && !NAV.walkLine(P.x, P.z, T[0], T[1])) {
+    const path = NAV.path(P.x, P.z, T[0], T[1], false);
+    if (path && path.length) { const w = path.find(p => d2(p[0], p[1], P.x, P.z) > 16) || path[path.length - 1]; ax = w[0]; az = w[1]; }
+  }
+  WAY.dir = Math.atan2(ax - P.x, az - P.z);
+}
+function drawWayfind() {
+  if (WAY.dir === null || RT.mode !== 'play' || P.down > 0) return;
+  WAY.cur = WAY.cur === undefined ? WAY.dir : WAY.cur + clamp(angDiff(WAY.cur, WAY.dir), -.15, .15);
+  const h = WAY.cur, c = Math.cos(h), s = Math.sin(h), r = 2.4 + Math.sin(RT.time * 3) * .1, x = P.x + s * r, z = P.z + c * r, y = (P.y || 0) + .12;
+  const col = G.target ? cWayBlue : cWayGold;                          // gold for the story, blue for a place you picked
+  for (const sd of [1, -1]) { const a = h + Math.PI + sd * .62, sa = Math.sin(a), ca = Math.cos(a); R.B.part(x + sa * .26, y, z + ca * .26, ca, sa, 0, 0, 0, 0, 0, 0, .12, .06, .55, col); }   // two arms meeting at the point
+}
+// the pocket map's key: every place in it can be picked as a target
+function wireMapTargets(mk) {
+  const el = $('mapKey'); if (!el) return;
+  const items = [{ x: LOC.home[0], z: LOC.home[1], name: 'Home' }].concat(mk.filter(m => m[3] && !m[4]).map(m => ({ x: m[0], z: m[1], name: m[3] })));
+  const spans = el.querySelectorAll('span'); let k = 0;
+  spans.forEach((sp, i) => {
+    const isPlace = i === 0 || /^\d+ · /.test(sp.textContent); if (!isPlace) return;
+    const it = items[k++]; if (!it) return;
+    sp.style.cursor = 'pointer'; sp.style.textDecoration = 'underline dotted'; sp.title = 'Set as your target';
+    if (G.target && Math.abs(G.target.x - it.x) < .1 && Math.abs(G.target.z - it.z) < .1) { sp.style.fontWeight = '700'; sp.style.color = '#24408e'; }
+    sp.onclick = () => { setTarget(it.x, it.z, it.name); closeMap(); };
+  });
+  const tip = document.createElement('div'); tip.style.cssText = 'width:100%;font-style:italic;margin-top:4px';
+  tip.innerHTML = 'Tap a place to make it your target' + (G.target ? ' · now heading for <b>' + esc(G.target.name) + '</b> · <a href="#" id="clearTgt">clear</a>' : '') + '.';
+  el.appendChild(tip); const c = $('clearTgt'); if (c) c.onclick = e => { e.preventDefault(); clearTarget(); closeMap(); };
+}
 /* ============================ 10 · MISSIONS ============================ */
 // A mission is a list of steps: { obj, mark, enter(m), tick(m, dt) -> true when finished, exit(m) }.
 function startMission(def) {
@@ -5985,7 +6033,7 @@ function update(dt) {
     for (const a of AG) { if (a.dead) continue; if (a.kind === 'sol' && a.hostile) { if (a.mount) nw = true; else nf = true; } else if (a.escort || a.lead) nf = true; }
     if (nf) NAV.flood(NAV.field, P.x, P.z, false, 150); if (nw) NAV.flood(NAV.fieldW, P.x, P.z, true, 190);
   }
-  updateAgents(dt); POP.update(dt); updateHeat(dt); updateMission(dt); if (RT.mode !== 'play') return; updateStory(dt); crowdSmash(dt); updBarks(dt); updRats(dt); updStreet(dt); updChoices(dt); updPigeons(dt); updLittle(dt); updTalk(dt); updFish(dt); updBoat(dt); updSavant(dt); updatePrompt();
+  updateAgents(dt); POP.update(dt); updateHeat(dt); updateMission(dt); if (RT.mode !== 'play') return; updateStory(dt); crowdSmash(dt); updBarks(dt); updRats(dt); updStreet(dt); updChoices(dt); updPigeons(dt); updLittle(dt); updTalk(dt); updFish(dt); updBoat(dt); updSavant(dt); updWayfind(dt); updatePrompt();
   _slow -= dt;
   if (_slow <= 0) {
     _slow = .5; updFixtures(); setSky(hour(), DAYS[G.day].oc);
@@ -6021,7 +6069,7 @@ function render(dt) {
     if (a.kind === 'wagon') drawWagon(a); else if (a.kind === 'horse') drawHorse(a); else drawPerson(a);
   }
   if (m !== 'title' && m !== 'debrief') drawPerson(P);
-  drawDynamic(m === 'play' ? dt : 0); if (m !== 'title' && m !== 'debrief') { drawRats(); drawStreet(m === 'play' ? dt : 0); drawPlumes(m === 'play' || m === 'view' ? dt : 0); drawChimneys(m === 'play' || m === 'view' ? dt : 0); drawPigeons(); drawLittle(); drawShows(); drawFish(); drawBoats(); drawSavant(); } FX.update(m === 'play' || m === 'view' || m === 'title' || m === 'debrief' ? dt : 0);
+  drawDynamic(m === 'play' ? dt : 0); if (m !== 'title' && m !== 'debrief') { drawRats(); drawStreet(m === 'play' ? dt : 0); drawPlumes(m === 'play' || m === 'view' ? dt : 0); drawChimneys(m === 'play' || m === 'view' ? dt : 0); drawPigeons(); drawLittle(); drawShows(); drawFish(); drawBoats(); drawSavant(); drawWayfind(); } FX.update(m === 'play' || m === 'view' || m === 'title' || m === 'debrief' ? dt : 0);
   R.B.end(); R.Cy.end(); R.Wh.end(); R.D.end(); R.Ring.end(); R.Mk.end(); R.Hd.end(); R.Hs.end(); R.Tp.end();
   if ((R.frameN = (R.frameN || 0) + 1) % 2 === 0 || m !== 'play') R.renderer.shadowMap.needsUpdate = true;
   R.renderer.render(R.scene, cam);
