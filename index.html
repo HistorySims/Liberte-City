@@ -1543,6 +1543,35 @@ function initRender() {
 
   /* baked scenery */
   R.matStatic = new THREE.MeshLambertMaterial({ vertexColors: true });
+  { // Wall texture without UVs: a tileable plaster/weathering map sampled by world position (wall plane chosen
+    // by the face normal), plus mortar courses on the stone plinths. One texture lookup per pixel.
+    const tex = canvasTex(256, 256, (g, w, h) => {
+      const r = mulberry32(31); g.fillStyle = '#808080'; g.fillRect(0, 0, w, h);
+      const blot = (x, y, rad, a, light) => { for (const ox of [-w, 0, w]) for (const oy of [-h, 0, h]) {
+        const gr = g.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, rad); const c = light ? '255,255,255' : '0,0,0';
+        gr.addColorStop(0, 'rgba(' + c + ',' + a + ')'); gr.addColorStop(1, 'rgba(' + c + ',0)'); g.fillStyle = gr; g.fillRect(x + ox - rad, y + oy - rad, rad * 2, rad * 2); } };
+      for (let i = 0; i < 70; i++) blot(r() * w, r() * h, 8 + r() * 46, .05 + r() * .09, r() < .45);        // patchy plaster
+      for (let i = 0; i < 1600; i++) { const v = r() < .5 ? 0 : 255; g.fillStyle = 'rgba(' + v + ',' + v + ',' + v + ',' + (.04 + r() * .07) + ')'; g.fillRect(r() * w, r() * h, 1 + r() * 2, 1 + r() * 2); }  // grit
+      g.strokeStyle = 'rgba(0,0,0,.22)'; g.lineWidth = 1;
+      for (let i = 0; i < 7; i++) { let x = r() * w, y = r() * h; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 6; k++) { x += (r() - .5) * 18; y += 4 + r() * 10; g.lineTo(x, y); } g.stroke(); }  // hairline cracks
+      for (let x = 0; x < w; x += 1) { const k = .5 + .5 * Math.sin(x * .9 + r()); g.fillStyle = 'rgba(40,30,20,' + (.025 * k) + ')'; g.fillRect(x, 0, 1, h); }    // rain streaks
+    }, true);
+    tex.anisotropy = 4;
+    R.matStatic.onBeforeCompile = sh => {
+      sh.uniforms.wallTex = { value: tex };
+      sh.vertexShader = 'varying vec3 vWP; varying vec3 vWN;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vWP = (modelMatrix * vec4(transformed, 1.0)).xyz; vWN = normal;');
+      sh.fragmentShader = 'uniform sampler2D wallTex; varying vec3 vWP; varying vec3 vWN;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+        vec3 an = abs(vWN);
+        vec2 uv = an.y > .7 ? vWP.xz : vec2(an.x > an.z ? vWP.z : vWP.x, vWP.y);
+        float t = texture2D(wallTex, uv * .16).r;
+        float k = mix(.7, 1.28, t);
+        if (an.y < .7 && vWP.y < .8) {                       // dressed stone courses on the plinth
+          float row = floor(vWP.y / .4); vec2 q = vec2(fract((uv.x + row * .35) / .7), fract(vWP.y / .4));
+          float j = step(q.x, .05) + step(q.y, .08); k *= j > 0.0 ? .8 : 1.0;
+        }
+        diffuseColor.rgb *= an.y > .7 ? mix(1.0, k, .5) : k;`);
+    };
+  }
   R.matLit = new THREE.MeshBasicMaterial({ vertexColors: true });
   R.tris = SB.tris + LITB.tris;
   SB.build(R.matStatic, scene); LITB.build(R.matLit, scene); SIGNS.build(scene);
