@@ -905,7 +905,7 @@ Batch.prototype.build = function (mat, scene, order) {
 /* ---- world content: Paris, 1789 ---- */
 const SB = new Batch();        // sunlit scenery
 const LITB = new Batch();      // windows that glow after dark
-const W = { mapRects: [], mapCircs: [], trees: [], lamps: [], res: [], stalls: [], dyn: {}, barr: {} };
+const W = { mapRects: [], mapCircs: [], trees: [], lamps: [], res: [], stalls: [], dyn: {}, barr: {}, clutter: [], posters: [] };
 const RESV = (x0, z0, x1, z1) => W.res.push([x0, z0, x1, z1]);
 
 // Decoration (lanterns, laundry, dormers, graffiti...) draws from its own random stream so that adding
@@ -1354,6 +1354,7 @@ function buildWorld() {
       }
       if (i > 1) {                                                                            // blank end walls: a painted slogan
         if (DR() < st.graf) { const t = dr(.32, .68), gx = f[0] + (f[2] - f[0]) * t + f[4] * .04, gz = f[1] + (f[3] - f[1]) * t + f[5] * .04; SIGNS.add(dpick(GRAF), gx, dr(1.5, 2.4), gz, f[4], f[5], dr(2.4, 3.4), DR() < .6 ? 'graf' : 'chalk'); W.life && W.life.spots.push(['graf', gx, gz, f[4], f[5]]); }
+        else if (DR() < .3) { const t = dr(.3, .7); W.posters.push([f[0] + (f[2] - f[0]) * t + f[4] * .05, f[1] + (f[3] - f[1]) * t + f[5] * .05, f[4], f[5]]); }   // a royal notice pasted up
         continue;
       }
       const t = .25 + WR() * .5, px = f[0] + (f[2] - f[0]) * t, pz = f[1] + (f[3] - f[1]) * t;
@@ -1400,14 +1401,24 @@ function buildWorld() {
       for (const sd of [0, 1]) { const px = sd ? bx - ux * .16 : ax + ux * .16, pz = sd ? bz - uz * .16 : az + uz * .16; SB.box(px, y - 1.5, pz, .22, 1.8, .34, C.woodD, ry, .85); }
     }
   }
+  // crates, barrels and handcarts left against the walls of a lane (lo/hi: the two facades; a..b: along the lane)
+  function junk(lo, hi, a, b, nsLane) {
+    if (hi - lo < 3.6 || hi - lo > 10) return;
+    for (let t = a + dr(1, 6); t < b - 1; t += dr(5, 10)) {
+      if (DR() > .55) continue;
+      const kind = dpick(['crate', 'crate', 'barrel', 'barrel', 'cart']), off = kind === 'cart' ? 1.05 : .75, side = DR() < .5;
+      const w = side ? lo + off : hi - off;
+      W.clutter.push(nsLane ? [w, t, kind, dr(-.3, .3)] : [t, w, kind, Math.PI / 2 + dr(-.3, .3)]);
+    }
+  }
   // walk the lanes between neighbouring blocks of a district and dress them
   function streetLife(grid, nx, nz, st) {
     for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
       const A = grid[i] && grid[i][j]; if (!A) continue;
       const B = grid[i + 1] && grid[i + 1][j];
-      if (B) { const za = Math.max(A[1], B[1]) + 1.6, zb = Math.min(A[3], B[3]) - 1.6; for (let z = za + dr(0, 3); z < zb; z += dr(6.5, 11)) across(A[2], z, B[0], z, st); }
+      if (B) { const za = Math.max(A[1], B[1]) + 1.6, zb = Math.min(A[3], B[3]) - 1.6; for (let z = za + dr(0, 3); z < zb; z += dr(6.5, 11)) across(A[2], z, B[0], z, st); junk(A[2], B[0], za, zb, true); }
       const Cn = grid[i][j + 1];
-      if (Cn) { const xa = Math.max(A[0], Cn[0]) + 1.6, xb = Math.min(A[2], Cn[2]) - 1.6; for (let x = xa + dr(0, 3); x < xb; x += dr(6.5, 11)) across(x, A[3], x, Cn[1], st); }
+      if (Cn) { const xa = Math.max(A[0], Cn[0]) + 1.6, xb = Math.min(A[2], Cn[2]) - 1.6; for (let x = xa + dr(0, 3); x < xb; x += dr(6.5, 11)) across(x, A[3], x, Cn[1], st); junk(A[3], Cn[1], xa, xb, false); }
     }
   }
   function region(x0, z0, x1, z1, key) {
@@ -2188,7 +2199,7 @@ function updateAgents(dt) {
       if (af && bf) continue;
       if (af) { b.x += ux * push * 2; b.z += uz * push * 2; } else if (bf) { a.x -= ux * push * 2; a.z -= uz * push * 2; } else { a.x -= ux * push; a.z -= uz * push; b.x += ux * push; b.z += uz * push; }
     }
-    const dx = a.x - P.x, dz = a.z - P.z, R = ra + .42, dd = dx * dx + dz * dz;
+    const dx = a.x - P.x, dz = a.z - P.z, R = ra + (P.mount ? .95 : .42), dd = dx * dx + dz * dz;
     if (dd < R * R && dd > 1e-6) {
       const d = Math.sqrt(dd), ov = R - d;
       if (a.fixed || a.kind === 'wagon' || a.mount) { P.x -= dx / d * ov; P.z -= dz / d * ov; } else { a.x += dx / d * ov * .8; a.z += dz / d * ov * .8; P.x -= dx / d * ov * .2; P.z -= dz / d * ov * .2; }
@@ -2292,20 +2303,20 @@ function updatePlayer(dt) {
     if (mag > .05 && !RT.freeze) {
       const fx = -Math.sin(CAM.yaw), fz = -Math.cos(CAM.yaw), rx = Math.cos(CAM.yaw), rz = -Math.sin(CAM.yaw);
       const wx = fx * -my + rx * mx, wz = fz * -my + rz * mx, want = Math.atan2(wx, wz);
-      P.h += clamp(angDiff(P.h, want), -11 * dt, 11 * dt);
+      const rid = P.mount > 0, tr = rid ? 5 : 11; P.h += clamp(angDiff(P.h, want), -tr * dt, tr * dt);
       const sprint = IN.sprint && P.st > 1 && !P.carry && !RT.slow;
-      let sp = sprint ? 9.4 : 6.2; if (P.carry) sp = P.carrySpd || 4.4; if (RT.slow) sp = Math.min(sp, RT.slow); sp *= clamp(mag * 1.25, .35, 1);
-      if (sprint) { P.st = Math.max(0, P.st - 15 * dt); P.stWait = .7; }
+      let sp = rid ? (sprint ? 14 : 8.5) : sprint ? 9.4 : 6.2; if (P.carry) sp = P.carrySpd || 4.4; if (RT.slow) sp = Math.min(sp, RT.slow); sp *= clamp(mag * 1.25, .35, 1);
+      if (sprint) { P.st = Math.max(0, P.st - (rid ? 6 : 15) * dt); P.stWait = .7; }
       const k = Math.max(.2, Math.cos(angDiff(P.h, want))), stp = sp * dt * k;
       P.x += Math.sin(P.h) * stp; P.z += Math.cos(P.h) * stp; P.speed = sp * k; moving = true;
-      const before = Math.floor(P.ph / Math.PI); P.ph += stp * 2.4; if (Math.floor(P.ph / Math.PI) !== before) SFX.step(sprint);
+      const before = Math.floor(P.ph / Math.PI); P.ph += stp * 2.4; if (Math.floor(P.ph / Math.PI) !== before) { if (rid) SFX.hoof(); else SFX.step(sprint); }
       P.amp = lerp(P.amp, sprint ? 1 : .75, .25);
     } else { P.amp *= .8; P.speed = 0; }
     if (P.atk > 0) { P.atk += dt / .34; if (!P.atkHit && P.atk > .4) { P.atkHit = true; playerStrike(); } if (P.atk >= 1) P.atk = 0; }
   }
   if (!moving || !IN.sprint) { P.stWait -= dt; if (P.stWait <= 0) P.st = Math.min(100, P.st + 14 * dt); }
   P.regenWait = (P.regenWait || 0) - dt; if (P.regenWait <= 0 && P.hp < 100 && P.hp > 0) P.hp = Math.min(100, P.hp + 2.5 * dt);
-  const r = COL.resolve(P.x, P.z, .45); P.x = r.x; P.z = r.z; clampWorld(P);
+  const r = COL.resolve(P.x, P.z, P.mount ? .8 : .45); P.x = r.x; P.z = r.z; clampWorld(P);
   P.cock = G.cock; P.prop = G.flags.armed ? PROP.musket : G.weapon ? PROP.pike : PROP.club; P.aim = P.aimT > 0;
 }
 function updateCamera(dt) {
@@ -2330,7 +2341,7 @@ function updateCamera(dt) {
   let tx = P.x + sx * CAM.cur, tz = P.z + sz * CAM.cur, ty = Math.max(1.6, hgt);
   if (CAM.shake > 0) { CAM.shake -= dt; tx += rnd(-.25, .25) * CAM.shake * 3; ty += rnd(-.2, .2) * CAM.shake * 3; }
   const s = Math.min(1, dt * 12); CAM.x += (tx - CAM.x) * s; CAM.y += (ty - CAM.y) * s; CAM.z += (tz - CAM.z) * s;
-  R.cam.position.set(CAM.x, CAM.y, CAM.z); R.cam.lookAt(P.x, 1.75 + (1 - k) * .4 + LN * k * .9, P.z);
+  R.cam.position.set(CAM.x, CAM.y, CAM.z); R.cam.lookAt(P.x, 1.75 + (1 - k) * .4 + LN * k * .9 + (P.mount ? .8 : 0), P.z);
 }
 function snapCamera() { CAM.yaw = P.h + Math.PI; CAM.cur = CAM.dist; CAM.x = P.x + Math.sin(CAM.yaw) * CAM.dist; CAM.z = P.z + Math.cos(CAM.yaw) * CAM.dist; CAM.y = 6; }
 
@@ -2413,6 +2424,7 @@ function addHeat(n, min) {
 }
 const HEAT_MSG = ['', 'The Watch is looking for you. Break their line of sight.', 'Soldiers called out! Lose them in the alleys.', 'Cavalry! Horses cannot follow into narrow streets.', 'Shoot on sight. Run.'];
 function crime(type, tier) {
+  RT.lastCrime = type;
   switch (type) {
     case 'hitCiv': addHeat(G.day >= 3 ? 1.2 : .7); break;
     case 'hitSol': addHeat(1, Math.min(4, tier || 1)); break;
@@ -2788,7 +2800,8 @@ function updateHeat(dt) {
   RT.unseen += dt; const stars = heatStars();
   if (G.heat > 0 && !RT.heatLock && RT.unseen > 4) G.heat = Math.max(0, G.heat - dt * (NAV.isAlley(P.x, P.z) ? 1.7 : 1) / 9);
   if (stars !== RT.lastStars) {
-    if (stars < (RT.lastStars || 0)) { for (const a of AG) if (a.kind === 'sol' && a.hostile && (a.pursuer ? a.ptier : a.u.tier) > stars) retire(a); if (!stars) { toast('You have lost them.', 'good'); } }
+    if (stars < (RT.lastStars || 0)) { for (const a of AG) if (a.kind === 'sol' && a.hostile && (a.pursuer ? a.ptier : a.u.tier) > stars) retire(a); if (!stars) { toast('You have lost them.', 'good'); const seen = AG.filter(a => a.kind === 'civ' && a.dp < 24).length;
+      if (RT.lastCrime && RT.lastCrime !== 'hitCiv' && RT.lastCrime !== 'theft' && seen >= 3 && (G.gigs.escape || 0) < 2) { G.gigs.escape = (G.gigs.escape || 0) + 1; addAura(2, 'the street enjoyed watching you lose the Watch'); } } }
     RT.lastStars = stars;
   }
   if (!stars || RT.noSpawn) return;
@@ -2811,7 +2824,7 @@ function applyDay() {
   R.outerBridge.rotation.x = G.flags.chains ? 0 : -Math.PI / 2; R.mainBridge.rotation.x = G.flags.fallen ? 0 : -Math.PI / 2;
   W.dyn.outerGate.off = !!G.flags.chains; W.dyn.moatGate.off = !!G.flags.fallen; W.dyn.lazGate.off = !!G.flags.lazOpen || G.day >= 4;
   NAV.rebuild(150, -24, 166, 14); NAV.rebuild(-8, -162, 0, -148);
-  RT.fires.length = 0; RT.hazards.length = 0; RT.props = []; BRK.length = 0; RT.rallyHook = RT.koHook = RT.shotHook = null; RT.heatLock = false; RT.noSpawn = false; RT.clockStop = false; RT.slow = 0; RT.freeze = false; RT.popK = 1; RT.bakerCrowd = false;
+  RT.fires.length = 0; RT.hazards.length = 0; RT.props = []; BRK.length = 0; BRK.push(...CLUTTER); RT.rallyHook = RT.koHook = RT.shotHook = null; RT.heatLock = false; RT.noSpawn = false; RT.clockStop = false; RT.slow = 0; RT.freeze = false; RT.popK = 1; RT.bakerCrowd = false;
   hideMeter(); RT.mg = null; RT.prog = null;
 }
 function startDay(d, resume) {
@@ -2819,7 +2832,7 @@ function startDay(d, resume) {
   fadeDo('<b>' + D.dow + ' · ' + D.date + '</b>' + D.title, () => {
     if (!resume) { G.day = d; G.clock = 360; G.fed = false; G.gigs = {}; G.heat = 0; G.snap = { honest: G.st.earn.honest, shadow: G.st.earn.shadow, street: G.st.earn.street, spent: G.st.spentBread + G.st.spentOther, aura: G.aura }; P.hp = 100; G.x = LOC.spawn[0]; G.z = LOC.spawn[1]; G.h = 0; }
     P.hp = resume ? G.hp || 100 : 100; P.st = 100; P.carry = null; RT.mission = null; disperseCrowd(); for (const a of AG) a.dead = true; AG.length = 0; clearFixtures(); UI.says.forEach(s => s.el.remove()); UI.says.length = 0;
-    applyDay(); placeAt(G.x, G.z, G.h); CAM.mode = 'follow'; setSky(hour(), D.oc); updFixtures(); POP.fill(); UI.dirty = true; RT.lastDistrict = null; RT.warned = {};
+    applyDay(); resetStreet(); placeAt(G.x, G.z, G.h); CAM.mode = 'follow'; setSky(hour(), D.oc); updFixtures(); POP.fill(); UI.dirty = true; RT.lastDistrict = null; RT.warned = {};
     if (!resume) { save(); store.set(SAVE_KEY + '-day', JSON.stringify(G)); }
     if (d === 3) SFX.tocsin(5); else if (d === 4) SFX.roll();
     return () => { if (!resume && !G.flags['morn' + d]) { G.flags['morn' + d] = 1; const L = MORNING[d].slice(); if (G.family < 3) L.splice(1, 0, ['Lucie', G.family === 1 ? 'I am so tired, Jean-Baptiste. I only want to sleep.' : 'I am not hungry. Truly. Let Maman have mine.']); talk(L, () => { banner(D.title, D.dow + ', ' + D.date); if (d === 0 && !G.flags.howto) { G.flags.howto = 1; showHowTo(); } }); } else banner(D.title, D.dow + ', ' + D.date); };
@@ -2877,6 +2890,7 @@ function gameOver() {
     buttons: [{ label: 'Try this day again', pri: true, fn: () => { let s = null; try { s = JSON.parse(store.get(SAVE_KEY + '-day')); } catch (e) { } if (s) { G = s; G.ended = false; G.family = Math.max(1, G.family); startDay(G.day, true); G.flags['morn' + G.day] = 0; } else location.reload(); } }, { label: 'See the historical record', fn: () => showDebrief() }] });
 }
 function knockout() {
+  if (P.mount) dismount(true);
   if (RT.koHook && RT.koHook()) return;
   const m = RT.mission; if (m) failMission(null, true);
   const arrested = heatStars() > 0, lost = arrested ? Math.ceil(G.sous / 2) : Math.min(G.sous, 2);
@@ -2954,6 +2968,7 @@ function drawDynamic(dt) {
   }
   // breakables
   for (const b of BRK) {
+    if (b.clutter) continue;
     if (!b.alive || d2(b.x, b.z, P.x, P.z) > 90 * 90) continue; b.shake = Math.max(0, b.shake - dt); const sx = b.shake ? rnd(-.07, .07) : 0;
     switch (b.kind) {
       case 'booth': B.w(b.x + sx, 1.25, b.z, b.yaw || 0, 0, 1.3, 2.5, 1.3, cBlue, .7); B.w(b.x + sx, 2.7, b.z, b.yaw || 0, 0, 1.6, .4, 1.6, cSlate); B.w(b.x + sx + 2.6, 1.05, b.z, b.yaw || 0, 0, 4.2, .2, .2, K(0xe8e2d0)); B.w(b.x + sx + 1.4, 1.05, b.z, b.yaw || 0, 0, .9, .22, .22, cRed, .7); break;
@@ -2961,7 +2976,7 @@ function drawDynamic(dt) {
       case 'door': B.w(b.x + sx, (b.dh || 2.6) / 2, b.z, b.yaw || 0, 0, b.dw || 1.6, b.dh || 2.6, .22, cWoodD); B.w(b.x + sx, (b.dh || 2.6) * .5, b.z, b.yaw || 0, 0, (b.dw || 1.6) + .1, .14, .28, cIron, 1.4); break;
       case 'gate': B.w(b.x + sx, 1.9, b.z, b.yaw || 0, 0, .3, 3.8, 9.6, cWoodD); B.w(b.x + sx, 1.2, b.z, b.yaw || 0, 0, .4, .2, 9.7, cIron, 1.4); B.w(b.x + sx, 2.8, b.z, b.yaw || 0, 0, .4, .2, 9.7, cIron, 1.4); break;
     }
-    if (b.hp < b.max) { R.D.flatAt(b.x, .2, b.z, b.r + .5, cGold); }
+    if (b.hp < b.max && !b.clutter) { R.D.flatAt(b.x, .2, b.z, b.r + .5, cGold); }
   }
   // loose mission props
   for (const p of RT.props) {
@@ -3035,6 +3050,247 @@ function drawRats() {
 }
 function hazard(x, z, r, T, dmg, big) { RT.hazards.push({ x, z, r, t: T, T, dmg, big }); }
 
+/* ============ STREET LIFE YOU CAN TOUCH ============
+   Smashable clutter, horses for hire, pamphleteers, royal notices to tear down, and neighbours who need
+   a hand. All of it gives a player without a job something better to do than hit people. */
+const CLUTTER = [], POSTERS = [], LIVERY = [];
+const cCrate = K(C.woodL), cBarrel = K(C.wood), cHoop = K(C.iron), cPaper = K(0xece4cc), cInk = K(0x2a2420), cRoyal = K(0x24408e), cApple = K(0xb0302a), cSaddle = K(0x6a2a24);
+
+/* ---- clutter: colliders are added after the nav grid is built, so a crate never closes a lane to the AI ---- */
+function clutterBroken(b) {
+  b.ccol.off = true;
+  if (b.kind === 'barrel') for (let i = 0; i < 12; i++) FX.spawn(b.x, .6, b.z, rnd(-2, 2), rnd(1, 3), rnd(-2, 2), rnd(.5, .9), rnd(.2, .35), 0, .45, .08, .12, .9, false, -10);
+  if (rnd() < (b.kind === 'crate' ? .14 : .07)) addSous(1, 'street', 'a forgotten sou in the straw');
+  if (G.day < 3 && RT.time > (RT.vandalT || 0)) {
+    const w = AG.find(a => a.kind === 'sol' && !a.ally && !a.hostile && a.down <= 0 && a.dp < 16 && NAV.los(a.x, a.z, P.x, P.z));
+    if (w) { RT.vandalT = RT.time + 25; say(w, pick(['Oi! That belongs to someone!', 'Vandal! Stop there!'])); RT.lastCrime = 'vandal'; addHeat(.6, 1); }
+  }
+}
+function setupStreet() {
+  for (const c of W.clutter) {
+    const big = c[2] === 'cart', hp = big ? 4 : c[2] === 'barrel' ? 3 : 2;
+    CLUTTER.push({ x: c[0], z: c[1], kind: c[2], yaw: c[3], r: big ? .95 : .55, hp, max: hp, alive: true, shake: 0, clutter: true,
+      label: 'Smash the ' + (big ? 'handcart' : c[2]), ccol: COL.circ(c[0], c[1], big ? .9 : .5, 1.1, true), onBreak: clutterBroken });
+  }
+  for (const p of W.posters) POSTERS.push({ x: p[0], z: p[1], nx: p[2], nz: p[3], torn: false });
+  // horses for hire at the livery posts on the main streets
+  for (const L of [[206, 22, 'Faubourg'], [-58, 21, 'Saint-Honoré'], [-224, -95, 'the boulevards'], [-238, 147, 'the Left Bank'], [44, 104, 'the Grève']]) {
+    const q = NAV.nearestFree(L[0], L[1]); if (!q) continue;
+    const lv = { x: q[0], z: q[1], name: L[2], col: 1 + LIVERY.length % 4 };
+    lv.fix = fixture(q[0], q[1], 0, () => mkAgent('horse', q[0], q[1], {}, { mount: lv.col, nohit: true, post: true }));
+    LIVERY.push(lv);
+    poi({ x: q[0], z: q[1], r: 3, mk: 'shop', map: 'Horses for hire', show: () => !P.mount && !!lv.fix.a, label: () => (!RT.mission && !P.mount && lv.fix.a && !lv.fix.a.dead) ? (G.day >= 3 ? 'Take a militia horse' : 'Hire a horse — 2 sous') : null, use: () => hireHorse(lv) });
+  }
+  // more pamphleteers on the busy corners
+  for (const p of [[-38, 98, 0], [44, 56, 3.1], [-112, -24, 1.57], [262, 26, 3.1], [12, -84, 0]]) {
+    const q = NAV.nearestFree(p[0], p[1]); if (!q) continue;
+    fixture(q[0], q[1], p[2], () => mkCiv('crier', q[0], q[1], { state: 'idle', t: 9, crier: true }), () => hour() > 7 && hour() < 21);
+    pamphPOI(q[0], q[1]);
+  }
+  for (const p of [[-127, -14.5], [-2, -24], [224.5, 10.5]]) pamphPOI(p[0], p[1]);
+  // things whose position changes: my horse, the nearest notice, a neighbour waving
+  RT.dynPOI = {
+    horse: poi({ x: 0, z: 0, r: 2.6, label: () => (!P.mount && RT.myHorse && !RT.myHorse.dead && !RT.mission) ? 'Get back on your horse' : null, use: () => mount(RT.myHorse) }),
+    poster: poi({ x: 0, z: 0, r: 2.4, label: () => RT.nearPoster && !RT.mission ? 'Tear down the royal notice' : null, use: tearPoster }),
+    fav: poi({ x: 0, z: 0, r: 2.7, h: 3.4, mk: 'gig', map: 'Someone needs a hand', show: () => !!RT.fav, label: () => RT.fav && !RT.mission ? 'Ask what is wrong' : null, use: startFavour })
+  };
+}
+function resetStreet() {
+  for (const b of CLUTTER) { b.alive = true; b.hp = b.max; b.ccol.off = false; BRK.push(b); }
+  for (const p of POSTERS) p.torn = false;
+  RT.fav = null; RT.favT = 20; RT.myHorse = null; P.mount = 0;
+}
+
+/* ---- horses ---- */
+function hireHorse(lv) {
+  const a = lv.fix.a; if (!a || a.dead) return;
+  if (G.day >= 3) { talk([['A militia sergeant', 'Take him, citizen — the district needs men who can carry a message across Paris fast.']], () => mount(a, lv)); return; }
+  talk([['The livery man', 'Two sous for the day, and bring him back with four legs.', [
+    { t: 'Hire the horse (2 sous)', sub: G.sous < 2 ? 'You have not got 2 sous.' : 'Faster across Paris. E to get down.', off: G.sous < 2, fn: () => { addSous(-2, 'other'); mount(a, lv); } },
+    { t: 'Just take it', sub: 'He is a working man. The street will not like it.', fn: () => { addAura(-4, 'you stole a working man’s horse'); RT.lastCrime = 'theft'; addHeat(1, 1); deed('Stole a horse from a livery'); mount(a, lv); } },
+    { t: 'Not today' }]]]);
+}
+function mount(a, lv) {
+  if (!a || a.dead) return;
+  P.mount = a.mount; a.dead = true; if (lv) lv.fix.cd = 1e9; if (a === RT.myHorse) RT.myHorse = null;
+  P.x = a.x; P.z = a.z; SFX.hoof(); toast('In the saddle. ' + keyName('act') + ' to get down. No fighting on horseback.', '', 'horse');
+}
+function dismount(silent) {
+  if (!P.mount) return;
+  const side = NAV.nearestFree(P.x + Math.cos(P.h) * 1.4, P.z - Math.sin(P.h) * 1.4) || [P.x, P.z];
+  RT.myHorse = mkAgent('horse', P.x, P.z, {}, { mount: P.mount, nohit: true, keep: true, h: P.h });
+  P.mount = 0; P.x = side[0]; P.z = side[1]; if (!silent) SFX.hoof();
+}
+function drawHorse(a) {
+  const B = R.B, c = Math.cos(a.h), s = Math.sin(a.h), px = a.x, pz = a.z, hc = COLS.horse[(a.mount || 1) - 1], gr = Math.sin(RT.time * .7 + a.id) * .12;
+  B.part(px, 0, pz, c, s, 0, 0, 1.12, 0, 0, 0, .52, .6, 1.75, hc); B.part(px, 0, pz, c, s, 0, 0, 1.3, .78, .9 + gr, .38, .28, .78, .32, hc);
+  B.part(px, 0, pz, c, s, 0, 0, 1.3, .78, 1.5 + gr, .82, .24, .27, .56, hc, .9); B.part(px, 0, pz, c, s, 0, 0, 1.34, -.86, -.5, -.3, .1, .6, .1, COLS.black);
+  for (const l of [[.19, .62], [-.19, .62], [.19, -.62], [-.19, -.62]]) B.part(px, 0, pz, c, s, 0, l[0], .9, l[1], 0, -.45, .14, .9, .15, hc, .85);
+  B.part(px, 0, pz, c, s, 0, 0, 1.45, -.05, 0, 0, .58, .1, .74, cSaddle);
+  if (a.post) { B.w(px + Math.cos(a.h) * 1.1, .7, pz - Math.sin(a.h) * 1.1, 0, 0, .16, 1.4, .16, COLS.wood); }
+  R.D.flatAt(px, .16, pz, 1.05, COLS.black);
+}
+
+/* ---- pamphleteers ---- */
+const PROPAGANDA = [
+  ['What is the Third Estate? Everything! What has it been? Nothing!', 'The Assembly speaks for twenty-five million Frenchmen!', 'Read Sieyès! One sou!', 'Who pays the taxes? You do! Who pays none? Read it here!'],
+  ['Twenty thousand foreign soldiers around Paris — why?', 'The Assembly begs the King: send the troops away!', 'Necker is our only friend at Versailles!', 'Bread first, then a constitution!'],
+  ['NECKER DISMISSED! To arms!', 'They mean to starve Paris and shoot the Assembly!', 'Green for hope — take a cockade!', 'Citizens, close the theatres! Paris is in mourning!'],
+  ['Every district its militia! Every citizen his pike!', 'The hoarders have grain — the people have none!', 'Blue and red, the colours of Paris!', 'Find arms where you can!'],
+  ['The powder is in the Bastille!', 'Thirty thousand muskets at the Invalides!', 'Paris is in arms! Vive la Nation!', 'Down with the Bastille!']
+];
+const TAKE_IT = ['Bless you, citizen.', 'I will read it to my husband.', 'The Third Estate is everything!', 'Give me two — one for my brother.', 'Vive le Tiers!', 'About time someone said it.'];
+const NO_THANKS = ['Keep your scribblings.', 'Not in the street, young man!', 'I do not read that sort of thing.', 'Move along.'];
+function pamphPOI(x, z) {
+  poi({ x, z, r: 2.6, label: () => RT.mission || !AG.some(a => a.crier && !a.dead && d2(a.x, a.z, x, z) < 9) ? null : !G.gigs.pamph ? 'Help the pamphleteer' : 'Buy a pamphlet — 1 sou', use: () => {
+    talk([['A pamphleteer', pick(PROPAGANDA[G.day]) + ' …You there! Two hands and a loud voice — want to help spread the word?', [
+      { t: 'Hand out pamphlets', sub: G.gigs.pamph ? 'You have done your share today.' : 'Put a sheet in eight hands. Aura and a few sous.', off: !!G.gigs.pamph, fn: pamphMission },
+      { t: 'Buy one (1 sou)', sub: G.sous < 1 ? 'No money.' : 'Read it aloud at the Faubourg fountain.', off: G.sous < 1, fn: () => { addSous(-1, 'other'); G.pamphlet++; toast('A pamphlet. Read it aloud to your neighbours at the fountain.'); } },
+      { t: 'Not now' }]]]);
+  } });
+}
+function pamphMission() {
+  startMission({ id: 'pamph', title: 'Pamphlets for the Street', steps: [
+    { obj: 'Hand pamphlets to passers-by (0/8) — walk up to people', enter: m => { m.n = 0; m.given = new Set(); P.carry = 'papers'; P.carrySpd = 6.2; },
+      tick: m => {
+        if (!RT.stepPOI || !RT.stepPOI.who || RT.stepPOI.who.dead || RT.stepPOI.who.dp > 2.8) {
+          RT.stepPOI = null; let best = null, bd = 2.6;
+          for (const a of AG) if (a.kind === 'civ' && !a.follow && !a.scripted && !a.crier && a.down <= 0 && !m.given.has(a.id) && a.dp < bd) { bd = a.dp; best = a; }
+          if (best) RT.stepPOI = { x: best.x, z: best.z, r: 3, who: best, label: 'Hand a pamphlet over', use: () => {
+            const a = best; RT.stepPOI = null; m.given.add(a.id); a.fx = P.x; a.fz = P.z; if (!a.fixed) { a.state = 'idle'; a.t = 2; a.path = null; }
+            const posh = a.o.type === 'bourgeois' || a.o.type === 'lady' || a.o.type === 'priest';
+            if (posh && rnd() < .6) { say(a, pick(NO_THANKS)); return; }
+            m.n++; say(a, pick(TAKE_IT)); SFX.page(); setObjective('Hand pamphlets to passers-by (' + m.n + '/8)');
+            if (G.day < 2 && !m.warned) { const w = AG.find(s => s.kind === 'sol' && !s.ally && !s.hostile && s.down <= 0 && s.dp < 14 && NAV.los(s.x, s.z, P.x, P.z)); if (w) { m.warned = true; say(w, 'Seditious papers! Give me those!'); RT.lastCrime = 'papers'; addHeat(1, 1); } }
+          } };
+        } else { RT.stepPOI.x = RT.stepPOI.who.x; RT.stepPOI.z = RT.stepPOI.who.z; }
+        return m.n >= 8;
+      }, exit: () => { RT.stepPOI = null; P.carry = null; } }
+  ], onDone: () => { G.gigs.pamph = 1; passTime(40); addSous(3, 'street', 'the printer’s pennies'); addAura(6, 'the news is in eight more hands'); G.pamphlet++; deed('Handed out pamphlets in the street'); save(); } });
+}
+function updPamphleteers(dt) {
+  for (const a of AG) {
+    if (!a.crier || a.dead || a.dp > 30) continue;
+    a.shoutT = (a.shoutT === undefined ? rnd(1, 5) : a.shoutT) - dt;
+    if (a.shoutT <= 0) { a.shoutT = rnd(6, 10); say(a, pick(G.flags.fallen ? BARKS_WON : PROPAGANDA[G.day]), 4); a.wave = 1.2; if (a.dp < 18) SFX.shout(); }
+  }
+}
+
+/* ---- royal notices pasted on the walls ---- */
+function tearPoster() {
+  const p = RT.nearPoster; if (!p || p.torn) return;
+  p.torn = true; SFX.page(); FX.chips(p.x, 2.2, p.z, 8, 0xece4cc); G.gigs.posters = (G.gigs.posters || 0) + 1;
+  if (G.gigs.posters <= 4) { addAura(2, 'the King’s notice comes down'); if (G.gigs.posters === 1) deed('Tore down royal notices'); } else toast('Another notice in the gutter.');
+  const fans = AG.filter(a => a.kind === 'civ' && !a.follow && a.dp < 12 && a.down <= 0); if (fans.length) say(pick(fans), pick(['Bravo!', 'Ha! Paper kings!', 'Good riddance.']));
+  if (G.day < 3) { const w = AG.find(a => a.kind === 'sol' && !a.ally && !a.hostile && a.down <= 0 && a.dp < 18 && NAV.los(a.x, a.z, P.x, P.z)); if (w) { say(w, 'Defacing the King’s notices! Stop!'); RT.lastCrime = 'poster'; addHeat(1, 1); } }
+}
+
+/* ---- neighbours who need a hand ---- */
+const CALLS = ['Citizen! A moment, please!', 'You there — could you help me?', 'Monsieur! Please!'];
+function pickFavour() {
+  if (RT.fav || RT.mission || (G.gigs.favours || 0) >= 7 || hour() < 7 || hour() > 21 || G.flags.atBastille) return;
+  const c = AG.filter(a => a.kind === 'civ' && a.amb && !a.follow && !a.scripted && !a.fixed && a.down <= 0 && a.dp > 9 && a.dp < 32 && (a.state === 'idle' || a.state === 'wander') && /woman|artisan|bourgeois/.test(a.o.type));
+  if (!c.length) return;
+  const a = pick(c), w = a.o.type === 'woman';
+  const t = pick(w ? (G.day < 3 ? ['sack', 'child', 'apples', 'hassle', 'hassle'] : ['sack', 'child', 'apples']) : ['sack', 'apples']);
+  a.favour = t; a.keep = true; a.state = 'idle'; a.t = 1e9; a.path = null; a.want = null; a.favT = 100; RT.fav = a;
+}
+function releaseGiver(a, line) { a.favour = null; a.keep = false; a.mis = false; a.scripted = false; a.amb = true; a.fx = undefined; a.gx = undefined; a.state = 'idle'; a.t = rnd(2, 5); if (line) say(a, line); }
+function favourDone(a, aura, why, sous) {
+  G.gigs.favours = (G.gigs.favours || 0) + 1; G.st.favours = (G.st.favours || 0) + 1; passTime(10);
+  addAura(aura, why); if (sous) addSous(sous, 'honest', 'a thank-you');
+  if (G.gigs.favours === 1) deed('Helped neighbours with small favours');
+  releaseGiver(a, pick(['God bless you, citizen.', 'Marguerite raised a good son.', 'I will remember this.', 'Merci, merci!'])); save();
+}
+function startFavour() {
+  const a = RT.fav; if (!a || a.dead) { RT.fav = null; return; }
+  RT.fav = null; a.mis = true; a.fx = P.x; a.fz = P.z;
+  const who = a.o.type === 'woman' ? 'A neighbour' : 'A journeyman', fail = () => releaseGiver(a, 'Never mind, then.');
+  switch (a.favour) {
+    case 'sack': {
+      const dest = NAV.randomNear(a.x, a.z, 14, 28) || [a.x + 8, a.z];
+      startMission({ id: 'favour', title: 'A Neighbour’s Load', steps: [
+        ST_.say([[who, pick(['My back is not what it was. Could you carry this sack of charcoal to my door? Just along there.', 'The carter left my flour in the street. Would you bring it up to my door?'])]]),
+        ST_.run(() => { a.scripted = true; a.state = 'gather'; a.gx = dest[0] + 1.2; a.gz = dest[1]; a.fx = dest[0]; a.fz = dest[1]; }),
+        ST_.carry('Carry the sack to the door', [a.x, a.z], dest, 1, 'sack', { spd: 4.6 })
+      ], onDone: () => favourDone(a, 2, 'you carried a neighbour’s load', 1), onFail: fail });
+      break;
+    }
+    case 'child': {
+      const p = NAV.randomNear(a.x, a.z, 22, 40) || [a.x + 20, a.z], kid = mis(mkNpc('A lost child', p[0], p[1], rnd(TAU), outfit('child')));
+      kid.noFace = true; kid.fix = null;
+      startMission({ id: 'favour', title: 'The Lost Child', steps: [
+        ST_.say([['A frantic mother', 'My little Pierre! He was here a moment ago… He wanders off after the horses. Please, help me find him!']]),
+        { obj: 'Find the lost child (look for the small boy)', mark: () => [kid.x, kid.z, 1.8], tick: () => kid.dp < 2.8 },
+        ST_.run(() => { kid.escort = true; kid.espd = 4.4; say(kid, 'I only wanted to see the horses…'); }),
+        { obj: 'Bring the child back to his mother', mark: () => [a.x, a.z, 2.2], tick: () => d2(kid.x, kid.z, a.x, a.z) < 12 && near([a.x, a.z], 4.5) }
+      ], onDone: () => { kid.dead = true; favourDone(a, 3, 'you brought a lost child home'); }, onFail: () => { kid.dead = true; fail(); } });
+      break;
+    }
+    case 'apples': {
+      const pts = []; for (let i = 0; i < 4; i++) { const q = NAV.randomNear(a.x, a.z, 2.5, 7); if (q) pts.push({ kind: 'apple', x: q[0], z: q[1] }); }
+      startMission({ id: 'favour', title: 'Spilled Apples', steps: [
+        ST_.say([[who, 'Oh, my basket! A cart caught it — my apples are all over the street. Help me, before the urchins have them!']]),
+        { obj: 'Gather the spilled apples (0/' + pts.length + ')', enter: m => { m.left = pts.slice(); RT.props.push(...pts); }, mark: m => m.left && m.left[0] ? [m.left[0].x, m.left[0].z, 1.2] : null,
+          tick: m => { for (const q of m.left) if (near([q.x, q.z], 1.5)) { m.left.splice(m.left.indexOf(q), 1); RT.props.splice(RT.props.indexOf(q), 1); SFX.coin(); setObjective('Gather the spilled apples (' + (pts.length - m.left.length) + '/' + pts.length + ')'); break; } return !m.left.length; } }
+      ], onDone: () => favourDone(a, 2, 'you saved a market woman’s apples', 1), onFail: fail });
+      break;
+    }
+    case 'hassle': {
+      const g = mis(mkSol('guet', a.x + 1.5, a.z + .9, { state: 'held', t: 1e9, ally: true })); g.h = Math.atan2(a.x - g.x, a.z - g.z); a.fx = g.x; a.fz = g.z;
+      const strong = G.aura >= 15 || G.day >= 2;
+      talk([['A man of the Watch', 'No licence, no stall! Pack it up, woman, or I take the lot to the Châtelet.'], ['A street seller', 'Eleven years I have sold here! Citizen — say something to him!', [
+        { t: 'Speak up for her', sub: strong ? 'Calmly. The street knows you.' : 'He does not know you yet (Aura 15 helps).', fn: () => {
+          if (strong) { say(g, pick(['Hm. Mind she is gone by dark.', 'Fine. I have better things to do.'])); retire(g); favourDone(a, 3, 'you stood up for a street seller'); }
+          else { say(g, 'And who are you? Move along, joiner.'); setTimeout(() => retire(g), 2500); releaseGiver(a, 'He will be back tomorrow…'); } } },
+        { t: 'Call the street to jeer him off', sub: 'He will go. The Watch will remember your face.', fn: () => {
+          const jeer = spawnCrowd(6, a.x, a.z, 5, { fx: g.x, fz: g.z }); jeer.forEach(j => { j.cheer = true; j.ttl = 25; }); SFX.cheer(.8);
+          say(g, 'Bah! Rabble!'); retire(g); if (G.day < 3) { RT.lastCrime = 'jeer'; addHeat(1, 1); } favourDone(a, 4, 'the street ran the Watch off');
+          setTimeout(() => endCrowd(jeer), 6000); } },
+        { t: 'Walk away', fn: () => { retire(g); releaseGiver(a, 'I see. Thank you for nothing.'); } }]]]);
+      break;
+    }
+    default: fail();
+  }
+}
+
+/* ---- every frame ---- */
+function updStreet(dt) {
+  if (P.mount && (P.carry || P.down > 0)) dismount(true);
+  updPamphleteers(dt);
+  // favours: someone waves you over now and then
+  RT.favT = (RT.favT === undefined ? 20 : RT.favT) - dt;
+  if (RT.favT <= 0) { RT.favT = rnd(18, 32); pickFavour(); }
+  const f = RT.fav;
+  if (f) {
+    if (f.dead || f.dp > 70 || (f.favT -= dt) <= 0) { if (!f.dead) releaseGiver(f); RT.fav = null; }
+    else { RT.dynPOI.fav.x = f.x; RT.dynPOI.fav.z = f.z; f.fx = P.x; f.fz = P.z; if (!f.called && f.dp < 22) { f.called = true; say(f, pick(CALLS)); } if (Math.random() < dt * .5) f.wave = 1; }
+  }
+  // the nearest notice still on a wall
+  let np = null, nd = 64; for (const p of POSTERS) { if (p.torn) continue; const d = d2(p.x, p.z, P.x, P.z); if (d < nd) { nd = d; np = p; } }
+  RT.nearPoster = np; if (np) { RT.dynPOI.poster.x = np.x; RT.dynPOI.poster.z = np.z; }
+  if (RT.myHorse && !RT.myHorse.dead) { RT.dynPOI.horse.x = RT.myHorse.x; RT.dynPOI.horse.z = RT.myHorse.z; }
+}
+function drawStreet(dt) {
+  const B = R.B, t = RT.time;
+  for (const b of CLUTTER) {
+    const dd = d2(b.x, b.z, P.x, P.z); if (dd > 80 * 80) continue;
+    if (!b.alive) { B.w(b.x + .2, .05, b.z, b.yaw + .7, 0, .9, .06, .2, cCrate, .8); B.w(b.x - .2, .05, b.z + .2, b.yaw - .4, 0, .7, .06, .2, cCrate, .7); continue; }
+    b.shake = Math.max(0, b.shake - dt); const x = b.x + (b.shake ? rnd(-.06, .06) : 0);
+    if (b.kind === 'crate') { B.w(x, .4, b.z, b.yaw, 0, .8, .8, .8, cCrate); B.w(x, .82, b.z, b.yaw, 0, .84, .05, .84, cCrate, .8); }
+    else if (b.kind === 'barrel') { R.Cy.w(x, .5, b.z, 0, 0, .72, 1, .72, cBarrel); R.Cy.w(x, .78, b.z, 0, 0, .75, .07, .75, cHoop); R.Cy.w(x, .22, b.z, 0, 0, .75, .07, .75, cHoop); }
+    else { B.w(x, .62, b.z, b.yaw, 0, 1.2, .14, 1.9, cCrate); B.w(x, .78, b.z, b.yaw, 0, 1.2, .3, .08, cCrate, .85);
+      R.Wh.w(x + Math.cos(b.yaw) * .66, .45, b.z - Math.sin(b.yaw) * .66, b.yaw, 0, .1, .9, .9, cBarrel, .8); R.Wh.w(x - Math.cos(b.yaw) * .66, .45, b.z + Math.sin(b.yaw) * .66, b.yaw, 0, .1, .9, .9, cBarrel, .8);
+      B.w(x + Math.sin(b.yaw) * 1.4, .55, b.z + Math.cos(b.yaw) * 1.4, b.yaw, .35, .9, .06, .9, cBarrel, .8); }
+  }
+  for (const p of POSTERS) {
+    if (d2(p.x, p.z, P.x, P.z) > 70 * 70) continue; const yaw = Math.atan2(p.nx, p.nz);
+    if (p.torn) { B.w(p.x, 2.78, p.z, yaw, 0, .9, .14, .02, cPaper, .8); continue; }
+    B.w(p.x, 2.3, p.z, yaw, 0, .9, 1.15, .02, cPaper); B.w(p.x + p.nx * .012, 2.72, p.z + p.nz * .012, yaw, 0, .5, .12, .02, cRoyal);
+    for (let i = 0; i < 4; i++) B.w(p.x + p.nx * .012, 2.45 - i * .18, p.z + p.nz * .012, yaw, 0, .66, .04, .02, cInk);
+  }
+  for (const q of RT.props) if (q.kind === 'apple') { B.w(q.x, .12, q.z, 0, 0, .24, .22, .24, cApple); R.Ring.flatAt(q.x, .18, q.z, .6, cGold, .6 + Math.sin(t * 6) * .2); }
+}
 /* ============================ 10 · MISSIONS ============================ */
 // A mission is a list of steps: { obj, mark, enter(m), tick(m, dt) -> true when finished, exit(m) }.
 function startMission(def) {
@@ -3499,6 +3755,11 @@ const SIDE = [
   { id: 'tocsin', title: 'Ring the Tocsin', where: 'Saint-Gervais, behind the Hôtel de Ville', what: 'Raise the whole quarter. Big Aura, big trouble.', st: () => G.done.tocsin ? 'done' : ((G.day === 2 && hour() >= 17) || G.day === 3) ? 'open' : 'closed' },
   { id: 'pikes', title: 'Forging Pikes', where: 'Gérard’s forge, Faubourg', what: 'Bring iron from a burnt barrière. A pike, Aura.', st: () => G.done.pikes ? 'done' : (G.flags.burn_trone || G.day >= 3) ? 'open' : 'closed' }
 ];
+SIDE.push(
+  { id: 'favour', title: 'Neighbours in Need', where: 'Anyone waving you over (gold marker)', what: 'Carry a load, find a lost child, stand up to the Watch. +Aura.', st: () => (G.gigs.favours || 0) >= 7 ? 'today' : 'open' },
+  { id: 'pamph', title: 'Pamphlets for the Street', where: 'Pamphleteers shouting on busy corners', what: 'Hand out 8 sheets. +Aura, 3 sous.', st: () => G.gigs.pamph ? 'today' : (hour() < 7 || hour() > 21) ? 'late' : 'open' },
+  { id: 'posters', title: 'Down with the Royal Notices', where: 'Printed ordinances pasted on corner walls', what: 'Tear them down for Aura — out of sight of the Watch.', st: () => (G.gigs.posters || 0) >= 4 ? 'today' : 'open' },
+  { id: 'horse', title: 'A Horse for Hire', where: 'Livery posts on the main streets', what: '2 sous for the day. Much faster across Paris.', st: () => 'open' });
 const sideSt = id => SIDE.find(s => s.id === id).st();
 function taskListHTML() {
   let h = ''; const b = storyBeat(), m = RT.mission, tag = { open: ['Open', ''], today: ['Done today', 'ok'], done: ['Done', 'ok'], late: ['Not at this hour', ''], need: ['Not yet', ''] };
@@ -3657,7 +3918,7 @@ function showHowTo() {
   card({ kick: 'How to play', title: 'Bread, Aura and Heat', html:
     '<table><tr><th>Do</th><th>Keyboard</th><th>Touch</th></tr><tr><td>Walk · run</td><td><kbd>W A S D</kbd> or arrows · hold <kbd>Shift</kbd></td><td>Left stick · push it to the edge</td></tr><tr><td>Talk, buy, enter, take a job</td><td><kbd>E</kbd> or <kbd>Enter</kbd></td><td><kbd>ACT</kbd></td></tr><tr><td>Strike, smash, fire</td><td><kbd>Space</kbd></td><td><kbd>STRIKE</kbd></td></tr><tr><td>Rally people to you</td><td><kbd>Q</kbd></td><td><kbd>RALLY</kbd></td></tr><tr><td>Pocket map &amp; ledger</td><td><kbd>M</kbd> or <kbd>Tab</kbd></td><td><kbd>MAP</kbd></td></tr><tr><td>Look around</td><td>Drag with the mouse · wheel zooms</td><td>Drag on the picture</td></tr></table>' +
     '<p><b>Bread.</b> Every day before midnight, bring a four-pound loaf home. Top-left shows your purse, today’s price and how much hunger your household can still bear. Three hungry nights and you are turned out.</p>' +
-    '<p><b>Aura</b> — the gold bar — is how far the street trusts you. It decides how many people fall in behind you when you rally them. It grows when you work beside your neighbours, share bread, carry news and stand up for them. <b>Strike a neighbour and it collapses, and your crowd melts away.</b> Some things in Paris can only be done by a crowd.</p>' +
+    '<p><b>Aura</b> — the gold bar — is how far the street trusts you. It decides how many people fall in behind you when you rally them. It grows when you work beside your neighbours, share bread, carry news and stand up for them. <b>Strike a neighbour and it collapses, and your crowd melts away.</b> Some things in Paris can only be done by a crowd.</p><p><b>No job today?</b> Help neighbours who wave you over, hand out pamphlets for the pamphleteers, or tear down the King\u2019s notices — all of it builds Aura. Crates and barrels can be smashed freely; a horse can be hired for 2 sous.</p>' +
     '<p><b>Heat</b> — the fleurs-de-lis, top-right — is the garrison’s interest in you: first the Watch, then the Gardes Françaises, then the Royal-Allemand cavalry, then the Swiss. Break their line of sight, duck into narrow alleys (horses cannot follow) or lie low in a tavern. A big enough crowd makes soldiers lose heart — and the Gardes Françaises may come over to you if you call on them.</p>' +
     '<p style="font-size:14px;color:var(--soft)">The game saves by itself. Gold markers are work and errands; red markers are the story; blue are bread and taverns.</p>' });
 }
@@ -3680,6 +3941,7 @@ function meleeNear() {
 }
 function tryStrike() {
   if (P.down > 0 || P.atk > 0 || P.carry || RT.freeze) return;
+  if (P.mount) { toast('No fighting from the saddle. ' + keyName('act') + ' to get down.', '', 'horse'); return; }
   if (G.ammo > 0 && P.reload <= 0 && !meleeNear()) { playerShoot(); return; }
   P.atk = .01; P.atkHit = false; SFX.swing();
 }
@@ -3688,6 +3950,7 @@ function updatePrompt() {
   const sp = RT.stepPOI;
   if (sp && d2(sp.x, sp.z, P.x, P.z) < sp.r * sp.r) { RT.near = sp; setPrompt('act', typeof sp.label === 'function' ? sp.label() : sp.label); return; }
   const p = nearestPOI(); if (p) { RT.near = p; setPrompt('act', p._l); return; }
+  if (P.mount) { RT.near = DISMOUNT; setPrompt('act', 'Get down from the horse'); return; }
   RT.near = null; const reach = weaponReach() + 1.2;
   for (const b of BRK) if (b.alive && hyp(b.x - P.x, b.z - P.z) - b.r < reach) { setPrompt('strike', b.label); return; }
   for (const a of AG) if (a.kind === 'sol' && a.unit === 'garde' && a.hostile && a.dp < 15 && a.down <= 0) { setPrompt('rally', 'Call on the Gardes Françaises to join the people'); return; }
@@ -3695,6 +3958,7 @@ function updatePrompt() {
   if (RT.mission && RT.mission.id === 'bastille' && RT.rallyHook) { setPrompt('rally', 'Calm the crowd'); return; }
   setPrompt(null);
 }
+const DISMOUNT = { use: () => dismount() };
 let _slow = 0, _save = 0, _mini = 0;
 function update(dt) {
   updateClock(dt); if (RT.mode !== 'play') return;
@@ -3711,7 +3975,7 @@ function update(dt) {
     for (const a of AG) { if (a.dead) continue; if (a.kind === 'sol' && a.hostile) { if (a.mount) nw = true; else nf = true; } else if (a.escort || a.lead) nf = true; }
     if (nf) NAV.flood(NAV.field, P.x, P.z, false, 150); if (nw) NAV.flood(NAV.fieldW, P.x, P.z, true, 190);
   }
-  updateAgents(dt); POP.update(dt); updateHeat(dt); updateMission(dt); if (RT.mode !== 'play') return; updateStory(dt); crowdSmash(dt); updBarks(dt); updRats(dt); updatePrompt();
+  updateAgents(dt); POP.update(dt); updateHeat(dt); updateMission(dt); if (RT.mode !== 'play') return; updateStory(dt); crowdSmash(dt); updBarks(dt); updRats(dt); updStreet(dt); updatePrompt();
   _slow -= dt;
   if (_slow <= 0) {
     _slow = .5; updFixtures(); setSky(hour(), DAYS[G.day].oc);
@@ -3732,10 +3996,10 @@ function render(dt) {
   for (let i = 0; i < AG.length; i++) {
     const a = AG[i]; if (a.dead) continue; const dx = a.x - cx, dz = a.z - cz, dd = dx * dx + dz * dz;
     if (dd > 135 * 135 || (dd > 100 && dx * _fw.x + dz * _fw.z < -4)) continue;
-    if (a.kind === 'wagon') drawWagon(a); else drawPerson(a);
+    if (a.kind === 'wagon') drawWagon(a); else if (a.kind === 'horse') drawHorse(a); else drawPerson(a);
   }
   if (m !== 'title' && m !== 'debrief') drawPerson(P);
-  drawDynamic(m === 'play' ? dt : 0); if (m !== 'title' && m !== 'debrief') drawRats(); FX.update(m === 'play' || m === 'title' || m === 'debrief' ? dt : 0);
+  drawDynamic(m === 'play' ? dt : 0); if (m !== 'title' && m !== 'debrief') { drawRats(); drawStreet(m === 'play' ? dt : 0); } FX.update(m === 'play' || m === 'title' || m === 'debrief' ? dt : 0);
   R.B.end(); R.Cy.end(); R.Wh.end(); R.D.end(); R.Ring.end(); R.Mk.end();
   R.renderer.render(R.scene, cam);
   if (m !== 'title' && m !== 'debrief') { updateHUD(); updLabels(dt); if (--_mini <= 0) { _mini = 3; drawMini(); } }
@@ -3765,7 +4029,7 @@ function beginGame(resume) {
   }
 }
 function init() {
-  try { buildWorld(); buildBarricades(); NAV.build(); initRender(); buildMapImage(); setupFixtures(); setupPOIs(); }
+  try { buildWorld(); buildBarricades(); NAV.build(); initRender(); buildMapImage(); setupFixtures(); setupPOIs(); setupStreet(); }
   catch (e) { console.error(e); $('loadMsg').textContent = 'Paris could not be built on this device: ' + e.message; return; }
   G = newGame(); RT.props = [];
   CAM.mode = 'orbit'; CAM.otx = 168; CAM.otz = -22; CAM.oty = 9; CAM.oy = 56; CAM.odist = 138; CAM.yaw = 2.3; P.x = 168; P.z = -22;
