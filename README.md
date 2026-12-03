@@ -54,6 +54,7 @@ The game opens with a short card of controls and the one rule that matters (brea
 
 - **Finding the way.** A small chevron at your feet points along the streets toward your objective (gold), or toward a place you picked from the pocket map (blue). The beacon follows your pick, and it is let go when you arrive.
 
+- **Home.** The attic is a room you climb up to (four flights, rue de Charonne). Put the bread on the table and the family sits down to supper, and the day ends. You can come and go as you like before that, sit an hour with your mother, or go to bed hungry.
 - **Bread.** A loaf costs 14 sous on July 10 and 11, then 16, 18 and 20. Honest work (the cabinetmaker's bench, the flour barges, the printer's press) pays 10–13 sous for a whole day at first, and less as the city seizes up. Smuggling wine past the customs wall pays more; so does the street. Bakeries sell out earlier each day (the times are in the pocket map's ledger), so money is not always enough. On the morning of July 12 the landlord's man has been round for the overdue rent, and takes up to 10 sous from your purse. Three hungry nights and the household is turned out.
 - **Aura** (the gold bar) is how far the street trusts you. It decides how many people follow you when you rally them. It grows when you work beside your neighbours, share bread, read the news aloud and stand up for people. **Strike a neighbour and it collapses and your crowd walks away**, so beating people up is a dead end. Several key events (the barrière, Saint-Lazare, the Abbaye) need a crowd.
 - **Heat** (the fleurs-de-lis) is the garrison's interest in you: the Watch, then the Gardes Françaises (who may come over to your side if you rally them), the Royal-Allemand cavalry (they can't follow you into narrow lanes), and finally the Swiss Guards. You lose them by breaking line of sight, hiding in alleys, or lying low in a tavern. A large armed crowd fights soldiers alongside you, and makes most of them lose their nerve.
@@ -84,6 +85,7 @@ Between jobs there is a whole city to poke at:
   - splash through the gutter;
   - take a swing at a lamp post and the lantern breaks (the Watch won't like it).
 - **Mind your head:** a shout of *"Gare l'eau !"* means a pail is about to be emptied from an upper window.
+- **Carts:** a wagon you have taken (the hoarder's flour, the grain of Saint-Lazare) can be driven from the box instead of led: walk up to it and press `E`. At the Halle the porters unload it and the neighbourhood goes home with flour.
 - **Fishing:**
   - Old Mathurin on the quay by the Port Saint-Paul sells a line for 2 sous.
   - Cast from any quay or bridge, strike when the float goes under, and sell the catch to the fishwives at Les Halles.

@@ -2045,8 +2045,8 @@ function drawPerson(a) {
     R.D.flatAt(px, .16, pz, 1.05, COLS.black); py += .68;
   } else R.D.flatAt(px, .16, pz, .46 * sc, COLS.black);
   py += Math.abs(Math.cos(a.ph)) * amp * .05;
-  const sit = a.sit && a.state === 'idle' && a.down <= 0 && !a.fall && a.home && d2(a.x, a.z, a.home[0], a.home[1]) < .04;
-  if (sit) { py -= .44; bp += .06; }
+  const sit = a.bench || (a.sit && a.state === 'idle' && a.down <= 0 && !a.fall && a.home && d2(a.x, a.z, a.home[0], a.home[1]) < .04);
+  if (sit) { py -= .44 - (a.bench ? a.benchY || 0 : 0); bp += .06; }
   // one helper per instancer: x offset, pivot y/z, angle about the shoulder axis, offset along the limb, size, colour
   const P_ = (I, ox, oy, oz, ang, ly, sx, sy, sz, col, k) => I.part(px, py, pz, c, s, bp, ox + hx, oy, oz, ang, ly, sx, sy, sz, col, k);
   const B = R.B, Tp = R.Tp, Hs = R.Hs, top = o.top, legs = o.legs, skin = o.skin;
@@ -2185,7 +2185,7 @@ function drawWagon(a) {
   R.Wh.part(x, 0, z, c, s, 0, .92, .62, -.3, a.ph * .6, 0, .12, 1.24, 1.24, COLS.wood, .8); R.Wh.part(x, 0, z, c, s, 0, -.92, .62, -.3, a.ph * .6, 0, .12, 1.24, 1.24, COLS.wood, .8);
   const load = a.load === undefined ? 6 : a.load;
   for (let i = 0; i < load; i++) B.part(x, 0, z, c, s, 0, (i % 2 ? .34 : -.34), 1.34 + Math.floor(i / 4) * .36, -1 + (i % 4 >> 1) * 1.1 + (i > 3 ? .4 : 0), 0, 0, .66, .36, 1, COLS.canvas, .9 + (i % 3) * .05);
-  R.D.flatAt(a.x, .16, a.z, 2.3, COLS.black);
+  R.D.flatAt(a.x, .16, a.z, 2.3, COLS.black); drawDriveBits(a);
 }
 function drawCannon(x, z, h, k) {
   const c = Math.cos(h), s = Math.sin(h), B = R.B;
@@ -2493,6 +2493,7 @@ function updNpc(a, dt) {
   if (a.dp < 7 && !a.noFace) face(a, P.x, P.z, dt * .7); else if (a.home) a.h += clamp(angDiff(a.h, a.home[2]), -2 * dt, 2 * dt);
 }
 function updWagon(a, dt) {
+  if (a.driven) return;
   if (a.lead) {
     const d = a.dp;
     if (d > 6.5) { byField(a, NAV.field, Math.min(a.wspd || 4.6, 2 + d * .5), dt, d < 14 && NAV.walkLine(a.x, a.z, P.x, P.z)); } else a.amp *= .8;
@@ -2572,7 +2573,8 @@ function updateAgents(dt) {
       if (af && bf) continue;
       if (af) { b.x += ux * push * 2; b.z += uz * push * 2; } else if (bf) { a.x -= ux * push * 2; a.z -= uz * push * 2; } else { a.x -= ux * push; a.z -= uz * push; b.x += ux * push; b.z += uz * push; }
     }
-    const dx = a.x - P.x, dz = a.z - P.z, R = ra + (P.mount ? .95 : .42), dd = dx * dx + dz * dz;
+    if (a === P.drive) continue;
+    const dx = a.x - P.x, dz = a.z - P.z, R = ra + (P.drive ? 1.3 : P.mount ? .95 : .42), dd = dx * dx + dz * dz;
     if (dd < R * R && dd > 1e-6) {
       bumpHat(a);                                                          // at a run, hats fly
       const d = Math.sqrt(dd), ov = R - d;
@@ -2671,6 +2673,7 @@ function updatePlayer(dt) {
   P.x += P.kx * dt; P.z += P.kz * dt; P.kx *= Math.pow(.02, dt); P.kz *= Math.pow(.02, dt);
   let moving = false;
   if (P.boat) { boatControl(dt); moving = P.speed > .3; }                  // afloat: the boat moves, not his feet
+  else if (P.drive) { driveControl(dt); moving = P.speed > .3; }           // on the box of a cart
   else if (P.down > 0) { P.down -= dt; P.fall = Math.min(1, P.fall + dt * 6); P.amp = 0; P.speed = 0; }
   else {
     P.fall = Math.max(0, P.fall - dt * 3.5);
@@ -2691,10 +2694,18 @@ function updatePlayer(dt) {
   }
   if (!moving || !IN.sprint) { P.stWait -= dt; if (P.stWait <= 0) P.st = Math.min(100, P.st + 14 * dt); }
   P.regenWait = (P.regenWait || 0) - dt; if (P.regenWait <= 0 && P.hp < 100 && P.hp > 0) P.hp = Math.min(100, P.hp + 2.5 * dt);
-  if (!P.boat) { const r = COL.resolve(P.x, P.z, P.mount ? .8 : .45); P.x = r.x; P.z = r.z; clampWorld(P); }
+  if (RT.attic) atticBounds(P);
+  else if (!P.boat && !P.drive) { const r = COL.resolve(P.x, P.z, P.mount ? .8 : .45); P.x = r.x; P.z = r.z; clampWorld(P); }
   P.cock = G.cock; P.prop = G.flags.armed ? PROP.musket : G.weapon ? PROP.pike : PROP.club; P.aim = P.aimT > 0;
 }
 function updateCamera(dt) {
+  if (CAM.mode === 'room') {                          // indoors: a fixed corner of the attic, turning to follow him
+    const e = [AX + 3.3, 2.75, AZ + .35], tx = (CAM.rx === undefined ? P.x : CAM.rx), tz = (CAM.rz === undefined ? P.z : CAM.rz);   // from the gable end, down the length of the room
+    CAM.rx = lerp(tx, lerp(P.x, AX - .6, .6), Math.min(1, dt * 3)); CAM.rz = lerp(tz, lerp(P.z, AZ - .3, .6), Math.min(1, dt * 3));
+    R.cam.position.set(e[0], e[1], e[2]); R.cam.lookAt(CAM.rx, .6, CAM.rz); CAM.x = e[0]; CAM.y = e[1]; CAM.z = e[2]; CAM.yaw = Math.atan2(e[0] - CAM.rx, e[2] - CAM.rz);
+    const rf = R.w < R.h ? 84 : 62; if (Math.abs(R.cam.fov - rf) > .05) { R.cam.fov = rf; R.cam.updateProjectionMatrix(); R.pU.uScale.value = R.h * R.pr / (2 * Math.tan(rf * Math.PI / 360)); }   // wider on a phone held upright
+    return;
+  }
   if (CAM.mode === 'shot') {                          // a fixed framing for a scene, given back to the player as soon as he can move
     if (RT.mode === 'play') { CAM.mode = 'follow'; snapCamera(); }
     else { const s = R.w < R.h && CAM.shotTall ? CAM.shotTall : CAM.shot; R.cam.position.set(s[0], s[1], s[2]); R.cam.lookAt(s[3], s[4], s[5]); CAM.x = s[0]; CAM.y = s[1]; CAM.z = s[2]; return; }
@@ -2710,7 +2721,7 @@ function updateCamera(dt) {
   if (CAM.manual <= 0 && P.speed > .5) { const df = angDiff(CAM.yaw, P.h + Math.PI); CAM.yaw += Math.sin(df) * Math.min(1, P.speed / 6) * 2.1 * dt; }
   // in a narrow lane the camera drops in close and low and widens, so the houses lean in overhead
   const cl = P.boat ? 9 : NAV.clear[NAV.idx(P.x, P.z)], laneT = cl <= 1 ? 1 : cl === 2 ? .45 : 0;   // (the river is not a narrow lane)
-  CAM.lane += (laneT - CAM.lane) * Math.min(1, dt * 1.6); const LN = CAM.lane, dist = CAM.dist * (1 - .4 * LN);
+  CAM.lane += (laneT - CAM.lane) * Math.min(1, dt * 1.6); const LN = CAM.lane, dist = CAM.dist * (1 - .4 * LN) * (P.drive ? 1.35 : 1);
   const fov = 56 + 8 * LN; if (Math.abs(R.cam.fov - fov) > .05) { R.cam.fov = fov; R.cam.updateProjectionMatrix(); R.pU.uScale.value = R.h * R.pr / (2 * Math.tan(fov * Math.PI / 360)); }
   // pull the camera in when a building stands between it and Jean-Baptiste
   const sx = Math.sin(CAM.yaw), sz = Math.cos(CAM.yaw); let dmax = dist;
@@ -2720,7 +2731,7 @@ function updateCamera(dt) {
   let tx = P.x + sx * CAM.cur, tz = P.z + sz * CAM.cur, ty = Math.max(1.6, hgt);
   if (CAM.shake > 0) { CAM.shake -= dt; tx += rnd(-.25, .25) * CAM.shake * 3; ty += rnd(-.2, .2) * CAM.shake * 3; }
   const s = Math.min(1, dt * 12); CAM.x += (tx - CAM.x) * s; CAM.y += (ty - CAM.y) * s; CAM.z += (tz - CAM.z) * s;
-  R.cam.position.set(CAM.x, CAM.y, CAM.z); R.cam.lookAt(P.x, 1.75 + (1 - k) * .4 + LN * k * .9 + (P.mount ? .8 : 0), P.z);
+  R.cam.position.set(CAM.x, CAM.y, CAM.z); R.cam.lookAt(P.x, 1.75 + (1 - k) * .4 + LN * k * .9 + (P.mount ? .8 : P.drive ? 1 : 0), P.z);
 }
 function snapCamera() { CAM.yaw = P.h + Math.PI; CAM.cur = CAM.dist; CAM.x = P.x + Math.sin(CAM.yaw) * CAM.dist; CAM.z = P.z + Math.cos(CAM.yaw) * CAM.dist; CAM.y = 6; }
 
@@ -2743,7 +2754,7 @@ function newGame() {
     snap: { honest: 0, shadow: 0, street: 0, spent: 0, aura: 10 }
   };
 }
-function save() { if (!G || G.ended) return; const sh = P.boat && BOAT.shore && (NAV.nearestFree(BOAT.shore[0], BOAT.shore[1]) || BOAT.shore); G.x = sh ? sh[0] : P.x; G.z = sh ? sh[1] : P.z; G.h = P.h; /* never saved standing in the river */ G.hp = P.hp; store.set(SAVE_KEY, JSON.stringify(G)); }
+function save() { if (!G || G.ended) return; const sh = P.boat && BOAT.shore && (NAV.nearestFree(BOAT.shore[0], BOAT.shore[1]) || BOAT.shore); G.x = sh ? sh[0] : P.x; G.z = sh ? sh[1] : P.z; G.h = P.h; /* never saved standing in the river */ if (RT.attic) { G.x = LOC.spawn[0]; G.z = LOC.spawn[1]; } G.hp = P.hp; store.set(SAVE_KEY, JSON.stringify(G)); }
 // a save from storage or a code is checked and filled out against a fresh game, so a damaged one can never stop the game starting
 function fixSave(s) {
   const obj = v => !!v && typeof v === 'object' && !Array.isArray(v), num = Number.isFinite;
@@ -3222,7 +3233,7 @@ function updateHeat(dt) {
 }
 
 /* ---- the day ---- */
-function placeAt(x, z, h) { if (FISH.on) stopFish(); if (P.boat) { P.boat = null; P.y = 0; } P.x = x; P.z = z; if (h !== undefined) P.h = h; P.kx = P.kz = 0; P.down = 0; P.fall = 0; snapCamera(); RT.flowT = 0; }
+function placeAt(x, z, h) { if (FISH.on) stopFish(); if (RT.attic) leaveAttic(); if (P.drive) { P.drive.driven = false; P.drive = null; P.bench = false; } if (P.boat) { P.boat = null; P.y = 0; } P.x = x; P.z = z; if (h !== undefined) P.h = h; P.kx = P.kz = 0; P.down = 0; P.fall = 0; snapCamera(); RT.flowT = 0; }
 function applyDay() {
   // barrières that burned without you
   if (G.day >= 3) for (const k in W.barr) G.flags['burn_' + k] = G.flags['burn_' + k] || 1;
@@ -3504,7 +3515,7 @@ function setupStreet() {
 function resetStreet() {
   for (const b of CLUTTER) { b.alive = true; b.hp = b.max; b.ccol.off = false; BRK.push(b); }
   for (const p of POSTERS) p.torn = false;
-  RT.fav = null; RT.favT = 20; RT.myHorse = null; P.mount = 0; resetLittle(); resetTalk(); resetFish(); resetBoat();
+  RT.fav = null; RT.favT = 20; RT.myHorse = null; P.mount = 0; resetLittle(); resetTalk(); resetFish(); resetBoat(); resetHome();
 }
 
 /* ---- horses ---- */
@@ -4977,7 +4988,7 @@ async function squeeze(b, inflate) {
 function checkOf(s) { let h = 7; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 1296; return h.toString(36).padStart(2, '0'); }
 async function makeCode() {
   const g = JSON.parse(JSON.stringify(G)), sh = P.boat && BOAT.shore;
-  g.x = sh ? sh[0] : P.x; g.z = sh ? sh[1] : P.z; g.h = P.h; g.hp = P.hp;
+  g.x = sh ? sh[0] : P.x; g.z = sh ? sh[1] : P.z; if (RT.attic) { g.x = LOC.spawn[0]; g.z = LOC.spawn[1]; } g.h = P.h; g.hp = P.hp;
   let b = new TextEncoder().encode(JSON.stringify(g)), ver = 'A';
   if (window.CompressionStream) { try { b = await squeeze(b); ver = 'B'; } catch (e) { b = new TextEncoder().encode(JSON.stringify(g)); } }
   const body = b64(scramble(b));
@@ -5128,7 +5139,7 @@ function updWayfind(dt) {
   WAY.dir = Math.atan2(ax - P.x, az - P.z);
 }
 function drawWayfind() {
-  if (WAY.dir === null || RT.mode !== 'play' || P.down > 0) return;
+  if (WAY.dir === null || RT.mode !== 'play' || P.down > 0 || RT.attic) return;
   WAY.cur = WAY.cur === undefined ? WAY.dir : WAY.cur + clamp(angDiff(WAY.cur, WAY.dir), -.15, .15);
   const h = WAY.cur, c = Math.cos(h), s = Math.sin(h), r = 2.4 + Math.sin(RT.time * 3) * .1, x = P.x + s * r, z = P.z + c * r, y = (P.y || 0) + .12;
   const col = G.target ? cWayBlue : cWayGold;                          // gold for the story, blue for a place you picked
@@ -5149,6 +5160,248 @@ function wireMapTargets(mk) {
   const tip = document.createElement('div'); tip.style.cssText = 'width:100%;font-style:italic;margin-top:4px';
   tip.innerHTML = 'Tap a place to make it your target' + (G.target ? ' · now heading for <b>' + esc(G.target.name) + '</b> · <a href="#" id="clearTgt">clear</a>' : '') + '.';
   el.appendChild(tip); const c = $('clearTgt'); if (c) c.onclick = e => { e.preventDefault(); clearTarget(); closeMap(); };
+}
+/* ============ HOME, THE CART AND THE BREAD ============
+   The attic is a real room you climb up to, where the bread goes on the table and the family eats. A wagon you have taken
+   can be driven from the box instead of led. And bread given away is seen changing hands. */
+
+/* ---------------- driving a wagon you have taken ---------------- */
+let CPOI = null;
+const UNDRIVE = { use: () => stopDrive() };
+function drivable() { const m = RT.mission, w = m && m.w; return w && !w.dead && w.lead ? w : null; }
+function startDrive(w) {
+  if (!w || P.drive) return; if (P.mount) dismount(true);
+  P.drive = w; w.driven = true; P.h = w.h; P.x = w.x - Math.sin(w.h) * .3; P.z = w.z - Math.cos(w.h) * .3; P.speed = 0; P.amp = 0; P.carry = null;
+  SFX.wood(); toast('Up on the box. Steer the way you walk; ' + keyName('act') + ' to climb down.', '', 'drive');
+}
+function stopDrive(silent) {
+  const w = P.drive; P.drive = null; P.bench = false; P.benchY = 0; if (!w) return; w.driven = false; w.amp = 0;
+  const c = Math.cos(P.h), s = Math.sin(P.h), q = NAV.nearestFree(P.x + c * 1.7, P.z - s * 1.7) || NAV.nearestFree(P.x - c * 1.7, P.z + s * 1.7) || NAV.nearestFree(P.x, P.z);
+  if (q) { P.x = q[0]; P.z = q[1]; } if (!silent) SFX.step(false);
+}
+function cartClear(x, z, h) {                     // horse's head, the box and the tail of the cart all in the open
+  const s = Math.sin(h), c = Math.cos(h);
+  for (const k of [2.9, .3, -2.7]) { const px = x + s * k, pz = z + c * k; if (COL.solidAt(px, pz, .55, true)) return false; const o = { x: px, z: pz }; clampWorld(o); if (Math.abs(o.x - px) + Math.abs(o.z - pz) > .05) return false; }
+  return true;
+}
+function driveControl(dt) {
+  const w = P.drive; if (!w || w.dead || !RT.mission) { stopDrive(true); return; }
+  const mx = IN.mx, my = IN.my, mag = Math.min(1, hyp(mx, my)); let want = 0;
+  if (mag > .05 && !RT.freeze) {
+    const fx = -Math.sin(CAM.yaw), fz = -Math.cos(CAM.yaw), rx = Math.cos(CAM.yaw), rz = -Math.sin(CAM.yaw);
+    const wh = Math.atan2(fx * -my + rx * mx, fz * -my + rz * mx), df = angDiff(P.h, wh);
+    want = (IN.sprint ? 8.2 : 5.8) * clamp(mag * 1.25, .35, 1) * Math.max(.3, Math.cos(df));       // the horse slows to take a sharp turn
+    const nh = P.h + clamp(df, -1.7 * dt, 1.7 * dt) * clamp(P.speed / 2, .35, 1);
+    if (cartClear(P.x, P.z, nh)) P.h = nh;
+  }
+  P.speed += (want - P.speed) * Math.min(1, dt * (want > P.speed ? 1.6 : 3.5));
+  const s = Math.sin(P.h), c = Math.cos(P.h), st = P.speed * dt;
+  if (st > 0) { if (cartClear(P.x + s * st, P.z + c * st, P.h)) { P.x += s * st; P.z += c * st; } else P.speed *= .3; }
+  const before = Math.floor(w.ph / Math.PI); w.ph += st * 1.5; if (Math.floor(w.ph / Math.PI) !== before && P.speed > .8) SFX.hoof();
+  w.x = P.x + s * .3; w.z = P.z + c * .3; w.h = P.h; w.amp = Math.min(1, P.speed / 4); w.dp = .3;
+  P.bench = true; P.benchY = 1; P.amp = 0;
+}
+function drawDriveBits(a) {                       // the box seat and the reins, when someone is up there
+  if (!a.driven) return; const c = Math.cos(a.h), s = Math.sin(a.h);
+  R.B.part(a.x, 0, a.z, c, s, 0, 0, 1.36, -.3, 0, 0, 1.3, .1, .42, COLS.woodL);
+  for (const sd of [1, -1]) R.B.part(a.x, 0, a.z, c, s, 0, sd * .14, 1.5, .1, -.16, 1.05, .025, .025, 2.1, COLS.black);
+}
+
+/* ---------------- the attic ---------------- */
+const AX = 236, AZ = -640;                        // the set stands well outside the city, out of sight
+const ATT = { group: null, mats: {}, fam: [], seq: null, loaves: 0, cut: 0, eat: 0, pane: null, flame: null, gift: null };
+const AT_SEATS = { jb: [1.42, -.4, -Math.PI / 2], mother: [.4, -1.12, 0], lucie: [-.62, -.4, Math.PI / 2] };
+const AT_RECTS = [[-3.3, -2.5, -1.55, -.15], [-.42, -.86, 1.22, .06], [2.2, -2.5, 3.3, -1.45], [-3.3, 1.25, -1.75, 2.5]];   // bed, table, chest, bench (local x0 z0 x1 z1)
+const cBread = K(0xb7803e), cCrumb = K(0xe8d6a8);
+function buildAttic() {
+  const g = new THREE.Group(); g.position.set(AX, 0, AZ); g.visible = false;
+  const mat = hex => ATT.mats[hex] || (ATT.mats[hex] = new THREE.MeshLambertMaterial({ color: hex }));
+  const box = (w, h, d, x, y, z, hex, rx, ry) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), typeof hex === 'number' ? mat(hex) : hex); m.position.set(x, y, z); if (rx) m.rotation.x = rx; if (ry) m.rotation.y = ry; g.add(m); return m; };
+  const plaster = 0xcdb894, beam = 0x4a3424, board = 0x6a4a30, floor = 0x7a5536;
+  // floor boards, in strips
+  for (let i = 0; i < 9; i++) box(7.4, .1, .58, 0, -.05, -2.6 + i * .6 + .3, i % 2 ? floor : 0x70502f);
+  // walls: low under the eaves at the back and front, full-height gables at the ends
+  box(7.4, 1.6, .2, 0, .8, -2.7, plaster); box(7.4, 1.6, .2, 0, .8, 2.7, plaster);
+  box(.2, 3.6, 5.6, -3.6, 1.8, 0, plaster); box(.2, 3.6, 5.6, 3.6, 1.8, 0, plaster);
+  // the roof slopes, boarded underneath, with rafters
+  const sl = Math.atan2(1.9, 2.7), len = hyp(2.7, 1.9) + .2;
+  for (const sd of [1, -1]) {
+    box(7.4, .08, len, 0, 1.6 + .95, sd * 1.35, board, sd * sl);
+    for (let i = -3; i <= 3; i++) box(.14, .16, len, i * 1.1, 1.6 + .88, sd * 1.35, beam, sd * sl);
+  }
+  box(7.4, .22, .22, 0, 3.45, 0, beam);                                   // ridge beam
+  box(7.4, .18, .18, 0, 2.2, -.9, beam); box(7.4, .18, .18, 0, 2.2, .9, beam);   // collar purlins
+  // a dormer window in the back slope: a bright pane that follows the sky, with glazing bars
+  ATT.pane = box(1.0, .9, .05, -.4, 1.85, -2.05, new THREE.MeshBasicMaterial({ color: 0xbcd4e6 }), sl);
+  box(1.12, .08, .1, -.4, 2.3, -1.73, beam, sl); box(1.12, .08, .1, -.4, 1.42, -2.35, beam, sl); box(.06, .95, .08, -.4, 1.86, -2.04, beam, sl); box(1.0, .05, .08, -.4, 1.86, -2.04, beam, sl);
+  // the bed: frame, straw mattress, a red blanket, a bolster
+  box(1.5, .3, 2.2, -2.42, .22, -1.35, beam); box(1.38, .16, 2.08, -2.42, .44, -1.35, 0xc9b070); box(1.42, .08, 1.4, -2.42, .55, -1.0, 0x8a3a2e); box(1.2, .14, .3, -2.42, .58, -2.25, 0xe6dcc6);
+  // the table, the stools, a candle and a jug
+  box(1.6, .07, .9, .4, .76, -.4, 0x7a5434); for (const [x, z] of [[-.32, -.78], [1.12, -.78], [-.32, -.02], [1.12, -.02]]) box(.08, .74, .08, x, .37, z, beam);
+  for (const k in AT_SEATS) { const q = AT_SEATS[k]; box(.36, .06, .36, q[0], .44, q[1], 0x8a6040); for (const [dx, dz] of [[-.13, -.13], [.13, -.13], [-.13, .13], [.13, .13]]) box(.05, .42, .05, q[0] + dx, .21, q[1] + dz, beam); }
+  box(.08, .2, .08, 1.0, .9, -.66, 0xeee4cc); ATT.flame = box(.05, .08, .05, 1.0, 1.04, -.66, new THREE.MeshBasicMaterial({ color: 0xffc860 }));
+  box(.16, .24, .16, -.15, .91, -.62, 0x9a6a48);
+  // a chest, a crucifix, Jean-Baptiste's own bench with his tools, a line of washing, the door
+  box(1.0, .55, .6, 2.75, .28, -2.0, 0x5a3a24); box(1.02, .05, .62, 2.75, .57, -2.0, 0x4a3020);
+  box(.05, .45, .04, 1.2, 1.25, -2.58, beam); box(.26, .05, .04, 1.2, 1.36, -2.58, beam);
+  box(1.4, .08, .6, -2.55, .8, 1.9, 0x8a6040); for (const [x, z] of [[-3.15, 1.7], [-1.95, 1.7], [-3.15, 2.1], [-1.95, 2.1]]) box(.08, .78, .08, x, .39, z, beam);
+  box(.5, .06, .1, -2.7, .87, 1.8, 0x9a9a9a); box(.09, .12, .5, -2.2, .9, 1.95, 0x6a4a30); box(.4, .14, .14, -2.95, .91, 2.05, 0xb08a58);
+  box(4.2, .02, .02, -1.2, 1.98, -1.85, 0x6a5a48); box(.55, .62, .03, -.9, 1.66, -1.85, 0xe6dcc6); box(.42, .5, .03, -1.75, 1.72, -1.85, 0x6a8aa8);
+  box(.08, 2.1, 1.0, 3.48, 1.05, 1.3, 0x4a3020); box(.1, 2.24, .1, 3.48, 1.12, .76, beam); box(.1, 2.24, .1, 3.48, 1.12, 1.84, beam); box(.1, .1, 1.18, 3.48, 2.2, 1.3, beam);
+  g.traverse(o => { o.castShadow = false; o.receiveShadow = false; });
+  R.scene.add(g); ATT.group = g;
+}
+const at = (x, z) => [AX + x, AZ + z];
+function atticBounds(o) {
+  let x = o.x - AX, z = o.z - AZ; x = clamp(x, -3.15, 3.2); z = clamp(z, -2.2, 2.3);
+  for (const r of AT_RECTS) { const p = .32; if (x > r[0] - p && x < r[2] + p && z > r[1] - p && z < r[3] + p) {
+    const dl = x - (r[0] - p), dr = r[2] + p - x, du = z - (r[1] - p), dd = r[3] + p - z, m = Math.min(dl, dr, du, dd);
+    if (m === dl) x = r[0] - p; else if (m === dr) x = r[2] + p; else if (m === du) z = r[1] - p; else z = r[3] + p; } }
+  o.x = AX + x; o.z = AZ + z;
+}
+function famAgent(name, o, x, z, h, extra) { const p = at(x, z), a = mkNpc(name, p[0], p[1], h, o, Object.assign({ noFace: false }, extra || {})); a.home = null; a.attic = true; return a; }
+function enterAttic() {
+  if (RT.mission) return;
+  if (heatStars() > 0 && RT.unseen < 4) { toast('Not with the Watch watching you go in. Lose them first.', 'bad'); return; }
+  fadeDo('<b>Four flights up</b>', () => {
+    if (P.mount) dismount(true); clearHeat(); disperseCrowd();
+    RT.attic = true; RT.popK0 = RT.popK; RT.popK = .0001; POP.clear(); ATT.group.visible = true; ATT.seq = null; ATT.loaves = 0; ATT.cut = ATT.eat = 0;
+    const p = at(2.75, 1.25); P.x = p[0]; P.z = p[1]; P.h = -Math.PI / 2; P.kx = P.kz = 0; P.speed = 0;
+    for (const a of ATT.fam) a.dead = true;
+    ATT.fam = [famAgent('Marguerite', OUTF.mother, -.5, -1.85, .3), famAgent('Lucie', OUTF.lucie, -1.62, -.75, Math.PI / 2, { bench: true })];
+    CAM.mode = 'room'; setSky(15.5, .55); UI.dirty = true; RT.lastDistrict = 'home';
+    return () => { const h = hour(), lf = G.loaves + G.flour;
+      say(ATT.fam[0], lf ? pick(['Is that bread? Let me see.', 'You have it! Put it on the table, son.', 'Bless you. Put it down here.']) : h < 12 ? pick(['Back already? There is nothing here to eat.', 'Have you found work?']) : h < 19 ? 'No bread yet? The day is not over.' : pick(['Nothing? …We will manage.', 'Lebrun will be closing soon, Jean-Baptiste.']), 4);
+      tip('attic', lf ? 'Put the bread on the table, and the household eats. You can come and go as you like; the day ends when you eat, or sleep.' : 'This is home. Bring bread back here before midnight and put it on the table.'); };
+  });
+}
+function leaveAttic() {
+  if (!RT.attic) return;
+  RT.attic = false; ATT.group.visible = false; ATT.seq = null; RT.freeze = false; RT.popK = RT.popK0 || 1; P.bench = false; P.benchY = 0; if (P.carry === 'loaf') P.carry = null;
+  for (const a of ATT.fam) a.dead = true; ATT.fam = []; CAM.mode = 'follow'; RT.lastDistrict = null;
+}
+function exitAttic() { fadeDo('', () => { leaveAttic(); placeAt(LOC.spawn[0], LOC.spawn[1], Math.PI / 2); POP.fill(); setSky(hour(), DAYS[G.day].oc); }); }
+function supperAsk() {
+  const lf = G.loaves + G.flour;
+  if (!lf) { talk([['Marguerite', pick(['There is nothing to put on it. Go and find us bread, Jean-Baptiste.', 'An empty table. Lebrun sells until the evening, if he has any left.', 'We have the heel of a heel. Go on, son. Find bread.'])]]); return; }
+  if (G.day === 4 && !G.flags.bastilleDone) { toast('Not today. The whole Faubourg is marching on the Bastille — Lucie will not let you sit down to supper.', 'bad'); return; }
+  if (hour() < 18) card({ kick: 'The attic', title: 'Supper Now?', html: '<p style="text-align:center">It is only ' + clockLabel().split(' · ')[1] + '. Once the family has eaten, the day is over.</p>', buttons: [{ label: 'Supper, then sleep', pri: true, fn: supper }, { label: 'Not yet' }] });
+  else supper();
+}
+function supper() {
+  const lf = G.loaves + G.flour, M = ATT.fam[0], L = ATT.fam[1]; if (!lf || !M || !L) return;
+  ATT.seq = { t: 0, n: Math.min(2, lf), said: 0 }; RT.freeze = true; P.carry = 'loaf';
+  for (const a of ATT.fam) { a.noFace = true; a.bench = false; a.scripted = true; }
+}
+function seatAt(a, k) { const q = AT_SEATS[k], p = at(q[0], q[1]); a.x = p[0]; a.z = p[1]; a.h = q[2]; a.bench = true; a.benchY = 0; a.amp = 0; }
+function updAttic(dt) {
+  if (!RT.attic) return;
+  const S = ATT.seq, M = ATT.fam[0], L = ATT.fam[1];
+  if (ATT.flame) { const f = 1 + Math.sin(RT.time * 13) * .15 + Math.sin(RT.time * 7.3) * .1; ATT.flame.scale.set(f, f * 1.2, f); }
+  if (ATT.pane) { const h = hour(), day = h > 5.5 && h < 20.5 ? 1 - Math.max(0, h - 18.5) / 2 : 0; ATT.pane.material.color.setRGB(.12 + .62 * day, .16 + .66 * day, .3 + .6 * day); }
+  R.cloudU.cloudS.value.w = 0;                                          // no cloud shadows indoors
+  if (ATT.mpoi && M) { ATT.mpoi.x = M.x; ATT.mpoi.z = M.z; }
+  if (!S) { if (L && !L.dead && L.bench) L.h = Math.PI / 2; return; }
+  S.t += dt; const t = S.t;
+  // he carries the loaf to his place and sets it down
+  const jb = AT_SEATS.jb, tp = at(jb[0] + .3, jb[1]);
+  if (t < 1) { const dx = tp[0] - P.x, dz = tp[1] - P.z, d = hyp(dx, dz); if (d > .08) { const st = Math.min(d, 2.6 * dt); P.h = Math.atan2(dx, dz); P.x += dx / d * st; P.z += dz / d * st; P.ph += st * 2.4; P.amp = .7; } else { P.amp = 0; P.h += clamp(angDiff(P.h, jb[2]), -6 * dt, 6 * dt); } }
+  if (t >= 1 && !ATT.loaves) { ATT.loaves = S.n; P.carry = null; SFX.wood(); P.h = jb[2]; if (L) say(L, S.n > 1 ? 'Two loaves!' : pick(['Bread!', 'Oh — it is still warm.', 'Maman, look!']), 2.6); }
+  // the family comes to the table; his mother cuts it
+  if (t > .4 && t < 3) { const q = AT_SEATS.mother, p = at(q[0], q[1] + .2), q2 = AT_SEATS.lucie, p2 = at(q2[0] - .25, q2[1]);
+    if (M) { const d = step(M, p[0], p[1], 2, dt); if (d < .1) M.h = 0; } if (L) { L.bench = false; const d = step(L, p2[0], p2[1], 2.4, dt); if (d < .1) L.h = Math.PI / 2; } }
+  if (t > 1.8 && t < 3.6) { ATT.cut = Math.min(1, (t - 1.8) / 1.6); if (M) M.atk = (Math.sin(t * 9) * .5 + .5) * .6 + .01; }
+  if (t >= 3.6 && S.said < 1) { S.said = 1; if (M) { M.atk = 0; seatAt(M, 'mother'); say(M, G.family < 3 && S.n > 1 ? 'Two loaves. Lucie, eat all you want tonight.' : NIGHT_SAY[Math.min(4, G.day)], 4.2); } if (L) seatAt(L, 'lucie'); seatAt(P, 'jb'); }
+  if (t > 3.6) ATT.eat = Math.min(1, (t - 3.6) / 5);
+  if (t > 4 && (Math.floor(t * 1.3) % 3 === 0)) { if (L) L.wave = .3; }
+  if (t > 6.2 && S.said < 2) { S.said = 2; if (L) say(L, pick(['I was so hungry I could not think.', 'Tell us what they are saying in the street.', 'Thank you, Jean-Baptiste.']), 3.4); }
+  if (t > 9 && S.said < 3) { S.said = 3; ATT.seq = null; RT.freeze = false; endDay(false); }
+}
+const NIGHT_SAY = ['Fourteen sous. Eat slowly, it has to last.', 'Eat. Then tell me what they said at the Palais-Royal.', 'Sixteen sous for this. Eat, before anyone hears there is bread here.', 'Listen to those bells. Eat, my children.', 'You are home. That is all I asked.'];
+function drawAttic() {
+  if (!RT.attic) return;
+  const B = R.B, tp = at(.4, -.4), n = ATT.loaves;
+  for (let i = 0; i < n; i++) {
+    const x = tp[0] + .05 + i * .1, z = tp[1] - .18 + i * .3, left = 1 - ATT.eat * (i === 0 ? 1 : .6);
+    if (left <= .02) continue;
+    if (i === 0 && ATT.cut > 0) { for (let k = 0; k < 3; k++) { const gap = ATT.cut * (k - 1) * .14; B.part(x + gap, .8, z, 1, 0, 0, 0, 0, 0, 0, 0, .17 * left, .19, .25, k === 1 ? cCrumb : cBread); } }
+    else B.part(x, .8, z, 1, 0, 0, 0, 0, 0, 0, 0, .54 * left, .2, .26, cBread);
+  }
+}
+function setupAttic() {
+  buildAttic();
+  const P2 = (x, z, r, label, use) => { const p = at(x, z); poi({ x: p[0], z: p[1], r, label: () => RT.attic && !ATT.seq ? label() : null, use }); };
+  P2(3.05, 1.3, 1.1, () => 'Go back down to the street', exitAttic);
+  P2(1.5, -.4, 1.35, () => G.loaves + G.flour ? (G.loaves + G.flour > 1 ? 'Put the bread on the table (two loaves)' : 'Put the bread on the table') : 'The table', supperAsk);
+  P2(-1.4, -1.3, 1.1, () => 'Lie down on the bed', () => {
+    if (G.loaves + G.flour) { supperAsk(); return; }
+    if (G.day === 4 && !G.flags.bastilleDone) { toast('Not today. The whole Faubourg is marching on the Bastille — Lucie will not let you sleep through it.', 'bad'); return; }
+    card({ kick: 'The attic', title: 'Go to Bed Hungry?', html: '<p style="text-align:center">There is no bread. If you sleep now, the household goes hungry tonight' + (G.family <= 1 ? ', <b class="bad">and it cannot bear another hungry night</b>' : '') + '.</p>', buttons: [{ label: 'Not yet', pri: true }, { label: 'Go to bed hungry', fn: () => endDay(false) }] });
+  });
+  ATT.mpoi = poi({ x: 1e6, z: 1e6, r: 1.4, label: () => RT.attic && !ATT.seq && ATT.fam[0] ? 'Sit with your mother an hour' : null, use: () => fadeDo('You sit an hour with your mother and sister.', () => { passTime(60); P.hp = 100; P.st = 100; }) });
+}
+
+/* ---------------- bread changing hands ---------------- */
+const GIFTS = [];
+// a loaf passed from Jean-Baptiste's hands to someone else's, then the dialogue
+function giveLoaf(a, then) {
+  if (!a || a.dead) { then && then(); return; }
+  RT.freeze = true; P.carry = 'loaf'; P.h = Math.atan2(a.x - P.x, a.z - P.z); a.noFace = false;
+  GIFTS.push({ a, t: 0, then });
+}
+function updGifts(dt) {
+  for (let i = GIFTS.length - 1; i >= 0; i--) {
+    const g = GIFTS[i]; g.t += dt;
+    if (g.t > .9 && !g.given) { g.given = true; P.carry = null; g.a.carry = 'loaf'; g.a.wave = 1; SFX.pick(); RT.freeze = false; GIFTS.splice(i, 1); if (g.then) g.then(); }
+  }
+  // the widow keeps hold of it the rest of the day
+  if (G.gigs.share) for (const a of AG) if (a.name === 'Widow Tessier' && !a.dead && !a.carry) a.carry = 'loaf';
+}
+/* the sacks come off the wagon at the Halle, and the neighbourhood goes home with flour */
+let HALLE = null;
+function unloadScene(w, sacks) {
+  if (!w) return; endUnload();
+  const s = Math.sin(w.h), c = Math.cos(w.h);
+  const cart = mkAgent('wagon', w.x, w.z, outfit('artisan'), { h: w.h, mount: w.mount || 3, load: sacks, fixed: true, keep: true, nohit: true, ttl: 90 });
+  const tail = [w.x - s * 3.2, w.z - c * 3.2], pile = NAV.nearestFree(LOC.halleBle[0], LOC.halleBle[1]) || [LOC.halleBle[0], LOC.halleBle[1]];
+  const porter = k => { const p = NAV.nearestFree(tail[0] + k * 1.2, tail[1]) || tail; const a = mkNpc('', p[0], p[1], 0, outfit('artisan'), { noFace: true, ttl: 90 }); a.home = null; return a; };
+  HALLE = { cart, tail, pile, porters: [porter(1), porter(-1)].map(a => ({ a, st: 'fetch', t: rnd(0, .6) })), left: sacks, piled: 0, taken: 0, takers: [], t: 0 };
+}
+function endUnload() { if (!HALLE) return; for (const p of HALLE.porters) p.a.dead = true; for (const k of HALLE.takers) k.a.ttl = Math.min(k.a.ttl || 20, 20); HALLE.cart.ttl = 20; HALLE = null; }
+function updUnload(dt) {
+  const H = HALLE; if (!H) return; H.t += dt;
+  if (H.cart.dead || H.t > 85 || hyp(P.x - H.pile[0], P.z - H.pile[1]) > 120) { endUnload(); return; }
+  for (const p of H.porters) {
+    const a = p.a; if (a.dead) continue; p.t -= dt; if (p.t > 0) continue;
+    if (p.st === 'fetch') { if (step(a, H.tail[0], H.tail[1], 2.6, dt) < .3) { if (H.left > 0) { H.left--; H.cart.load = H.left; a.carry = 'sack'; p.st = 'carry'; SFX.thump && SFX.thump(); } else p.st = 'done'; } }
+    else if (p.st === 'carry') { if (step(a, H.pile[0] + rnd(-.1, .1), H.pile[1], 2.1, dt) < .5) { a.carry = null; H.piled++; p.st = 'fetch'; p.t = .4; } }
+    else a.amp *= .8;
+  }
+  // once there is flour on the ground, people come with their baskets and go home with a measure each
+  if (H.piled > 0 && H.takers.length < Math.min(7, H.piled * 2 + 1) && H.t > 3 && Math.random() < dt * .9) {
+    const q = NAV.randomNear(H.pile[0], H.pile[1], 9, 16);
+    if (q) { const a = mkNpc('', q[0], q[1], 0, outfit(rnd() < .65 ? 'woman' : 'artisan'), { noFace: true, ttl: 70 }); a.home = null; H.takers.push({ a, st: 'come' }); }
+  }
+  for (const k of H.takers) {
+    const a = k.a; if (a.dead) continue;
+    if (k.st === 'come') { if (step(a, H.pile[0] + rnd(-.5, .5), H.pile[1] + 1.2, 2.2, dt) < .9) { k.st = 'wait'; k.t = rnd(.8, 1.8); if (Math.random() < .5) say(a, pick(['Fourteen and a half the measure, as the law says!', 'Real flour. Not chalk, not bran.', 'God bless whoever stopped that wagon.', 'My children will eat tonight.']), 3); } }
+    else if (k.st === 'wait') { a.amp *= .8; if ((k.t -= dt) <= 0) { a.carry = rnd() < .5 ? 'sack' : 'loaf'; if (a.carry === 'sack' && H.taken < H.piled) H.taken++; k.st = 'go'; k.to = NAV.randomNear(a.x, a.z, 30, 50) || [a.x + 30, a.z]; } }
+    else if (k.st === 'go') { if (step(a, k.to[0], k.to[1], 2.4, dt) < .6) a.dead = true; }
+  }
+}
+function resetHome() { GIFTS.length = 0; endUnload(); if (P.drive) stopDrive(true); }
+function setupHome() {
+  setupAttic();
+  CPOI = poi({ x: 1e6, z: 1e6, r: 4.6, label: () => { const w = drivable(); return w && !P.drive && !P.mount && !P.boat && P.down <= 0 ? 'Climb up and drive the cart' : null; }, use: () => startDrive(drivable()) });
+}
+function updHome(dt) {
+  const w = drivable(); if (w && !P.drive) { CPOI.x = w.x; CPOI.z = w.z; if (!G.seen.driveTip) { G.seen.driveTip = 1; tip('drive', 'You can drive the cart yourself: walk up to it and press ' + keyName('act') + '.'); } } else { CPOI.x = CPOI.z = 1e6; }
+  updAttic(dt); updGifts(dt); updUnload(dt);
+}
+function drawHome() {
+  drawAttic();
+  const H = HALLE; if (!H) return; const n = Math.max(0, H.piled - H.taken);
+  for (let i = 0; i < n; i++) R.B.part(H.pile[0] + ((i % 3) - 1) * .62, .18 + Math.floor(i / 3) * .34, H.pile[1] + (i % 2) * .1, 1, 0, 0, 0, 0, 0, 0, 0, .58, .36, .44, COLS.canvas, .85 + (i % 3) * .06);
 }
 /* ============================ 10 · MISSIONS ============================ */
 // A mission is a list of steps: { obj, mark, enter(m), tick(m, dt) -> true when finished, exit(m) }.
@@ -5306,8 +5559,8 @@ function gigWagon() {
       } },
     ST_.run(m => { say(m.g, RT.followers.length >= 2 ? 'All right, all right! Take it! I only drive the thing.' : 'Thief! Help! Watch!'); m.g.state = 'retire'; m.g.t = 8; fleeFrom(m.g, P.x, P.z, 8); m.g.state = 'retire'; m.w.lead = true; m.w.wspd = 4.7; if (G.day < 3 && RT.followers.length < 2) crime('customs'); SFX.cheer(.6); }),
     { obj: 'Lead the wagon back to the Halle au Blé', mark: [LOC.halleBle[0], LOC.halleBle[1], 4], tick: m => d2(m.w.x, m.w.z, LOC.halleBle[0], LOC.halleBle[1]) < 36 && near(LOC.halleBle, 9) }
-  ], onDone: () => {
-    G.done.wagon = 1; G.flour++; G.st.seized++; passTime(40); addSous(18, 'street', 'the market porters’ share'); addAura(10, 'flour for Les Halles'); deed('Stopped a hoarder’s flour wagon and brought it to the Halle au Blé');
+  ], onDone: m => {
+    unloadScene(m.w, 6); G.done.wagon = 1; G.flour++; G.st.seized++; passTime(40); addSous(18, 'street', 'the market porters’ share'); addAura(10, 'flour for Les Halles'); deed('Stopped a hoarder’s flour wagon and brought it to the Halle au Blé');
     talk([['A porter of the Halle', 'Six sacks! Weighed, and sold at the proper price — and here is a measure of flour for the man who brought it. Your household eats tonight.'], ['', 'Crowds stopped grain wagons all over France in 1789. They rarely stole the grain: they forced its sale at what they held to be the just price.']]);
   } });
 }
@@ -5489,7 +5742,7 @@ function lazareMission() {
         return d2(m.w.x, m.w.z, LOC.halleBle[0], LOC.halleBle[1]) < 49 && near(LOC.halleBle, 10); },
       exit: () => { RT.cones = []; if (R.cones) R.cones.forEach(c => { c.visible = false; }); } },
     ST_.info({ kick: 'What really happened', title: 'Fifty-two Cartloads', html: '<p>At dawn on <b>July 13</b> a crowd broke into Saint-Lazare, the mother house of the Lazarist priests, on the northern edge of Paris. In its storehouses they found grain and flour — <b>52 cartloads</b> of it — which they hauled to the central market at Les Halles to be sold.</p><p>They also emptied the wine cellar, wrecked the furniture and freed the prisoners held there. But the grain was not carried home: it went to the public market. To the crowd, that was the point.</p><p class="good">A porter’s share of flour is yours. Your household eats tonight.</p>' })
-  ], onDone: () => { G.done.lazare = 1; G.flour++; G.st.seized++; passTime(30); clearHeat(); addAura(12, 'grain for Les Halles'); deed('Helped carry the grain of Saint-Lazare to the market'); } });
+  ], onDone: m => { unloadScene(m.w, 8); G.done.lazare = 1; G.flour++; G.st.seized++; passTime(30); clearHeat(); addAura(12, 'grain for Les Halles'); deed('Helped carry the grain of Saint-Lazare to the market'); } });
 }
 function invalidesScene() {
   card({ kick: 'Tuesday, July 14 · mid-morning', title: 'The Cellars of the Invalides', html: '<p>The ditch is crossed, the gate forced — no one fires. You go down into the vaults with a thousand others, by torchlight, and come up into the sun with a musket in your hands.</p><p><b>Some thirty thousand muskets</b>, and a dozen cannon dragged away by hand. The regiments camped a few hundred paces off on the Champ de Mars never move: their colonels have told General Besenval that the men will not march against Parisians.</p><p class="bad">But there is almost no powder. Days ago it was carted across the city — two hundred and fifty barrels — to the safest place the King owns in Paris.</p><p class="big"><b>À la Bastille!</b></p>',
@@ -5642,7 +5895,7 @@ function taskListHTML() {
 }
 function setupPOIs() {
   const noM = () => !RT.mission;
-  poi({ x: LOC.home[0], z: LOC.home[1], r: 2.7, mk: 'shop', map: 'Home', show: () => false, label: () => RT.mission ? null : 'Go up to the attic', use: homeMenu });
+  poi({ x: LOC.home[0], z: LOC.home[1], r: 2.7, mk: 'shop', map: 'Home', show: () => false, label: () => RT.mission ? null : 'Go up to the attic', use: enterAttic });
   for (const b of BAKERS) poi({ x: b.x, z: b.z, r: 3, mk: 'shop', map: 'Bakery (' + b.name + ')', show: () => !bakerySold(b), label: () => { if (RT.mission) return null; if (b.id === 1 && G.day >= 2 && G.day <= 3 && !G.done.baker && !bakerySold(b)) return 'Push through to the baker’s door'; return bakerySold(b) ? 'Bakery — no bread left' : 'Buy a four-pound loaf — ' + breadPrice(b) + ' sous'; }, use: () => { if (b.id === 1 && G.day >= 2 && G.day <= 3 && !G.done.baker && !bakerySold(b)) bakerScene(); else buyBread(b); } });
   poi({ x: LOC.tavern[0], z: LOC.tavern[1], mk: 'shop', map: 'Tavern (lie low)', label: () => RT.mission ? null : 'Step into Au Tambour', use: () => tavernMenu('Au Tambour') });
   poi({ x: LOC.pomme[0], z: LOC.pomme[1], mk: 'shop', map: 'Tavern (lie low)', label: () => RT.mission ? null : 'Step into the Pomme de Pin', use: () => tavernMenu('À la Pomme de Pin') });
@@ -5659,7 +5912,7 @@ function setupPOIs() {
   poi({ x: LOC.catherine[0], z: LOC.catherine[1], r: 2.5, mk: 'gig', map: 'Mère Catherine: water', show: () => sideSt('water') === 'open', label: () => RT.mission ? null : sideSt('water') === 'open' ? 'Offer to fetch water for Mère Catherine' : 'Talk to Mère Catherine', use: () => { if (sideSt('water') === 'open') gigWater(); else talk([['Mère Catherine', 'The buckets are full, bless you. Go and earn your bread.']]); } });
   poi({ x: 221.8, z: 9.4, r: 2.4, mk: 'gig', map: 'Fountain: read the news', show: () => sideSt('news') === 'open', label: () => (noM() && sideSt('news') === 'open') ? 'Read your pamphlet aloud to the neighbours' : null, use: readNews });
   poi({ x: LOC.widow[0] + 0, z: LOC.widow[1], r: 2.4, mk: 'gig', map: 'Widow Tessier', show: () => sideSt('share') === 'open', label: () => RT.mission ? null : sideSt('share') === 'open' ? 'Give a loaf to Widow Tessier' : 'Talk to Widow Tessier',
-    use: () => { if (sideSt('share') === 'open') { G.loaves--; G.gigs.share = 1; G.st.shared++; UI.dirty = true; talk([['Widow Tessier', 'A whole loaf? Jean-Baptiste, I cannot… I have had nothing since Tuesday but what the sisters gave. God see this and remember it.']], () => { addAura(8, 'bread shared when you had little'); deed('Gave a loaf to a starving neighbour'); save(); }); } else talk([...(G.kid && G.kid.k >= 2 && !G.kid.wounded ? [['Widow Tessier', 'You take my Toinot into these riots, Jean-Baptiste. He is all I have left. Bring him back to me in one piece.']] : G.kid && G.kid.wounded ? [['Widow Tessier', 'Go away. Just go away.']] : []), ['Widow Tessier', G.gigs.share ? 'I have told everyone on the stair what you did.' : 'My husband was a mason. Twenty-five years on the scaffolds — and when he fell, the guild paid for the coffin and nothing after. Have you a crust to spare, child?']]); } });
+    use: () => { if (sideSt('share') === 'open') { G.loaves--; G.gigs.share = 1; G.st.shared++; UI.dirty = true; giveLoaf(AG.find(a => a.name === 'Widow Tessier' && !a.dead), () => talk([['Widow Tessier', 'A whole loaf? Jean-Baptiste, I cannot… I have had nothing since Tuesday but what the sisters gave. God see this and remember it.']], () => { addAura(8, 'bread shared when you had little'); deed('Gave a loaf to a starving neighbour'); save(); })); } else talk([...(G.kid && G.kid.k >= 2 && !G.kid.wounded ? [['Widow Tessier', 'You take my Toinot into these riots, Jean-Baptiste. He is all I have left. Bring him back to me in one piece.']] : G.kid && G.kid.wounded ? [['Widow Tessier', 'Go away. Just go away.']] : []), ['Widow Tessier', G.gigs.share ? 'I have told everyone on the stair what you did.' : 'My husband was a mason. Twenty-five years on the scaffolds — and when he fell, the guild paid for the coffin and nothing after. Have you a crust to spare, child?']]); } });
   poi({ x: LOC.fouine[0], z: LOC.fouine[1], r: 2.5, mk: 'gig', map: 'La Fouine: smuggling (+22)', show: () => sideSt('smuggle') === 'open', label: () => (noM() && sideSt('smuggle') !== 'closed' && hour() >= 19) ? (sideSt('smuggle') === 'open' ? 'Hear La Fouine’s offer (+22 sous)' : 'Talk to La Fouine') : null, use: () => { if (sideSt('smuggle') === 'open') gigSmuggle(); else talk([['La Fouine', 'One run a night, joiner. Greedy men get hanged.']]); } });
   poi({ x: LOC.angel[0], z: LOC.angel[1], r: 2.5, mk: 'gig', map: 'Mère Angélique: the hoarder', show: () => sideSt('wagon') === 'open', label: () => (noM() && G.day >= 1 && G.day <= 3) ? (sideSt('wagon') === 'open' ? 'Hear what Mère Angélique is shouting about' : 'Talk to Mère Angélique') : null, use: () => { if (sideSt('wagon') === 'open') gigWagon(); else talk([['Mère Angélique', G.done.wagon ? 'Six sacks to the Halle! They are still talking about it.' : 'Come back by daylight and I will tell you something about flour.']]); } });
   poi({ x: LOC.depotLady[0], z: LOC.depotLady[1], r: 2.5, mk: 'gig', map: 'Jeanne: free the Gardes', show: () => sideSt('gardes') === 'open', label: () => (noM() && sideSt('gardes') === 'open') ? 'Ask the laundress what is wrong' : null, use: gigGardes });
@@ -6033,13 +6286,16 @@ function meleeNear() {
 function tryStrike() {
   if (P.down > 0 || P.atk > 0 || P.carry || RT.freeze) return;
   if (P.mount) { toast('No fighting from the saddle. ' + keyName('act') + ' to get down.', '', 'horse'); return; }
-  if (P.boat) return;
+  if (P.boat || RT.attic) return;
+  if (P.drive) { toast('Both hands on the reins. ' + keyName('act') + ' to climb down.', '', 'drive'); return; }
   if (G.ammo > 0 && P.reload <= 0 && !meleeNear()) { playerShoot(); return; }
   P.atk = .01; P.atkHit = false; SFX.swing(); scarePigeons(P.x, P.z, 5); littleStrike();
 }
 function updatePrompt() {
+  if (ATT.seq || GIFTS.length) { RT.near = null; setPrompt(null); return; }
   if (RT.mg) { RT.near = null; setPrompt('strike', RT.mg.label); return; }
   if (FISH.on) { RT.near = null; if (FISH.bite > 0) setPrompt('strike', 'Strike! Pull it in!'); else setPrompt('act', 'Stop fishing (or just walk away)'); return; }
+  if (P.drive) { RT.near = UNDRIVE; setPrompt('act', 'Climb down from the cart'); return; }
   const sp = RT.stepPOI;
   if (sp && d2(sp.x, sp.z, P.x, P.z) < sp.r * sp.r) { RT.near = sp; setPrompt('act', typeof sp.label === 'function' ? sp.label() : sp.label); return; }
   const p = nearestPOI(); if (p) { RT.near = p; setPrompt('act', p._l); return; }
@@ -6077,11 +6333,11 @@ function update(dt) {
     for (const a of AG) { if (a.dead) continue; if (a.kind === 'sol' && a.hostile) { if (a.mount) nw = true; else nf = true; } else if (a.escort || a.lead) nf = true; }
     if (nf) NAV.flood(NAV.field, P.x, P.z, false, 150); if (nw) NAV.flood(NAV.fieldW, P.x, P.z, true, 190);
   }
-  updateAgents(dt); POP.update(dt); updateHeat(dt); updateMission(dt); if (RT.mode !== 'play') return; updateStory(dt); crowdSmash(dt); updBarks(dt); updRats(dt); updStreet(dt); updChoices(dt); updPigeons(dt); updLittle(dt); updTalk(dt); updFish(dt); updBoat(dt); updSavant(dt); updWayfind(dt); updatePrompt();
+  updateAgents(dt); POP.update(dt); updateHeat(dt); updateMission(dt); if (RT.mode !== 'play') return; if (!RT.attic) { updateStory(dt); updChoices(dt); }   /* news and invitations wait at the foot of the stairs */ crowdSmash(dt); updBarks(dt); updRats(dt); updStreet(dt); updPigeons(dt); updLittle(dt); updTalk(dt); updFish(dt); updBoat(dt); updSavant(dt); updWayfind(dt); updHome(dt); updatePrompt();
   _slow -= dt;
   if (_slow <= 0) {
-    _slow = .5; updFixtures(); setSky(hour(), DAYS[G.day].oc);
-    const d = districtAt(P.x, P.z);
+    _slow = .5; updFixtures(); if (RT.attic) setSky(15.5, .55); else setSky(hour(), DAYS[G.day].oc);
+    const d = RT.attic ? RT.lastDistrict : districtAt(P.x, P.z);
     if (d !== RT.lastDistrict) { RT.lastDistrict = d; setText('hDistrict', d); if (!G.seen[d]) { G.seen[d] = 1; if (UI.bannerT <= 0) banner(d, DISTRICT_SUB[d] || ''); } }
     let n = 0; for (const a of AG) if (a.dp < 26 && a.kind === 'civ') n++; SFX.amb(Math.min(1, n / 16) * (hour() > 21.5 ? .5 : 1));
   }
@@ -6090,7 +6346,7 @@ function update(dt) {
 const _fw = new THREE.Vector3();
 function render(dt) {
   const m = RT.mode;
-  if (m === 'view') towerCamera(dt); else if (m === 'play' || m === 'title' || m === 'debrief') updateCamera(dt); else if (CAM.mode === 'shot') updateCamera(dt); else { R.cam.position.set(CAM.x, CAM.y, CAM.z); }
+  if (m === 'view') towerCamera(dt); else if (m === 'play' || m === 'title' || m === 'debrief') updateCamera(dt); else if (CAM.mode === 'shot' || CAM.mode === 'room') updateCamera(dt); else { R.cam.position.set(CAM.x, CAM.y, CAM.z); }
   const cam = R.cam; cam.getWorldDirection(_fw);
   R.sky.position.copy(cam.position); R.stars.position.copy(cam.position); R.sunSpr.position.copy(cam.position).addScaledVector(R.sunDir, 400);
   { // the wind carries the clouds and their shadows; the sun's disc dims while one passes in front of it
@@ -6113,7 +6369,7 @@ function render(dt) {
     if (a.kind === 'wagon') drawWagon(a); else if (a.kind === 'horse') drawHorse(a); else drawPerson(a);
   }
   if (m !== 'title' && m !== 'debrief') drawPerson(P);
-  drawDynamic(m === 'play' ? dt : 0); if (m !== 'title' && m !== 'debrief') { drawRats(); drawStreet(m === 'play' ? dt : 0); drawPlumes(m === 'play' || m === 'view' ? dt : 0); drawChimneys(m === 'play' || m === 'view' ? dt : 0); drawPigeons(); drawLittle(); drawShows(); drawFish(); drawBoats(); drawSavant(); drawWayfind(); } FX.update(m === 'play' || m === 'view' || m === 'title' || m === 'debrief' ? dt : 0);
+  drawDynamic(m === 'play' ? dt : 0); if (m !== 'title' && m !== 'debrief') { drawRats(); drawStreet(m === 'play' ? dt : 0); drawPlumes(m === 'play' || m === 'view' ? dt : 0); drawChimneys(m === 'play' || m === 'view' ? dt : 0); drawPigeons(); drawHome(); drawLittle(); drawShows(); drawFish(); drawBoats(); drawSavant(); drawWayfind(); } FX.update(m === 'play' || m === 'view' || m === 'title' || m === 'debrief' ? dt : 0);
   R.B.end(); R.Cy.end(); R.Wh.end(); R.D.end(); R.Ring.end(); R.Mk.end(); R.Hd.end(); R.Hs.end(); R.Tp.end();
   if ((R.frameN = (R.frameN || 0) + 1) % 2 === 0 || m !== 'play') R.renderer.shadowMap.needsUpdate = true;
   R.renderer.render(R.scene, cam);
@@ -6144,7 +6400,7 @@ function beginGame(resume) {
   }
 }
 function init() {
-  try { buildWorld(); buildBarricades(); NAV.build(); initRender(); buildMapImage(); setupFixtures(); setupPOIs(); setupStreet(); setupChoices(); setupLife(); setupLittle(); setupShows(); setupFish(); setupBoat(); setupSavant(); applyGfx(store.get('liberte-city-gfx') || 'auto'); }
+  try { buildWorld(); buildBarricades(); NAV.build(); initRender(); buildMapImage(); setupFixtures(); setupPOIs(); setupStreet(); setupChoices(); setupLife(); setupLittle(); setupShows(); setupFish(); setupBoat(); setupSavant(); setupHome(); applyGfx(store.get('liberte-city-gfx') || 'auto'); }
   catch (e) { console.error(e); $('loadMsg').textContent = 'Paris could not be built on this device: ' + e.message; return; }
   G = newGame(); RT.props = [];
   CAM.mode = 'orbit'; CAM.otx = 168; CAM.otz = -22; CAM.oty = 9; CAM.oy = 56; CAM.odist = 138; CAM.yaw = 2.3; P.x = 168; P.z = -22;
