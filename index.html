@@ -2739,7 +2739,25 @@ function newGame() {
   };
 }
 function save() { if (!G || G.ended) return; const sh = P.boat && BOAT.shore && (NAV.nearestFree(BOAT.shore[0], BOAT.shore[1]) || BOAT.shore); G.x = sh ? sh[0] : P.x; G.z = sh ? sh[1] : P.z; G.h = P.h; /* never saved standing in the river */ G.hp = P.hp; store.set(SAVE_KEY, JSON.stringify(G)); }
-function loadSave() { try { const s = JSON.parse(store.get(SAVE_KEY)); if (s && s.v === 1 && s.st && !s.ended) return s; } catch (e) { } return null; }
+// a save from storage or a code is checked and filled out against a fresh game, so a damaged one can never stop the game starting
+function fixSave(s) {
+  const obj = v => !!v && typeof v === 'object' && !Array.isArray(v), num = Number.isFinite;
+  if (!obj(s) || s.v !== 1 || !Number.isInteger(s.day) || s.day < 0 || s.day > 4) return null;
+  const b = newGame();
+  for (const k in b) { const want = b[k], have = s[k];
+    if (have === undefined || (obj(want) && !obj(have)) || (Array.isArray(want) !== Array.isArray(have)) || (typeof want === 'number' && !num(have))) s[k] = want; }
+  for (const k in b.st) { const want = b.st[k], have = s.st[k];
+    if (have === undefined || typeof have !== typeof want || Array.isArray(want) !== Array.isArray(have) || (typeof want === 'number' && !num(have))) s.st[k] = want; }
+  for (const k in b.st.earn) if (!num(s.st.earn[k])) s.st.earn[k] = 0;
+  for (const k in b.snap) if (!num(s.snap[k])) s.snap[k] = b.snap[k];
+  if (!num(s.kid.k)) s.kid.k = 0; if (!Array.isArray(s.kid.with)) s.kid.with = [];
+  if (s.target && !(obj(s.target) && num(s.target.x) && num(s.target.z))) s.target = null;
+  if (s.creel !== undefined && !Array.isArray(s.creel)) s.creel = [];
+  if (s.codes !== undefined && !Array.isArray(s.codes)) s.codes = [];
+  s.clock = Math.max(0, Math.min(1439.5, s.clock)); s.family = Math.max(0, Math.min(3, s.family));
+  return s;
+}
+function loadSave() { try { const s = JSON.parse(store.get(SAVE_KEY)); if (s && !s.ended) return fixSave(s); } catch (e) { } return null; }
 const hour = () => G.clock / 60;
 function clockLabel() {
   const m = Math.floor(G.clock), h = Math.floor(m / 60) % 24, mm = m % 60, part = h < 5 ? 'Night' : h < 12 ? 'Morning' : h < 17 ? 'Afternoon' : h < 21 ? 'Evening' : 'Night';
@@ -3192,7 +3210,7 @@ function updateHeat(dt) {
 }
 
 /* ---- the day ---- */
-function placeAt(x, z, h) { if (P.boat) { P.boat = null; P.y = 0; } P.x = x; P.z = z; if (h !== undefined) P.h = h; P.kx = P.kz = 0; P.down = 0; P.fall = 0; snapCamera(); RT.flowT = 0; }
+function placeAt(x, z, h) { if (FISH.on) stopFish(); if (P.boat) { P.boat = null; P.y = 0; } P.x = x; P.z = z; if (h !== undefined) P.h = h; P.kx = P.kz = 0; P.down = 0; P.fall = 0; snapCamera(); RT.flowT = 0; }
 function applyDay() {
   // barrières that burned without you
   if (G.day >= 3) for (const k in W.barr) G.flags['burn_' + k] = G.flags['burn_' + k] || 1;
@@ -3263,7 +3281,7 @@ function nightHistory(d) {
 function gameOver() {
   G.ended = 'starved'; store.del(SAVE_KEY);
   card({ kick: 'The Faubourg Saint-Antoine', title: 'Turned Out', html: '<p>Three nights without bread is more than a household can bear. Your mother pawns the bed, then the table. On ' + DAYS[Math.min(4, G.day + 1)].dow + ' morning the landlord’s man is at the door.</p><p>You will not be at the Bastille. In July 1789 thousands of Parisians were not: they were looking for bread.</p>',
-    buttons: [{ label: 'Try this day again', pri: true, fn: () => { let s = null; try { s = JSON.parse(store.get(SAVE_KEY + '-day')); } catch (e) { } if (s) { G = s; G.ended = false; G.family = Math.max(1, G.family); startDay(G.day, true); G.flags['morn' + G.day] = 0; } else location.reload(); } }, { label: 'See the historical record', fn: () => showDebrief() }] });
+    buttons: [{ label: 'Try this day again', pri: true, fn: () => { let s = null; try { s = fixSave(JSON.parse(store.get(SAVE_KEY + '-day'))); } catch (e) { } if (s) { G = s; G.ended = false; G.family = Math.max(1, G.family); startDay(G.day, true); G.flags['morn' + G.day] = 0; } else location.reload(); } }, { label: 'See the historical record', fn: () => showDebrief() }] });
 }
 function knockout() {
   if (P.mount) dismount(true);
@@ -4414,7 +4432,7 @@ const GOSSIP = [
   { d: 0, l: ['Abbé Sieyès says the Third Estate is everything.', 'Then why does everything queue three hours for a loaf?'] },
   { d: 1, l: ['Twenty thousand soldiers round Paris, they say.', 'To guard the bread we cannot buy?'] },
   { d: 1, l: ['The Assembly begged the King to send the troops away.', 'And he says they are only there to keep order.', 'Whose order, I should like to know.'] },
-  { d: 1, l: ['At the end of June the crowd broke a dozen Gardes Françaises out of the Abbaye prison.', 'Soldiers locked up for siding with the people. Remember that.'] },
+  { d: 1, l: ['At the end of June the crowd broke eleven Gardes Françaises out of the Abbaye prison.', 'Soldiers locked up for siding with the people. Remember that.'] },
   { d: 1, l: ['Necker bought grain abroad all last winter.', 'That is the only reason there was any bread at all.'] },
   { d: 1, l: ['The Comte d’Artois and the Queen’s friends want Necker gone.', 'Then God help us if they get their way.'] },
   { d: 1, l: ['German cavalry on the Versailles road this morning.', 'The Royal-Allemand. They do not understand a word you say to them.'] },
@@ -4642,7 +4660,7 @@ function waterDir(x, z) {
   for (const r of [2, 3, 4]) for (let k = 0; k < 16; k++) { const a = k / 16 * TAU; if (isWater(x + Math.sin(a) * r, z + Math.cos(a) * r, .3)) return [a, r]; }
   return null;
 }
-function canCast() { const h = hour(); return !RT.mission && !P.mount && !FISH.on && G.flags.rod && h > 5 && h < 21.5 && !!waterDir(P.x, P.z); }
+function canCast() { const h = hour(); return !RT.mission && !P.mount && !FISH.on && G.flags.rod && !(BOAT.mine && !P.boat && d2(P.x, P.z, BPOI.x, BPOI.z) < 5.4 * 5.4) && h > 5 && h < 21.5 && !!waterDir(P.x, P.z); }
 function biteWait() { return rnd(18, 44) * (1 + .12 * G.day); }               // game minutes; more lines in the water as the city goes hungry
 
 function startFish() {
@@ -4959,7 +4977,7 @@ async function readCode(text) {
   let b = scramble(unb64(body));
   if (ver === 'B') { if (!window.DecompressionStream) return null; b = await squeeze(b, true); }
   const g = JSON.parse(new TextDecoder().decode(b));
-  return g && g.v === 1 && g.st ? g : null;
+  return fixSave(g);
 }
 
 /* ---- the secret words ---- */
@@ -4972,7 +4990,7 @@ function jumpDay(d) {
   if (d >= 3) { G.cock = 1; G.flags.necker = 1; G.flags.charged = 1; }
   if (d >= 4) { G.cock = 2; G.weapon = 1; G.flags.militia = 1; G.flags.pikes = 1; }
   G.inv = G.inv || {}; for (const iv of INVITES) if (iv.day < d) G.inv[iv.id] = 'missed';
-  noteCode('###day' + (d + 1)); startDay(d);
+  G.startDay = d; noteCode('###day' + (d + 1)); startDay(d);
 }
 function applyCheat(t) {
   const w = t.replace(/\s+/g, '').toLowerCase(), day = w.match(/^###day([1-5])$/);
@@ -5124,6 +5142,7 @@ function wireMapTargets(mk) {
 // A mission is a list of steps: { obj, mark, enter(m), tick(m, dt) -> true when finished, exit(m) }.
 function startMission(def) {
   if (RT.mission) return false;
+  if (G.target) clearTarget(true);                 // the story's objective takes the chevron back
   RT.mission = { id: def.id, title: def.title, story: !!def.story, steps: def.steps, i: -1, t: 0, onFail: def.onFail, onDone: def.onDone, mark: null };
   nextStep(); return true;
 }
@@ -5337,7 +5356,7 @@ function bakerScene() {
   RT.bakerCrowd = true; const list = spawnCrowd(10, -35, -51, 5, { fx: -37, fz: -56, type: undefined }); list.forEach(a => { a.ttl = 200; a.mis = true; });
   const price = breadPrice(BAKERS[1]), fin = () => { RT.bakerCrowd = false; };
   const can = G.aura >= 25 || RT.followers.length >= 3;
-  talk([['Raffin the baker', price + ' sous! Flour has doubled since the spring and I will not sell at a loss. ' + price + ', or go hungry.'], ['A market woman', 'Thief! The price is ' + DAYS[G.day].price + '! …No — let us set the price ourselves. Twelve sous, what the loaf was worth before the hunger. The just price!'],
+  talk([['Raffin the baker', price + ' sous! Flour has doubled since the spring and I will not sell at a loss. ' + price + ', or go hungry.'], ['A market woman', 'Thief! The price is ' + DAYS[G.day].price + '! …No — let us set the price ourselves. Twelve sous: enough for an honest baker, and not a liard more. The just price!'],
     ['', 'The crowd is looking at you.', [
       { t: 'Pay the baker’s price (' + price + ' sous)', sub: G.sous < price ? 'You do not have ' + price + ' sous.' : 'A loaf, and no trouble.', off: G.sous < price, fn: () => { addSous(-price, 'bread'); G.loaves++; G.st.bought++; G.done.baker = 'paid'; G.choice.baker = 'paid'; addAura(-2, 'the queue watches you pay'); deed('Paid a gouging baker’s price (' + price + ' sous)'); endCrowd(list); fin(); save(); } },
       { t: 'Lead a taxation populaire — bread at the people’s price', sub: can ? 'The crowd pays 12 sous a loaf. The Watch will call it a riot.' : 'They will not follow you: not enough Aura (25) and no crowd at your back.', off: !can, fn: () => {
@@ -5432,7 +5451,7 @@ function barriereMission() {
       crime('customs'); G.flour++; G.st.seized++;
     }),
     ST_.wait('Watch it burn', 5, 'The Barrière du Trône burns'),
-    ST_.info({ kick: 'What really happened', title: 'The Wall of the Farmers-General', btn: 'Continue', html: '<p>In the office, behind the ledgers: a confiscated ham, wine, a sack of meal. It is shared out on the spot. <span class="good">Your household eats tonight.</span></p><p>Since 1784 a new wall had been rising around Paris — fifteen miles of it, with more than fifty grand tollhouses. It was not built to keep enemies out. It was built by the <b>Farmers-General</b>, the private company that collected the King’s taxes, so that nothing could enter the city untaxed: wine, meat, firewood, even hay.</p><p>Parisians punned bitterly: <i>Le mur murant Paris rend Paris murmurant</i> — “the wall walling Paris keeps Paris muttering.”</p><p>Between July 10 and July 13, crowds burned some 40 of the 54 barrières. It was the first great act of the rising — and it was about the price of food.</p>' })
+    ST_.info({ kick: 'What really happened', title: 'The Wall of the Farmers-General', btn: 'Continue', html: '<p>In the office, behind the ledgers: a confiscated ham, wine, a sack of meal. It is shared out on the spot. <span class="good">Your household eats tonight.</span></p><p>Since 1784 a new wall had been rising around Paris — fifteen miles of it, with more than fifty grand tollhouses. It was not built to keep enemies out. It was built by the <b>Farmers-General</b>, the private company that collected the King’s taxes, so that nothing could enter the city untaxed: wine, meat, firewood, even hay.</p><p>Parisians punned bitterly: <i>Le mur murant Paris rend Paris murmurant</i> — “the wall walling Paris keeps Paris muttering.”</p><p>On the nights of July 12 and 13, crowds burned some 40 of the 54 barrières. It was the first great act of the rising — and it was about the price of food.</p>' })
   ], onDone: () => { addAura(12, 'the barrière is down'); deed('Led the crowd that burned the Barrière du Trône'); RT.clockStop = false; },
   onFail: () => { RT.clockStop = false; } });
 }
@@ -5879,7 +5898,11 @@ function participationText() {
   const ev = [['march', 'the procession on July 12', () => G.part.march], ['barriere', 'the burning of the barrière', () => G.flags.burnedByYou], ['lazare', 'Saint-Lazare', () => G.done.lazare], ['invalides', 'the Invalides', () => G.flags.armed]];
   return ev.map(e => e[1] + ': ' + (e[2]() ? (G.kid.with.includes(e[0]) ? 'took part, with Toinot' : 'took part') : G.inv[e[0]] === 'skip' ? 'chose to stay out' : 'not there'));
 }
-function toinotText() { kidInit(); const n = G.kid.k + ' time' + (G.kid.k === 1 ? '' : 's'); return G.kid.wounded ? 'wounded at the Bastille, after being taken along ' + n + ' before' : 'came through unhurt (taken along ' + n + ' before the Bastille)'; }
+function toinotText() {
+  kidInit(); const n = G.kid.k + ' time' + (G.kid.k === 1 ? '' : 's');
+  if (!G.flags.fallen) return G.kid.k ? 'taken along ' + n + '; the household was turned out before the Bastille' : 'never taken along; the household was turned out before the Bastille';
+  return G.kid.wounded ? 'wounded at the Bastille, after being taken along ' + n + ' before' : 'came through unhurt (taken along ' + n + ' before the Bastille)';
+}
 /* ============================ 11 · DEBRIEF ============================ */
 const QUESTIONS = [
   'For two days in this game nothing “happens” except the price of bread. Using your own ledger as evidence, explain why a Parisian worker might have been ready to revolt before Necker was dismissed. What actually changed on July 12 — people’s conditions, or something else?',
@@ -5896,11 +5919,14 @@ function playerProfile() {
   if (s.peakAura >= 70) return ['The Tribune', 'People followed you because they trusted you. The crowd of 1789 worked the same way: it moved through neighbours, workmates and familiar voices, not strangers.'];
   return ['The Insurgent', 'You made your living in the street: stopping wagons, posting broadsides, forcing prices down. To the authorities this was riot. To the people doing it, it was justice.'];
 }
+function bastilleText() { return G.flags.fallen ? 'the Bastille: you were there (no one in the Faubourg could stay away)' : 'the Bastille: you were not there. Your household had been turned out, and you were looking for bread'; }
+// what a teacher should see first: secret codes, and a game that did not start on July 10
+function codesText() { const L = []; if (G.startDay > 0 && DAYS[G.startDay]) L.push('Started on ' + DAYS[G.startDay].dow + ', ' + DAYS[G.startDay].date + ' (the days before were skipped with a code)'); if (G.codes && G.codes.length) L.push('Codes used: ' + G.codes.join(', ')); return L; }
 function launayText() { return ({ saved: 'Escorted him alive to the Hôtel de Ville (in history, this failed)', tried: 'Tried to shield him; the crowd took him anyway (as happened to Hulin and Élie)', aside: 'Stood aside; the crowd killed him (as happened in history)' })[G.choice.launay] || 'Was not there'; }
 function summaryText() {
   const s = G.st, e = s.earn, nm = ($('dbName') && $('dbName').value.trim()) || '(name not given)', L = [], pf = playerProfile();
   const played = s.days.length;
-  L.push('LIBERTÉ CITY — HISTORICAL RECORD', 'Paris, July 10–14, 1789 · A street-level simulation of the storming of the Bastille', 'Student: ' + nm, 'Recorded: ' + new Date().toLocaleString(), '');
+  L.push('LIBERTÉ CITY — HISTORICAL RECORD', 'Paris, July 10–14, 1789 · A street-level simulation of the storming of the Bastille', 'Student: ' + nm, 'Recorded: ' + new Date().toLocaleString(), ...codesText(), '');
   L.push('MY RECORD', '• Outcome: ' + (G.ended === 'starved' ? 'My household was turned out after ' + played + ' day(s).' : (G.flags.fallen && !G.flags.lateBastille) ? 'I was at the Bastille when it fell.' : 'I lived through all five days but was not at the Bastille when it fell.'), '• Path: ' + pf[0],
     '• Days lived: ' + played + ' of 5 · nights my household went hungry: ' + s.hungry,
     '• Income: honest labour ' + e.honest + ' sous · smuggling ' + e.shadow + ' sous · street action ' + e.street + ' sous',
@@ -5909,8 +5935,7 @@ function summaryText() {
     '• Districts where people rallied to me: ' + (s.rallied.length ? s.rallied.join(', ') : 'none'),
     '• Neighbours I struck: ' + s.civHits + ' · soldiers I struck: ' + s.solHits + ' · Gardes Françaises won over: ' + s.defect + ' · followers shot down: ' + s.lost + ' · times arrested: ' + s.arrests,
     '• The gouging baker: ' + (G.choice.baker === 'paid' ? 'I paid his price' : G.choice.baker === 'taxed' ? 'I led a taxation populaire (bread at the people’s price)' : 'no encounter'),
-    ...(G.codes && G.codes.length ? ['• Codes used: ' + G.codes.join(', ')] : []),
-    '• Governor de Launay: ' + launayText(), '• Toinot, the boy from my stair: ' + toinotText(), '• How involved I was: ' + participationText().join('; '), '');
+    '• Governor de Launay: ' + launayText(), '• Toinot, the boy from my stair: ' + toinotText(), '• How involved I was: ' + participationText().concat(bastilleText()).join('; '), '');
   L.push('DAY BY DAY');
   for (const r of s.days) { const D = DAYS[r.d]; L.push(D.dow + ' ' + D.date + ' — bread ' + D.price + ' sous · earned: honest ' + r.honest + ', smuggling ' + r.shadow + ', street ' + r.street + ' · household ' + (r.fed ? 'FED' : 'HUNGRY') + ' · purse at night ' + r.sous + ' sous'); for (const a of s.acts) if (a[0] === r.d) L.push('    – ' + a[1]); }
   L.push('', 'MY ANSWERS');
@@ -5922,9 +5947,9 @@ function showDebrief() {
   const s = G.st, e = s.earn, pf = playerProfile(), tot = e.honest + e.shadow + e.street;
   const stat = (v, l) => '<div class="st"><b>' + v + '</b><span>' + l + '</span></div>';
   let h = '<div class="kick" style="text-align:center">Liberté City · Paris, July 10–14, 1789</div><h1>Historical Record &amp; Debrief</h1><div class="tri"><i></i><i></i><i></i></div>';
-  h += '<p class="verdict">Your path: <b>' + pf[0] + '</b></p><p style="text-align:center;max-width:640px;margin:0 auto 6px">' + pf[1] + '</p>';
+  h += '<p class="verdict">Your path: <b>' + pf[0] + '</b></p><p style="text-align:center;max-width:640px;margin:0 auto 6px">' + pf[1] + '</p>' + (codesText().length ? '<p style="text-align:center;max-width:640px;margin:0 auto 6px;padding:6px 10px;border:1px dashed #a08050"><b>' + codesText().map(esc).join('<br>') + '</b></p>' : '');
   h += '<h2>1 · Your record</h2><div class="grid">' + stat(s.hungry + ' of ' + Math.max(1, s.days.length), 'nights your household went hungry') + stat(e.honest + ' s', 'earned by honest labour') + stat(e.shadow + ' s', 'earned by smuggling') + stat(e.street + ' s', 'earned by street action') + stat(s.spentBread + ' s', 'spent on bread (' + s.bought + ' bought)') + stat(Math.round(s.peakAura) + '/100', 'peak Aura') + stat(s.peakCrowd, 'largest crowd you led') + stat(s.rallied.length, 'districts rallied') + stat(s.civHits, 'neighbours you struck') + stat(s.defect, 'Gardes Françaises won over') + stat(s.lost, 'followers shot down') + stat(s.seized, 'loaves got by crowd action') + '</div>';
-  h += '<p><b>Districts where people rallied to you:</b> ' + (s.rallied.length ? esc(s.rallied.join(', ')) : 'none') + '.<br><b>The gouging baker:</b> ' + (G.choice.baker === 'paid' ? 'you paid his price.' : G.choice.baker === 'taxed' ? 'you led a <i>taxation populaire</i> — bread at the people’s price.' : 'you never faced him.') + '<br><b>Governor de Launay:</b> ' + esc(launayText()) + '.<br><b>Toinot:</b> ' + esc(toinotText()) + '.</p><p><b>How involved you chose to be:</b></p><ul>' + participationText().map(t => '<li>' + esc(t) + '</li>').join('') + '<li>the Bastille: you were there (no one in the Faubourg could stay away)</li></ul>';
+  h += '<p><b>Districts where people rallied to you:</b> ' + (s.rallied.length ? esc(s.rallied.join(', ')) : 'none') + '.<br><b>The gouging baker:</b> ' + (G.choice.baker === 'paid' ? 'you paid his price.' : G.choice.baker === 'taxed' ? 'you led a <i>taxation populaire</i> — bread at the people’s price.' : 'you never faced him.') + '<br><b>Governor de Launay:</b> ' + esc(launayText()) + '.<br><b>Toinot:</b> ' + esc(toinotText()) + '.</p><p><b>How involved you chose to be:</b></p><ul>' + participationText().map(t => '<li>' + esc(t) + '</li>').join('') + '<li>' + esc(bastilleText()) + '</li></ul>';
   h += '<table class="tl">'; for (const r of s.days) { const D = DAYS[r.d], acts = s.acts.filter(a => a[0] === r.d).map(a => esc(a[1])).join('; '); h += '<tr><td>' + D.date.replace(', 1789', '') + '</td><td>Bread ' + D.price + ' sous. Earned ' + (r.honest + r.shadow + r.street) + ' (honest ' + r.honest + ', smuggling ' + r.shadow + ', street ' + r.street + '). Household <b class="' + (r.fed ? 'good' : 'bad') + '">' + (r.fed ? 'fed' : 'hungry') + '</b>.' + (acts ? ' ' + acts + '.' : '') + '</td></tr>'; } h += '</table>';
   if (tot) h += '<p>Of every 100 sous you earned, <b>' + Math.round(e.honest / tot * 100) + '</b> came from wages, <b>' + Math.round(e.shadow / tot * 100) + '</b> from smuggling and <b>' + Math.round(e.street / tot * 100) + '</b> from street action. You spent <b>' + s.spentBread + '</b> sous on bread — ' + Math.round(s.spentBread / Math.max(1, tot + 12) * 100) + '% of everything you had.</p>';
   h += '<h2>2 · What really happened</h2><table class="tl">' +
@@ -6105,7 +6130,7 @@ function init() {
   G = newGame(); RT.props = [];
   CAM.mode = 'orbit'; CAM.otx = 168; CAM.otz = -22; CAM.oty = 9; CAM.oy = 56; CAM.odist = 138; CAM.yaw = 2.3; P.x = 168; P.z = -22;
   setSky(19.35, 0); R.outerBridge.rotation.x = R.mainBridge.rotation.x = -Math.PI / 2;
-  const sv = loadSave();
+  let sv = null; try { sv = loadSave(); if (sv) DAYS[sv.day].date.trim(); } catch (e) { sv = null; }
   $('loadMsg').textContent = sv ? 'Saved game: ' + DAYS[sv.day].dow + ', ' + DAYS[sv.day].date + ' · ' + sv.sous + ' sous' : ''; if (!sv) $('loadMsg').classList.add('hide');
   ['bNew', 'bHow', 'bTeach', 'bCode'].forEach(id => $(id).classList.remove('hide')); $('bCode').onclick = () => { SFX.init(); showEnterCode(true); }; if (sv) $('bContinue').classList.remove('hide'); else $('bNew').classList.add('pri');
   $('bContinue').onclick = () => beginGame(sv);
