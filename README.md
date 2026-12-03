@@ -50,9 +50,11 @@ When the computer catches up, it puts them back.
 
 ## How it plays
 
+The game opens with a short card of controls and the one rule that matters (bread every night). Aura and Heat are explained in a one-line tip the first time each comes up; the full guide is under Pause → How to play.
+
 - **Finding the way.** A small chevron at your feet points along the streets toward your objective (gold), or toward a place you picked from the pocket map (blue). The beacon follows your pick, and it is let go when you arrive.
 
-- **Bread.** A loaf costs 14 sous on July 10 and 11, then 16, 18 and 20. Honest work (the cabinetmaker's bench, the flour barges, the printer's press) pays 10–13 sous for a whole day at first, and less as the city seizes up. Smuggling wine past the customs wall pays more; so does the street. Three hungry nights and the household is turned out.
+- **Bread.** A loaf costs 14 sous on July 10 and 11, then 16, 18 and 20. Honest work (the cabinetmaker's bench, the flour barges, the printer's press) pays 10–13 sous for a whole day at first, and less as the city seizes up. Smuggling wine past the customs wall pays more; so does the street. Bakeries sell out earlier each day (the times are in the pocket map's ledger), so money is not always enough. On the morning of July 12 the landlord's man has been round for the overdue rent, and takes up to 10 sous from your purse. Three hungry nights and the household is turned out.
 - **Aura** (the gold bar) is how far the street trusts you. It decides how many people follow you when you rally them. It grows when you work beside your neighbours, share bread, read the news aloud and stand up for people. **Strike a neighbour and it collapses and your crowd walks away**, so beating people up is a dead end. Several key events (the barrière, Saint-Lazare, the Abbaye) need a crowd.
 - **Heat** (the fleurs-de-lis) is the garrison's interest in you: the Watch, then the Gardes Françaises (who may come over to your side if you rally them), the Royal-Allemand cavalry (they can't follow you into narrow lanes), and finally the Swiss Guards. You lose them by breaking line of sight, hiding in alleys, or lying low in a tavern. A large armed crowd fights soldiers alongside you, and makes most of them lose their nerve.
 
@@ -75,7 +77,7 @@ Between jobs there is a whole city to poke at:
   - stray dogs bark at soldiers and chase the pigeons, and one may follow you around if you stand quietly beside it;
   - swifts scream over the rooftops at dusk.
 - **Knocking things about:**
-  - smash crates and barrels;
+  - smash crates and barrels (just for the fun of it: there is nothing inside);
   - kick the street children's ball, and they'll pass it back;
   - run into a market stall and the apples go everywhere (gather them up and the stallholder will thank you);
   - barge into someone and their hat flies off;
