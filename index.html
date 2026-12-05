@@ -2295,9 +2295,9 @@ function byField(a, F, speed, dt, direct) {
 
 /* ---- civilians and the crowd ---- */
 function crowdCap() { return clamp(Math.round(2 + G.aura * .26 * DAYS[G.day].capK), 2, 30); }
-function rallyRadius() { return 7 + G.aura * .07 + (G.cock ? 1.5 : 0); }
+function rallyRadius() { return 11 + G.aura * .08 + (G.cock ? 2 : 0); }
 function makeFollower(a, quiet) {
-  if (a.follow) return; a.follow = true; a.state = 'follow'; a.keep = true; a.fixed = false; a.amb = false; a.path = null; a.want = null; a.cheer = false; a.zeal = rnd(55, 100);
+  if (a.follow) return; a.follow = true; a.state = 'follow'; a.keep = true; a.fixed = false; a.amb = false; a.path = null; a.want = null; a.cheer = false; a.zeal = rnd(55, 100); a.fishing = false; a.aud = null; a.queue = 0; a.fx = undefined;
   if (G.day >= 2 && G.cock && a.kind === 'civ') a.cock = G.cock;
   if (a.kind === 'civ' && !a.o.skirt && a.o.type !== 'child') { if (G.flags.armed && rnd() < .55) a.prop = PROP.musket; else if ((G.flags.pikes || G.day >= 3) && rnd() < .5) a.prop = PROP.pike; else if (G.day >= 2 && rnd() < .3) a.prop = PROP.club; }
   RT.followers.push(a);
@@ -2508,7 +2508,7 @@ const POP = {
   t: 0,
   target() {
     const h = G.clock / 60, d = districtAt(P.x, P.z);
-    let n = 30 * (h < 7.5 ? .65 : h < 19.5 ? 1 : h < 21.3 ? .75 : .38);
+    let n = 30 * (h < 7.5 ? .65 : h < 19.5 || G.day >= 2 ? 1 : h < 21.3 ? .75 : .38);   // from the 12th the streets stay full into the night
     if (d === 'Outside the Walls') n *= .3; else if (/Halles|Palais|Faubourg Saint-Antoine|Grève/.test(d)) n *= 1.25; else if (/Germain|Invalides|Northern/.test(d)) n *= .7;
     if (G.day >= 2) n *= 1.15;
     return Math.round(Math.min(46, n * (RT.popK || 1) * (R.gfx === 'low' ? .75 : 1)));
@@ -2656,7 +2656,7 @@ function playerRally() {
   const cap = crowdCap(), R2 = rallyRadius() ** 2, D = DAYS[G.day]; let joined = 0, heard = 0, full = false;
   const base = clamp(.12 + G.aura / 100 * .75, 0, .92) * D.mood + (G.cock && G.day >= 2 ? .15 : 0);
   for (const a of AG) {
-    if (a.kind !== 'civ' || a.follow || a.dead || a.down > 0 || a.fixed || a.scripted || a.state === 'flee' || a.o.type === 'child' || a.o.type === 'priest' || a.o.type === 'lady') continue;
+    if (a.kind !== 'civ' || a.follow || a.dead || a.down > 0 || a.name || a.sit || a.crier || a.savant || a.scripted || a.state === 'flee' || a.o.type === 'child' || a.o.type === 'priest' || a.o.type === 'lady') continue;
     if (d2(a.x, a.z, P.x, P.z) > R2) continue; heard++;
     if (RT.followers.length >= cap) { full = true; continue; }
     if (rnd() < base * (a.o.type === 'bourgeois' && G.day < 3 ? .35 : 1)) { makeFollower(a); joined++; }
