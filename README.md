@@ -67,6 +67,24 @@ You are living in a city in the middle of a revolution, and you choose how much 
 - **Optional:** the procession and the cavalry charge, burning the barrière, Saint-Lazare, and the Invalides. For each, Toinot, a 13-year-old apprentice from your stair, runs up with the news. You can go with him, go and send him home, or both stay out of it. Skipped events still happen; you can watch the smoke from the towers of Notre-Dame, or hear the guns from across the city.
 - **Toinot** follows you to the Bastille whatever you chose before. If you took him along to three or four of the optional events, he is wounded there.
 - **Or keep your head down:** piecework at the timber yard (1 sou a load, about 1½ hours each, up to 5 a day), favours for neighbours, pamphlets. Honest work is deliberately a losing game: wages fall as bread rises (the barges, the press and the timber trade all slow down as Paris seizes up). A dawn-to-dusk honest day covers the loaf on July 10–11, falls short from July 12, and pays a quarter of the loaf on July 14.
+- **Small errands for Aura:**
+  - neighbours wave you over (gold marker): carry a load, gather spilled apples, find a lost child, stand up to the Watch, mend a stool or a shutter (you are a joiner, after all), or read a letter from home aloud for someone who cannot read. The letters carry the news of 1789: the hail that ruined the 1788 harvest, the regiments camped round Paris, rumours of brigands in the countryside;
+  - July 10–12: on the Quai de la Ferraille by the Pont-Neuf a recruiting sergeant is plying a drunk apprentice with wine to take the King's coin (eight years' service). Talk the boy out of it, pay for his wine, or call the quay down on the sergeant;
+  - July 13: carry paving stones to the barricade in the Faubourg Saint-Antoine.
+
+## Notre-Dame and the Abbé Vallée
+
+The Île de la Cité sits in the middle of the Seine, reached from the Place de Grève by the Pont Notre-Dame, whose houses had been pulled down in 1786. On it stand the cathedral, with the Hôtel-Dieu hospital beside the parvis.
+
+- **The cathedral:**
+  - Walk in through the west door (6 am to 9 pm; the suisse puts you out at closing time).
+  - The nave has its rows of chairs, the flags taken in Louis XIV's wars hanging high up, the organ over the door, and the marble choir of the Vow of Louis XIII.
+  - Light a candle at the Virgin's altar for a sou, or sit an hour in the cool.
+  - A small door at the foot of the north tower leads up to the lookout over Paris.
+- **The Abbé Vallée** (an invented character) is one of the poor chaplains who say Mass at the side altars. He stands by the Virgin's altar at the crossing, July 10–13, and is a patriot. Ask him why a priest takes the people's side and he explains the tithe, and the parish priests who joined the Third Estate on June 22. He has errands for Aura:
+  - *The Curés' Letter* (July 10–12): carry a letter from the patriot priests to Maître Brune, the printer at the Palais-Royal. You get a pamphlet for it.
+  - *Bread at the Church Door* (once a day, July 10–13): hand three poor-box loaves to the poor sitting by the portals. The last one tempts you, because your own family is hungry too. Keep it and the Abbé will not ask you again.
+  - *The Wounded at the Hôtel-Dieu* (the evening of July 14, after the Bastille): splint a leg and carry water for the wounded laid out on straw before the hospital door.
 
 ## The street
 
@@ -89,10 +107,11 @@ Between jobs there is a whole city to poke at:
 - **Fishing:**
   - Old Mathurin on the quay by the Port Saint-Paul sells a line for 2 sous.
   - Cast from any quay or bridge, strike when the float goes under, and sell the catch to the fishwives at Les Halles.
+  - While you fish, the camera looks down the line at your float and a panel says what it is doing: a nibble (wait), a bite (strike before the bar runs out), or what came up on the hook. On a phone the big button strikes; walk away to stop.
   - Fish are priced in liards (a quarter of a sou), so a dawn-to-dusk day on the river earns about half a loaf: honest, patient, and not enough.
   - Fishing rights on the Seine belonged to the Crown, but nobody chased a poor man with a line.
 - **Boating:**
-  - The boatman at the Port Saint-Paul hires out a *bachot*, a little flat-bottomed boat, for 2 sous a day.
+  - A *bachot*, a little flat-bottomed boat, lies tied up at the steps of the Port Saint-Paul, free to take. It stays wherever you leave it and is back at the steps each morning (a blue marker shows where it is).
   - Scull it from the stern (steer as you walk; the current carries you downstream), fish from it, and step ashore at any quay or on the Cité.
   - The bridges' arches are too dangerous for a bachot, and customs men watch the river at the city's edge.
   - On the water you'll pass firewood rafts drifting down from the Morvan, a fisherman casting his net, and washerwomen beating linen on a floating wash-house near the Pont-Neuf.

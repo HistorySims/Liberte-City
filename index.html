@@ -109,6 +109,19 @@ h1,h2,h3{font-family:var(--serif);font-weight:700;margin:0;letter-spacing:.02em}
 #mZone{position:absolute;top:0;bottom:0;background:rgba(44,106,53,.5);border-left:1px solid #2c6a35;border-right:1px solid #2c6a35}
 #mFill{position:absolute;left:0;top:0;bottom:0;background:var(--gold)}
 #mNeedle{position:absolute;top:-2px;bottom:-2px;width:3px;background:var(--red);margin-left:-1px}
+#hFish{left:50%;bottom:calc(26px + var(--sab));transform:translateX(-50%);width:min(340px,86vw);padding:7px 12px 7px;text-align:center;line-height:1.25}
+#fState{font:700 16px/1.2 var(--serif)}
+#fSub{font-size:12px;color:var(--soft);margin-top:2px}#fSub:empty{display:none}
+#fCreel{font-size:11px;letter-spacing:.05em;color:var(--soft);margin-top:4px;padding-top:3px;border-top:1px solid var(--line)}
+#fBar{height:7px;margin:5px 0 2px;background:rgba(255,255,255,.28);overflow:hidden;display:none}#fBar i{display:block;height:100%;width:100%;background:#fff}
+#hFish.nib #fState{color:#8a5a00}
+#hFish.bite{background:rgba(176,24,44,.96);color:#fff;animation:fbite .28s infinite alternate}
+#hFish.bite #fState{font:800 22px/1.1 var(--sans);letter-spacing:.08em;text-transform:uppercase}
+#hFish.bite #fBar{display:block}
+#hFish.got{background:rgba(36,92,46,.95);color:#fff}
+#hFish.miss #fState{color:var(--red)}
+#hFish.bite #fSub,#hFish.bite #fCreel,#hFish.got #fSub,#hFish.got #fCreel{color:rgba(255,255,255,.86);border-color:rgba(255,255,255,.3)}
+@keyframes fbite{from{box-shadow:0 0 0 2px #fff,0 0 0 3px rgba(31,27,22,.8),0 0 10px rgba(255,40,60,.4)}to{box-shadow:0 0 0 3px #fff,0 0 0 4px rgba(31,27,22,.8),0 0 26px rgba(255,40,60,.95)}}
 #labels{inset:0;overflow:hidden}
 .lbl{position:absolute;left:0;top:0;transform:translate(-50%,-100%);white-space:nowrap;font-size:12px;padding:2px 7px;background:rgba(244,238,223,.93);border:1px solid var(--ink);border-radius:9px;will-change:transform;max-width:260px;overflow:hidden;text-overflow:ellipsis}
 .lbl.nm{background:rgba(31,27,22,.82);color:var(--cream);border-color:rgba(244,238,223,.5);font-family:var(--serif);font-style:italic;border-radius:2px}
@@ -134,6 +147,10 @@ body.touch #touch{display:block}
 #tRun{width:50px;height:50px;right:150px;bottom:126px;font-size:10px;display:none}
 body.touch #hPrompt{bottom:calc(18px + var(--sab));font-size:13px;max-width:calc(100vw - 400px);white-space:normal;text-align:center}
 body.touch #hMeter{bottom:calc(74px + var(--sab))}
+body.touch #hFish{bottom:calc(18px + var(--sab));width:min(340px,calc(100vw - 400px))}
+body.fishing #tStr,body.fishing #tRal{opacity:.3}
+body.fbite #tAct{background:rgba(210,26,48,.97);animation:tpulse .28s infinite alternate}
+@keyframes tpulse{to{transform:scale(1.1);box-shadow:0 0 0 4px #fff,0 0 24px rgba(255,40,60,.95)}}
 
 /* ---------- overlays ---------- */
 .ovl{position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:calc(14px + var(--sat)) 14px calc(14px + var(--sab));overflow:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;background:rgba(15,12,9,.62)}
@@ -235,6 +252,7 @@ body.touch #hMeter{bottom:calc(74px + var(--sab))}
   #hObj{top:calc(196px + var(--sat) + var(--nx,0px));max-width:92vw}
   body.touch #hPrompt{max-width:92vw;bottom:calc(206px + var(--sab))}
   body.touch #hMeter{bottom:calc(254px + var(--sab))}
+  body.touch #hFish{bottom:calc(206px + var(--sab));width:min(340px,92vw)}
   #hDistrict{display:none}
   #hToasts{top:calc(286px + var(--sat) + var(--nx,0px))}
 }
@@ -248,6 +266,9 @@ body.touch #hMeter{bottom:calc(74px + var(--sab))}
   #hObj{top:auto;bottom:calc(56px + var(--sab));max-width:min(420px,calc(100vw - 370px));font-size:11.5px;padding:3px 8px}
   #hObj b{display:none}
   #hMeter,body.touch #hMeter{bottom:calc(104px + var(--sab));width:min(300px,calc(100vw - 380px))}
+  body.fishing #hObj{display:none}
+  #hFish,body.touch #hFish{bottom:calc(12px + var(--sab));width:min(320px,calc(100vw - 370px));padding:4px 9px 5px}
+  #fState{font-size:14px}#hFish.bite #fState{font-size:17px}#fSub{font-size:11px}#fCreel{margin-top:2px;padding-top:2px}
   #hToasts{top:calc(100px + var(--sat));width:min(400px,calc(100vw - 420px))}
   #hToasts .toast:nth-last-child(n+4){display:none}
   #joy{width:104px;height:104px}
@@ -306,6 +327,7 @@ body.touch #hMeter{bottom:calc(74px + var(--sab))}
   <div id="hToasts"></div>
   <div id="hBanner"><div class="b1"></div><div class="b2"></div></div>
   <div id="hMeter" class="plq hide"><div class="ml"><span id="mLbl">Work</span><span id="mCnt"></span></div><div id="mTrack"><div id="mZone"></div><div id="mFill"></div><div id="mNeedle"></div></div></div>
+  <div id="hFish" class="plq hide"><div id="fState"></div><div id="fBar"><i></i></div><div id="fSub"></div><div id="fCreel"></div></div>
   <div id="hPrompt" class="plq hide"></div>
   <div id="labels"></div>
   <div id="perf" class="plq hide"></div>
@@ -619,6 +641,11 @@ function rivHW(x) { if (x < 5 || x > 115) return 15; if (x < 20) return 15 + 9 *
 const BRIDGES = [{ x: -205, w: 12, name: 'Pont Royal' }, { x: -40, w: 13, name: 'Pont Neuf' }];
 function inRiver(x, z, pad) { return Math.abs(z - rivZ(x)) < rivHW(x) + (pad || 0); }
 function bridgeAt(x, pad) { for (const b of BRIDGES) if (Math.abs(x - b.x) < b.w / 2 + (pad || 0)) return b; return null; }
+// the Île de la Cité, an ellipse riding the river's centre line, and the Pont Notre-Dame across the north arm to it
+const CITE = { cx: 62, a: 44, b: 13 }, PND = { x: 56, w: 8, name: 'Pont Notre-Dame', z0: 0, z1: 0 };
+function citeK(x, z, pad) { const p = pad || 0, u = (x - CITE.cx) / (CITE.a + p), v = (z - rivZ(x)) / (CITE.b + p); return u * u + v * v; }
+function onCite(x, z, pad) { return citeK(x, z, pad) < 1; }
+function onPND(x, z, pad) { return Math.abs(x - PND.x) < PND.w / 2 + (pad || 0) && z < rivZ(x) && z > rivZ(x) - rivHW(x) - 3; }
 
 /* ---- the Wall of the Farmers-General ---- */
 const WALL_RB = [[-340, 148], [-345, 40], [-330, -70], [-285, -150], [-215, -200], [-150, -200], [-80, -222], [-40, -226], [60, -226], [160, -205], [265, -150], [330, -60], [342, -10], [342, 50], [335, 120], [315, 188]];
@@ -723,7 +750,7 @@ const NAV = (() => {
   const idx = (x, z) => cj(z) * NX + ci(x);
   function raster(i, j) {
     const x = cx(i), z = cz(j), k = j * NX + i;
-    const wet = inRiver(x, z, .6) && !(bridgeAt(x, -.9));
+    const wet = inRiver(x, z, .6) && !bridgeAt(x, -.9) && !onCite(x, z, -1.2) && !onPND(x, z, -.9);
     blocked[k] = (wet || COL.solidAt(x, z, .75, false) || i < 2 || j < 2 || i > NX - 3 || j > NZ - 3) ? 1 : 0;
     solid[k] = COL.solidAt(x, z, 0, true) ? 1 : 0;
   }
@@ -1124,6 +1151,173 @@ function fountain(x, z, r) {
 function lowWall(x0, z0, x1, z1, h, hex) { SB.box((x0 + x1) / 2, 0, (z0 + z1) / 2, x1 - x0, h, z1 - z0, hex || C.stone); COL.rect(x0, z0, x1, z1, h, h < 3); }
 function cannonStatic(x, z, ry) { SB.box(x, 0, z, 1.1, .7, 1.8, C.woodD, ry); SB.cyl(x, .7, z, .28, .28, .35, C.iron, 6); SB.box(x + Math.sin(ry) * .7, .75, z + Math.cos(ry) * .7, .34, .34, 2.1, 0x4a4a3c, ry, 1); COL.circ(x, z, 1, 1.2, true); }
 
+/* ---------- the Île de la Cité ----------
+   Notre-Dame, her parvis and the Hôtel-Dieu, reached from the Place de Grève by the Pont Notre-Dame (whose houses had
+   been pulled down in 1786). The cathedral follows the island's own axis: in her frame local x runs east from the west
+   front down the nave, local z to the south. Her medieval spire had been taken down in the 1780s. */
+const ND = { th: Math.atan(.14), ox: 57.5 };
+ND.c = Math.cos(ND.th); ND.s = Math.sin(ND.th); ND.oz = rivZ(ND.ox);
+function ndW(lx, lz) { return [ND.ox + lx * ND.c - lz * ND.s, ND.oz + lx * ND.s + lz * ND.c]; }
+function ndH(nx, nz) { return Math.atan2(nx * ND.c - nz * ND.s, nx * ND.s + nz * ND.c); }      // a heading along a local direction
+function buildCite() {
+  const { cx, a, b } = CITE, S = C.stone, SD = C.stoneD, SL = C.stoneL, DK = 0x241d18, GL = 0x3a4058, c = ND.c, s = ND.s, wp = ndW;
+  const nr = (nx, nz) => [nx * c - nz * s, nx * s + nz * c];
+  // a quad in the cathedral's frame: corners [lx, y, lz], facing local e
+  const q = (p, e, hex, k) => {
+    const v = p.map(t => { const w = wp(t[0], t[2]); return [w[0], t[1], w[1]]; }), n = nr(e[0], e[2]), kk = k || 1;
+    SB.quad(v[0][0], v[0][1], v[0][2], v[1][0], v[1][1], v[1][2], v[2][0], v[2][1], v[2][2], v[3][0], v[3][1], v[3][2], n[0], e[1], n[1], colOf(hex), kk, kk, kk, kk);
+  };
+  const bx = (lx, lz, y, w, h, d, hex, ao, noTop, rot) => { const p = wp(lx, lz); SB.box(p[0], y, p[1], w, h, d, hex, -(ND.th + (rot || 0)), ao, noTop); };
+  const cy = (lx, lz, y, r0, r1, h, hex, seg, noCap) => { const p = wp(lx, lz); SB.cyl(p[0], y, p[1], r0, r1, h, hex, seg, noCap); };
+  // an upright pointed opening on a wall facing local (nx, nz): a window, a door, a belfry lancet, a niche
+  const lancet = (lx, lz, y0, w, h, nx, nz, hex) => {
+    const ux = -nz * w / 2, uz = nx * w / 2, ys = y0 + h - w * .75, px = lx + nx * .04, pz = lz + nz * .04, e = [nx, 0, nz];
+    q([[px - ux, y0, pz - uz], [px + ux, y0, pz + uz], [px + ux, ys, pz + uz], [px - ux, ys, pz - uz]], e, hex);
+    q([[px - ux, ys, pz - uz], [px + ux, ys, pz + uz], [px, y0 + h, pz], [px, y0 + h, pz]], e, hex);
+  };
+  // a rose window: glass in two colours, a ring of stone, tracery spokes
+  const rose = (lx, lz, y, r, nx, nz, ca, cb) => {
+    const ux = -nz, uz = nx, e = [nx, 0, nz], n = 16;
+    const P_ = (rr, t, o) => [lx + nx * o + ux * Math.cos(t) * rr, y + Math.sin(t) * rr, lz + nz * o + uz * Math.cos(t) * rr];
+    for (let i = 0; i < n; i++) {
+      const t0 = i / n * TAU, t1 = (i + 1) / n * TAU;
+      q([P_(0, 0, .05), P_(r * .3, t0, .05), P_(r * .3, t1, .05), P_(0, 0, .05)], e, cb);
+      q([P_(r * .3, t0, .05), P_(r * .8, t0, .05), P_(r * .8, t1, .05), P_(r * .3, t1, .05)], e, i % 2 ? ca : cb);
+      q([P_(r * .8, t0, .07), P_(r * 1.04, t0, .07), P_(r * 1.04, t1, .07), P_(r * .8, t1, .07)], e, SL);
+      q([P_(r * .3, t0 - .03, .08), P_(r * .8, t0 - .02, .08), P_(r * .8, t0 + .02, .08), P_(r * .3, t0 + .03, .08)], e, SL);
+    }
+  };
+  // a beam between two points (lower edge), for the flying buttresses
+  const beam = (ax, ay, az, bx_, by, bz, hw, t) => {
+    const dx = bx_ - ax, dz = bz - az, L = hyp(dx, dz) || 1, ux = -dz / L * hw, uz = dx / L * hw;
+    q([[ax - ux, ay + t, az - uz], [ax + ux, ay + t, az + uz], [bx_ + ux, by + t, bz + uz], [bx_ - ux, by + t, bz - uz]], [0, 1, 0], S);
+    q([[ax - ux, ay, az - uz], [ax + ux, ay, az + uz], [bx_ + ux, by, bz + uz], [bx_ - ux, by, bz - uz]], [0, -1, 0], SD);
+    for (const k of [-1, 1]) q([[ax + k * ux, ay, az + k * uz], [ax + k * ux, ay + t, az + k * uz], [bx_ + k * ux, by + t, bz + k * uz], [bx_ + k * ux, by, bz + k * uz]], [k * ux, 0, k * uz], S);
+  };
+  // a rectangle in the cathedral's frame, made solid with a few capsules
+  const solid = (lx0, lx1, lz0, lz1, h) => {
+    const w = lx1 - lx0, d = lz1 - lz0, alongX = w >= d, n = Math.max(1, Math.ceil((alongX ? d : w) / 2)), r = (alongX ? d : w) / (2 * n);
+    for (let i = 0; i < n; i++) {
+      const A = alongX ? wp(lx0 + r, lz0 + r * (2 * i + 1)) : wp(lx0 + r * (2 * i + 1), lz0 + r), B = alongX ? wp(lx1 - r, lz0 + r * (2 * i + 1)) : wp(lx0 + r * (2 * i + 1), lz1 - r);
+      COL.seg(A[0], A[1], B[0], B[1], 2 * r, h);
+    }
+  };
+  const poly = pts => pts.map(p => wp(p[0], p[1])), rectP = (lx0, lx1, lz0, lz1) => poly([[lx0, lz0], [lx1, lz0], [lx1, lz1], [lx0, lz1]]);
+  W.mapND = [];
+
+  /* the island's quay wall, and a parapet all round but where the bridge comes in (the paving is laid in the renderer) */
+  const N = 48, rim = (t, k) => { const x = cx + Math.cos(t) * (a + k); return [x, rivZ(x) + Math.sin(t) * (b + k)]; };
+  for (let i = 0; i < N; i++) {
+    const t0 = i / N * TAU, t1 = (i + 1) / N * TAU, p0 = rim(t0, 0), p1 = rim(t1, 0), tm = (t0 + t1) / 2;
+    SB.quad(p0[0], 0, p0[1], p1[0], 0, p1[1], p1[0], .15, p1[1], p0[0], .15, p0[1], Math.cos(tm), 0, Math.sin(tm), C3(SD));
+    const q0 = rim(t0, -.3), q1 = rim(t1, -.3), parts = [[0, 1]];
+    if ((q0[1] + q1[1]) / 2 < rivZ((q0[0] + q1[0]) / 2) && Math.abs(q1[0] - q0[0]) > .01) {          // the north side: leave the bridge's way open
+      const ta = (PND.x - PND.w / 2 - .15 - q0[0]) / (q1[0] - q0[0]), tb = (PND.x + PND.w / 2 + .15 - q0[0]) / (q1[0] - q0[0]), u0 = Math.min(ta, tb), u1 = Math.max(ta, tb);
+      if (u1 > 0 && u0 < 1) { parts.length = 0; if (u0 > 0) parts.push([0, u0]); if (u1 < 1) parts.push([u1, 1]); }
+    }
+    for (const [u0, u1] of parts) {
+      const ax = q0[0] + (q1[0] - q0[0]) * u0, az = q0[1] + (q1[1] - q0[1]) * u0, bx_ = q0[0] + (q1[0] - q0[0]) * u1, bz = q0[1] + (q1[1] - q0[1]) * u1;
+      SB.box((ax + bx_) / 2, .15, (az + bz) / 2, hyp(bx_ - ax, bz - az) + (u0 === 0 && u1 === 1 ? .3 : .05), .9, .5, SL, Math.atan2(-(bz - az), bx_ - ax), .88);
+    }
+  }
+  W.mapIsland = [cx, a, b];
+
+  /* the Pont Notre-Dame, from the Place de Grève */
+  { const x = PND.x, hw = PND.w / 2, rz = xx => rivZ(xx) - b * Math.sqrt(Math.max(0, 1 - ((xx - cx) / a) ** 2)), z0 = rivZ(x) - rivHW(x) - 2.5, z1 = Math.max(rz(x - hw), rz(x + hw)) + .3;
+    PND.z0 = z0; PND.z1 = z1;
+    SB.flat(x - hw, z0, x + hw, z1, .2, 0xb9b09a);
+    for (const sd of [-1, 1]) {
+      SB.box(x + sd * (hw + .2), 0, (z0 + z1) / 2, .7, 1.15, z1 - z0, SL, 0, .9);
+      for (const k of [.36, .68]) SB.cyl(x + sd * (hw + .6), 0, z0 + (z1 - z0) * k, 1.5, 1.5, 1.15, S, 6);
+    }
+    streetSign('Pont Notre-Dame', x + hw + 1.7, rivZ(x + hw + 1.7) - rivHW(x) - 2.6, 0, -1);
+  }
+
+  /* Notre-Dame */
+  const TW = 5.4, TZ = 5.3, TH = 24, CH = 15.8, FW = TZ + TW / 2;                     // the towers (width, centre, height); the centre of the front; half the front
+  const NW = 3.3, AW = 6.4, VH = 14.5, AH = 8.5, RH = 5.5, n0 = 5.0, tr0 = 20.5, tr1 = 26, ap = 33, TR = 8.4;   // vessel and aisle half-widths and heights; nave, transept, apse
+  ND.front = FW; ND.towerZ = TZ; ND.tr = [tr0, tr1, TR]; ND.ap = ap;
+  // the west front: two towers, three portals, the Gallery of Kings, the rose, the Great Gallery
+  for (const sd of [-1, 1]) {
+    const z = sd * TZ;
+    bx(2.8, z, 0, 5.6, TH, TW, SL, 1);
+    bx(2.8, z, TH, 6.0, .5, TW + .4, S, 1);
+    for (const k of [-1, 1]) bx(-.25, z + k * (TW / 2 - .4), 0, .5, CH + 1.4, .8, S, .9);
+    for (const k of [-1, 1]) {
+      lancet(0, z + k * 1.2, 16.8, 1.1, 6, -1, 0, DK); lancet(5.6, z + k * 1.2, 16.8, 1.1, 6, 1, 0, DK);
+      lancet(2.8 + k * 1.2, z + sd * TW / 2, 16.8, 1.1, 6, 0, sd, DK); lancet(2.8 + k * 1.2, z - sd * TW / 2, 16.8, 1.1, 6, 0, -sd, DK);
+      lancet(0, z + k * .85, 8.4, 1.15, 4.8, -1, 0, 0x5c5648);
+    }
+    lancet(0, z, 0, 2.1, 4.6, -1, 0, DK);                                                      // the portals of the Virgin (north) and of Saint Anne (south)
+  }
+  bx(2.8, 0, 0, 5.6, CH, 2 * (TZ - TW / 2) + .02, SL, 1);
+  bx(2.8, 0, CH, 5.8, .45, 2 * (TZ - TW / 2), S, 1);
+  lancet(0, 0, 0, 2.6, 5.2, -1, 0, DK);                                                        // the Portal of the Last Judgement
+  bx(-.2, 0, 6.6, .4, 1.4, 2 * FW + .1, SD, .9);                                               // the Gallery of Kings
+  for (let i = 0; i < 15; i++) lancet(-.42, -7.3 + i * 1.043, 6.75, .52, 1.1, -1, 0, 0x4a4238);
+  rose(0, 0, 11.3, 2.3, -1, 0, 0x2c3f8a, 0x7e2436);
+  bx(-.2, 0, 13.85, .4, .25, 2 * FW + .1, SD, .9);
+  for (let i = 0; i < 22; i++) lancet(-.06, -7.6 + i * .724, 14.2, .36, 1.5, -1, 0, DK);    // the open arcade of the Great Gallery
+  // nave and choir, with their lead roof
+  bx((n0 + ap) / 2, 0, 0, ap - n0, VH, NW * 2, S, 1, true);
+  SB.tag = 3; for (const sd of [-1, 1]) q([[n0 - .3, VH, sd * (NW + .35)], [ap, VH, sd * (NW + .35)], [ap, VH + RH, 0], [n0 - .3, VH + RH, 0]], [0, .6, sd], C.slate, .95); SB.tag = 1;
+  q([[n0 - .3, VH, -(NW + .35)], [n0 - .3, VH, NW + .35], [n0 - .3, VH + RH, 0], [n0 - .3, VH + RH, 0]], [-1, 0, 0], S);
+  // the aisles, their windows, and the flying buttresses that hold up the vault
+  for (const sd of [-1, 1]) {
+    bx((n0 + ap) / 2, sd * (NW + AW) / 2, 0, ap - n0, AH, AW - NW, S, 1, true);
+    SB.tag = 3; q([[n0, AH, sd * (AW + .3)], [ap, AH, sd * (AW + .3)], [ap, AH + 2.2, sd * NW], [n0, AH + 2.2, sd * NW]], [0, .8, sd], C.slate, .92); SB.tag = 1;
+    for (const wx of [8.4, 11.2, 14, 16.8, 19.3, 27.4, 30.2]) { lancet(wx, sd * NW, AH + 2.6, 1.2, 3.2, 0, sd, GL); lancet(wx, sd * AW, 2.3, 1.2, 4.5, 0, sd, GL); }
+    for (const px of [7, 9.8, 12.6, 15.4, 18.2, 28.8, 31.6]) {
+      bx(px, sd * (AW + .5), 0, .8, 11.4, 1.0, S, .9); cy(px, sd * (AW + .5), 11.4, .5, 0, 1.8, SL, 4);
+      beam(px, 10.2, sd * AW, px, 12.8, sd * NW, .2, .45);
+    }
+  }
+  // the transept, with the great roses north and south
+  const tm = (tr0 + tr1) / 2, tw = (tr1 - tr0) / 2;
+  bx(tm, 0, 0, tr1 - tr0, VH, TR * 2, S, 1, true);
+  SB.tag = 3; for (const k of [-1, 1]) q([[tm + k * (tw + .35), VH, -TR - .3], [tm + k * (tw + .35), VH, TR + .3], [tm, VH + RH, TR + .3], [tm, VH + RH, -TR - .3]], [k, .6, 0], C.slate, .95); SB.tag = 1;
+  for (const sd of [-1, 1]) {
+    q([[tm - tw - .35, VH, sd * TR], [tm + tw + .35, VH, sd * TR], [tm, VH + RH, sd * TR], [tm, VH + RH, sd * TR]], [0, 0, sd], S);
+    rose(tm, sd * TR, 9.4, 2.2, 0, sd, sd < 0 ? 0x3a3a8e : 0x8e2a3a, sd < 0 ? 0x5a3a7e : 0x2c3f8a);
+    lancet(tm, sd * TR, 0, 2.1, 4.6, 0, sd, DK);                                                // the Cloister portal (north), Saint Stephen's (south)
+    for (const k of [-1, 1]) { bx(tm + k * (tw + .05), sd * (TR - .3), 0, .6, VH + 1.2, .9, SD, .9); cy(tm + k * (tw + .05), sd * (TR - .3), VH + 1.2, .42, 0, 1.6, SL, 4); }
+  }
+  // the apse and the ambulatory round it, with radiating buttresses
+  cy(ap, 0, 0, NW, NW, VH, S, 12, true); cy(ap, 0, 0, AW, AW, AH, S, 16, true);
+  SB.tag = 3; cy(ap, 0, VH, NW + .35, 0, RH, C.slate, 12, true); cy(ap, 0, AH, AW + .3, NW, 2.2, C.slate, 16, true); SB.tag = 1;
+  for (let i = 0; i < 5; i++) { const f = (i - 2) * .55, ca = Math.cos(f), sa = Math.sin(f); lancet(ap + ca * (NW + .03), sa * (NW + .03), AH + 2.6, 1.0, 3.2, ca, sa, GL); lancet(ap + ca * (AW + .03), sa * (AW + .03), 2.3, 1.1, 4.5, ca, sa, GL); }
+  const rads = [];
+  for (let i = 0; i < 4; i++) {
+    const f = (i - 1.5) * .62, ca = Math.cos(f), sa = Math.sin(f); rads.push([ap + ca * (AW + .5), sa * (AW + .5)]);
+    bx(ap + ca * (AW + .5), sa * (AW + .5), 0, 1.0, 11.4, .8, S, .9, false, f); cy(ap + ca * (AW + .5), sa * (AW + .5), 11.4, .5, 0, 1.8, SL, 4);
+    beam(ap + ca * AW, 10.2, sa * AW, ap + ca * NW, 12.8, sa * NW, .2, .45);
+  }
+  // she is solid
+  solid(-.5, 5.6, -FW, FW, 26); solid(n0, ap, -AW - .1, AW + .1, 20); solid(tr0, tr1, -TR - .1, TR + .1, 20);
+  for (const sd of [-1, 1]) { const A = wp(7, sd * (AW + .5)), B = wp(31.6, sd * (AW + .5)); COL.seg(A[0], A[1], B[0], B[1], 1.1, 11); }
+  { const p = wp(ap, 0); COL.circ(p[0], p[1], AW + .1, 12); } for (const r of rads) { const p = wp(r[0], r[1]); COL.circ(p[0], p[1], .65, 11); }
+  W.mapND.push(rectP(-.5, 5.6, -FW, FW), rectP(5.6, ap, -AW, AW), rectP(tr0, tr1, -TR, TR), poly(Array.from({ length: 12 }, (_, i) => { const f = -Math.PI / 2 + i / 11 * Math.PI; return [ap + Math.cos(f) * AW, Math.sin(f) * AW]; })));
+
+  /* the Hôtel-Dieu, Paris's great hospital, along the south side of the parvis */
+  { const x0 = -18, x1 = -1.8, z0 = 6.2, z1 = 10.1, h = 10, xm = (x0 + x1) / 2, zm = (z0 + z1) / 2, HW = 0xd5c8aa;
+    ND.hd = { x0, x1, z0, z1, door: [xm + 1.4, z0] };
+    bx(xm, zm, 0, x1 - x0, h, z1 - z0, HW, 1, true);
+    SB.tag = 3; for (const sd of [-1, 1]) q([[x0 - .25, h, zm + sd * ((z1 - z0) / 2 + .3)], [x1 + .25, h, zm + sd * ((z1 - z0) / 2 + .3)], [x1 + .25, h + 3.4, zm], [x0 - .25, h + 3.4, zm]], [0, .6, sd], C.slate, .95); SB.tag = 1;
+    for (const ex of [x0 - .25, x1 + .25]) q([[ex, h, z0 - .3], [ex, h, z1 + .3], [ex, h + 3.4, zm], [ex, h + 3.4, zm]], [ex < xm ? -1 : 1, 0, 0], HW);
+    for (let i = 0; i < 7; i++) { const wx = x0 + 1.3 + i * 2.25; if (Math.abs(wx - (xm + 1.4)) < 1.3) continue; for (const wy of [2.2, 6.2]) q([[wx - .5, wy, z0 - .04], [wx + .5, wy, z0 - .04], [wx + .5, wy + 2, z0 - .04], [wx - .5, wy + 2, z0 - .04]], [0, 0, -1], GLASS); }
+    q([[xm + .5, 0, z0 - .05], [xm + 2.3, 0, z0 - .05], [xm + 2.3, 3.2, z0 - .05], [xm + .5, 3.2, z0 - .05]], [0, 0, -1], C.woodD);
+    bx(xm + 1.4, z0 - .25, 3.2, 2.6, .25, .5, S, .9);
+    const sp = wp(xm + 1.4, z0 - .08), sn = nr(0, -1); SIGNS.add('HÔTEL-DIEU', sp[0] + sn[0] * .05, 4.4, sp[1] + sn[1] * .05, sn[0], sn[1], 5.2, 'royal');
+    solid(x0, x1, z0, z1, h); W.mapND.push(rectP(x0, x1, z0, z1));
+  }
+  /* a few old houses on the west point of the island, and trees on the Terrain behind the apse */
+  [[24.4, 28.6, 9, 0xd9cdb4, C.tile], [29, 33.4, 11.5, 0xcfc2a6, C.slate], [33.8, 37.4, 10, 0xc9b99b, C.tile]].forEach(([x0, x1, h, wall, roof]) => {
+    const zc = rivZ((x0 + x1) / 2); bld(x0, zc - 3.1, x1, zc + 3.1, h, wall, roof, { map: 0, stories: 3 });
+  });
+  for (const p of [[41.6, -2.3], [41.6, 2.3], [44.8, 0]]) { const w = wp(p[0], p[1]); tree(w[0], w[1], 1.05); }
+  for (const p of [[-9, -6.8], [-3.5, 5]]) { const w = wp(p[0], p[1]); lamp(w[0], w[1]); }
+  { const w = wp(-9.6, -10.2); streetSign('Parvis Notre-Dame', w[0], w[1], 0, 1); }
+}
 function buildWorld() {
   const S = C.stone, SD = C.stoneD, SL = C.stoneL;
   /* ---------- the tax wall and its barrières ---------- */
@@ -1243,7 +1437,7 @@ function buildWorld() {
     for (let i = 0; i < 9; i++) SB.box(37 + (i % 5) * 1.5, 1.25 + (i > 4 ? .45 : 0), bz + 4.6 + (i % 2) * 1.2, 1.3, .45, .8, C.canvas, wr(-.2, .2), 1);
     SB.box(40, .1, bz + 1, 1.6, .16, 4.6, C.woodL, 0, 1);
   }
-  streetSign('Port au Blé', 54, 100.5, 0, -1); streetSign('Place de Grève', 23, 49, 0, -1);
+  streetSign('Port au Blé', 47.6, 100.5, 0, -1); streetSign('Place de Grève', 23, 49, 0, -1);
   bld(-32, 82, -10, 98, 12, S, C.slate, { roof: 'hip', noWin: true }); RESV(-36, 76, -6, 100);
   for (const tx of [-32, -10]) { SB.cyl(tx, 0, 82, 3.2, 3.2, 15, S, 8); SB.cyl(tx, 15, 82, 3.6, 0, 5, C.slate, 8); COL.circ(tx, 82, 3.2, 15); }
   SB.vq(-21, 2.4, 81.94, 3.4, 4.8, 0, -1, 0x1c1714); SIGNS.add('LE GRAND CHÂTELET', -21, 6.6, 81.9, 0, -1, 7, 'royal');
@@ -1323,26 +1517,14 @@ function buildWorld() {
   { const z = rivZ(-31.5); SB.cyl(-31, 0, z, 3.4, 3.4, .5, S, 8); SB.box(-31, .5, z, 2.2, 3.4, 3.6, SL, 0, 1);
     SB.box(-31, 3.9, z, .9, 1.5, 2.6, 0x4e5a48, 0, 1); SB.box(-31, 5, z + 1.5, .6, 1.1, .8, 0x4e5a48, 0, 1); SB.box(-31, 5.4, z - .2, .7, 1.5, .7, 0x4e5a48, 0, 1); }
   streetSign('Pont Neuf', -48.2, 103.4, 0, -1); streetSign('Pont Royal', -212.8, 105.6, 0, -1);
-  { // Île de la Cité and Notre-Dame (her spire was taken down in the 1780s)
-    const cx = 62, n = 16, a = 40, b = 8.2, col = C3(0xb9b09a);
-    for (let i = 0; i < n; i++) {
-      const t0 = i / n * TAU, t1 = (i + 1) / n * TAU, x0 = cx + Math.cos(t0) * a, x1 = cx + Math.cos(t1) * a;
-      SB.quad(cx, .2, rivZ(cx), x0, .2, rivZ(x0) + Math.sin(t0) * b, x1, .2, rivZ(x1) + Math.sin(t1) * b, cx, .2, rivZ(cx), 0, 1, 0, col);
-      SB.quad(x0, 0, rivZ(x0) + Math.sin(t0) * b, x1, 0, rivZ(x1) + Math.sin(t1) * b, x1, .2, rivZ(x1) + Math.sin(t1) * b, x0, .2, rivZ(x0) + Math.sin(t0) * b, Math.cos(t0), 0, Math.sin(t0), C3(SD));
-    }
-    const nz = rivZ(74);
-    SB.box(76, .2, nz, 26, 12, 7, S, 0, 1); SB.gable(76, 12.2, nz, 26.4, 4.4, 7.4, C.slate, S, true); SB.cyl(89.4, .2, nz, 3.5, 3.5, 10, S, 8);
-    SB.box(62, .2, nz - 2.6, 4.6, 20, 4.6, SL, 0, 1); SB.box(62, .2, nz + 2.6, 4.6, 20, 4.6, SL, 0, 1); SB.vq(59.66, 9.5, nz, 2.2, 2.2, -1, 0, 0x55618a);
-    for (const dz of [-2.6, 2.6]) for (const f of [[-1, 0], [0, 1], [0, -1]]) SB.vq(62 + f[0] * 2.34, 15.5, nz + dz + f[1] * 2.34, 1.1, 5.4, f[0], f[1], 0x241d18);
-    for (let i = 0; i < 4; i++) for (const s of [-1, 1]) SB.box(68 + i * 5.2, .2, nz + s * 4.4, .7, 7.5, 1.6, SD, 0, 1);
-    for (let i = 0; i < 5; i++) { const hx = 31 + i * 5.2; bld(hx, rivZ(hx) - 3 + (i % 2) * .6, hx + 4.6, rivZ(hx) + 3.2, 7 + (i * 7 % 4), wpick([0xd9cdb4, 0xcfc2a6, 0xc9b99b]), wpick([C.tile, C.slate]), { noCol: true, map: -1, stories: 2 }); }
-    W.mapIsland = [cx, a, b];
-  }
+  buildCite();
   // quay parapets, with gaps at the bridges and the grain port
   for (const side of [-1, 1]) for (let x = side < 0 ? -336 : -338; x < (side < 0 ? 310 : 22); x += 8) {
     const xm = x + 4; if (bridgeAt(xm, 4.5)) continue; if (side < 0 && xm > 30 && xm < 52) continue;
-    const za = rivZ(x) + side * (rivHW(x) + .1), zb = rivZ(x + 8) + side * (rivHW(x + 8) + .1);
-    SB.box(xm, 0, (za + zb) / 2, 8.2, .95, .6, SL, Math.atan2(-(zb - za), 8), .88);
+    let xa = x, xb = x + 8; const lo = PND.x - PND.w / 2 - .5, hi = PND.x + PND.w / 2 + .5;          // and open where the Pont Notre-Dame comes in
+    if (side < 0 && xb > lo && xa < hi) { if (xa < lo) xb = lo; else if (xb > hi) xa = hi; else continue; }
+    const za = rivZ(xa) + side * (rivHW(xa) + .1), zb = rivZ(xb) + side * (rivHW(xb) + .1);
+    SB.box((xa + xb) / 2, 0, (za + zb) / 2, xb - xa + .2, .95, .6, SL, Math.atan2(-(zb - za), xb - xa), .88);
   }
 
   /* ---------- Les Invalides and the camp on the Champ de Mars ---------- */
@@ -1782,6 +1964,10 @@ function initRender() {
   cobble.repeat.set(1 / 13, 1 / 13); cobble.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
   const cg = new THREE.ShapeGeometry(new THREE.Shape(CITY_POLY.map(p => new THREE.Vector2(p[0], -p[1])))); cg.rotateX(-Math.PI / 2);
   const city = new THREE.Mesh(cg, new THREE.MeshLambertMaterial({ map: cobble, polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 14 })); city.position.y = .03; city.receiveShadow = true; cloudy(city.material); city.updateMatrix(); city.matrixAutoUpdate = false; scene.add(city);
+  { // the Île de la Cité, paved like the streets
+    const pts = []; for (let i = 0; i < 64; i++) { const t = i / 64 * TAU, x = CITE.cx + Math.cos(t) * CITE.a; pts.push(new THREE.Vector2(x, -(rivZ(x) + Math.sin(t) * CITE.b))); }
+    const ig = new THREE.ShapeGeometry(new THREE.Shape(pts)); ig.rotateX(-Math.PI / 2);
+    const im = new THREE.Mesh(ig, cloudy(new THREE.MeshLambertMaterial({ map: cobble }))); im.position.y = .15; im.receiveShadow = true; im.updateMatrix(); im.matrixAutoUpdate = false; scene.add(im); }
   R.waterTex = canvasTex(128, 128, (g) => { const r = mulberry32(5); g.fillStyle = '#4f7f86'; g.fillRect(0, 0, 128, 128);
     for (let i = 0; i < 70; i++) { g.strokeStyle = r() < .5 ? 'rgba(190,225,225,.28)' : 'rgba(30,60,70,.25)'; g.lineWidth = 1 + r() * 1.5; const x = r() * 128, y = r() * 128, w = 8 + r() * 26; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + w / 2, y - 2 - r() * 2, x + w, y); g.stroke(); } }, true);
   { const P = [], U = [], I = []; let n = 0;
@@ -2027,7 +2213,7 @@ const K = (h) => C3(h);
 const COLS = { skin: [K(0xe3b98f), K(0xd6a57c), K(0xc9966e), K(0xf0cba4)], hair: [K(0x3a2a1c), K(0x5a4028), K(0x1f1b16), K(0x7a5a38), K(0xa8a096)], steel: K(0xb8bcc4), wood: K(C.woodD), woodL: K(C.woodL), white: K(0xf2ecdc), black: K(0x1c1a1c), iron: K(C.iron), canvas: K(C.canvas), green: K(0x4f9a3a), blue: K(0x2a4aa8), red: K(0xb02a3e), gold: K(0xf3c44a), horse: [K(0x5a3d28), K(0x2a2220), K(0x7a5a3a), K(0x8a8478)], lant: K(0xffd77a), bronze: K(0x6a5a3a) };
 const HAT = { none: 0, tri: 1, cap: 2, bonnet: 3, bear: 4, round: 5 };
 const PROP = { none: 0, pike: 1, musket: 2, halberd: 3, club: 5, saber: 6, paper: 7, stick: 8, yoke: 9, bust: 10, pistols: 11, loaf: 12 };
-const cSaddle = K(0x6a2a24), cShoe = K(0x2a221c), cEye = K(0x1c1814), cCravat = K(0xf4f0e6), cRibbon = K(0x1c1a1c);
+const cStoneCarry = K(0x8e887c), cSaddle = K(0x6a2a24), cShoe = K(0x2a221c), cEye = K(0x1c1814), cCravat = K(0xf4f0e6), cRibbon = K(0x1c1a1c);
 function drawPerson(a) {
   const o = a.o, sc = a.sc || 1, c = Math.cos(a.h), s = Math.sin(a.h), px = a.x, pz = a.z, t = R.t, far = a.far;
   const amp = a.amp || 0, moving = amp > .15, sw = Math.sin(a.ph) * amp, idle = moving ? 0 : 1;
@@ -2150,7 +2336,7 @@ function drawPerson(a) {
   const RH = arm(1, ra, rb), LH = arm(-1, la, lb);
   const atHand = (h, I, ly, sx, sy2, sz, col, dang, k) => P_(I, h[0], h[1], h[2], h[3] + (dang || 0), -(L2 + ly), sx, sy2, sz, col, k);
   if (capInHand) atHand(RH, Hs, .12, .3, .16, .32, o.hatC);
-  const pr = a.prop !== undefined ? a.prop : o.prop;
+  const pr = a.fishing ? 0 : a.prop !== undefined ? a.prop : o.prop;          // the mallet goes in the belt while he holds a rod
   switch (pr) {
     case 1: if (a.atk > 0 || a.aim) { P_(B, .4, 1.15, .2, -1.45, .5, .05, 2.7, .05, COLS.wood); P_(B, .4, 1.15, .2, -1.45, 1.95, .09, .3, .03, COLS.steel); } else { P_(B, .44, 0, .16, -.06, 1.35, .05, 2.7, .05, COLS.wood); P_(B, .44, 0, .16, -.06, 2.82, .09, .3, .03, COLS.steel); } break;
     case 2: if (a.aim) { P_(B, .12, 1.42, .2, -Math.PI / 2, .5, .06, 1.4, .08, COLS.wood); P_(B, .12, 1.42, .2, -Math.PI / 2, 1.38, .03, .42, .03, COLS.steel); }
@@ -2174,6 +2360,7 @@ function drawPerson(a) {
     case 'buckets': P_(B, 0, 1.52, 0, 0, 0, 1.36, .05, .07, COLS.wood); P_(R.Cy, .62, .78, 0, 0, 0, .3, .34, .3, COLS.woodL); P_(R.Cy, -.62, .78, 0, 0, 0, .3, .34, .3, COLS.woodL); break;
     case 'iron': P_(B, 0, 1.12, .42, 0, 0, .66, .08, .5, COLS.iron); P_(B, 0, 1.2, .42, 0, 0, .5, .08, .36, COLS.iron, 1.3); break;
     case 'papers': P_(B, 0, 1.12, .36, 0, 0, .36, .2, .26, COLS.white); break;
+    case 'stone': P_(B, 0, 1.08, .4, 0, 0, .36, .22, .3, cStoneCarry); break;
     case 'loaf': P_(B, 0, 1.1, .36, 0, 0, .56, .2, .26, COLS.canvas, .8); break;
   }
 }
@@ -2593,10 +2780,15 @@ function updateAgents(dt) {
 function clampWorld(o) {
   o.x = clamp(o.x, WB.x0 + 7, WB.x1 - 7); o.z = clamp(o.z, WB.z0 + 7, WB.z1 - 7);
   const zc = rivZ(o.x), hw = rivHW(o.x) + .6, dz = o.z - zc;
-  if (Math.abs(dz) < hw) {
-    const b = bridgeAt(o.x, -.5);
-    if (!b) { const bn = bridgeAt(o.x, 1.2); if (bn && Math.abs(dz) < hw - .4) o.x = clamp(o.x, bn.x - bn.w / 2 + .55, bn.x + bn.w / 2 - .55); else o.z = zc + (dz < 0 ? -hw : hw); }
-  }
+  if (Math.abs(dz) >= hw || bridgeAt(o.x, -.5)) return;
+  // the Cité: walk its quays but never off them; the Pont Notre-Dame crosses the north arm to it
+  const A = CITE.a - 1, Bc = CITE.b - 1; let ex = o.x - CITE.cx, ez = dz;
+  if (ex * ex / (A * A) + ez * ez / (Bc * Bc) < 1) return;
+  if (dz < 0 && Math.abs(o.x - PND.x) < PND.w / 2 - .5) return;
+  for (let i = 0; i < 4; i++) { const f = ex * ex / (A * A) + ez * ez / (Bc * Bc) - 1, gx = 2 * ex / (A * A), gz = 2 * ez / (Bc * Bc), g2 = gx * gx + gz * gz || 1; ex -= f * gx / g2; ez -= f * gz / g2; }
+  if (hyp(o.x - CITE.cx - ex, dz - ez) < 1.1) { o.x = CITE.cx + ex * .999; o.z = rivZ(o.x) + ez * .999; return; }   // stepped to the island's edge: back on it
+  if (dz < 0 && Math.abs(o.x - PND.x) < PND.w / 2 + 1.2) { o.x = clamp(o.x, PND.x - PND.w / 2 + .55, PND.x + PND.w / 2 - .55); return; }
+  const bn = bridgeAt(o.x, 1.2); if (bn && Math.abs(dz) < hw - .4) o.x = clamp(o.x, bn.x - bn.w / 2 + .55, bn.x + bn.w / 2 - .55); else o.z = zc + (dz < 0 ? -hw : hw);
 }
 function weaponReach() { return G.weapon ? 3.1 : 2.3; }
 function hurtPlayer(dmg, fx, fz, knock) {
@@ -2698,10 +2890,12 @@ function updatePlayer(dt) {
   if (!moving || !IN.sprint) { P.stWait -= dt; if (P.stWait <= 0) P.st = Math.min(100, P.st + 14 * dt); }
   P.regenWait = (P.regenWait || 0) - dt; if (P.regenWait <= 0 && P.hp < 100 && P.hp > 0) P.hp = Math.min(100, P.hp + 2.5 * dt);
   if (RT.attic) atticBounds(P);
+  else if (RT.nave) { const r = COL.resolve(P.x, P.z, .45); P.x = r.x; P.z = r.z; naveBounds(P); }
   else if (!P.boat && !P.drive) { const r = COL.resolve(P.x, P.z, P.mount ? .8 : .45); P.x = r.x; P.z = r.z; clampWorld(P); }
   P.cock = G.cock; P.prop = G.flags.armed ? PROP.musket : G.weapon ? PROP.pike : PROP.club; P.aim = P.aimT > 0;
 }
 function updateCamera(dt) {
+  if (CAM.mode === 'nave') { naveCamera(dt); return; }
   if (CAM.mode === 'room') {                          // indoors: a fixed corner of the attic, turning to follow him
     const e = [AX + 3.3, 2.75, AZ + .35], tx = (CAM.rx === undefined ? P.x : CAM.rx), tz = (CAM.rz === undefined ? P.z : CAM.rz);   // from the gable end, down the length of the room
     CAM.rx = lerp(tx, lerp(P.x, AX - .6, .6), Math.min(1, dt * 3)); CAM.rz = lerp(tz, lerp(P.z, AZ - .3, .6), Math.min(1, dt * 3));
@@ -2725,7 +2919,9 @@ function updateCamera(dt) {
   // in a narrow lane the camera drops in close and low and widens, so the houses lean in overhead
   const cl = P.boat ? 9 : NAV.clear[NAV.idx(P.x, P.z)], laneT = cl <= 1 ? 1 : cl === 2 ? .45 : 0;   // (the river is not a narrow lane)
   CAM.lane += (laneT - CAM.lane) * Math.min(1, dt * 1.6); const LN = CAM.lane, dist = CAM.dist * (1 - .4 * LN) * (P.drive ? 1.35 : 1);
-  const fov = 56 + 8 * LN; if (Math.abs(R.cam.fov - fov) > .05) { R.cam.fov = fov; R.cam.updateProjectionMatrix(); R.pU.uScale.value = R.h * R.pr / (2 * Math.tan(fov * Math.PI / 360)); }
+  // fishing: high over the shoulder on the rod side, aimed at the float (over the quay parapet, clear of his head on a phone)
+  CAM.fk = (CAM.fk || 0) + ((FISH.on ? 1 : 0) - (CAM.fk || 0)) * Math.min(1, dt * 2.5); const FK = CAM.fk > .002 ? CAM.fk : 0;
+  const fov = lerp(56 + 8 * LN, 46, FK); if (Math.abs(R.cam.fov - fov) > .05) { R.cam.fov = fov; R.cam.updateProjectionMatrix(); R.pU.uScale.value = R.h * R.pr / (2 * Math.tan(fov * Math.PI / 360)); }
   // pull the camera in when a building stands between it and Jean-Baptiste
   const sx = Math.sin(CAM.yaw), sz = Math.cos(CAM.yaw); let dmax = dist;
   for (let d = .6; d <= dist; d += .45) if (COL.solidAt(P.x + sx * d, P.z + sz * d, .4, true)) { dmax = Math.max(.3, d - .7); break; }   // cornered: rise overhead
@@ -2733,8 +2929,15 @@ function updateCamera(dt) {
   const k = Math.min(1, CAM.cur / dist), hgt = ((5.2 + CAM.pitch * 7) * (.55 + .45 * k) + (1 - k) * 5.5) * (1 - .3 * LN * k);
   let tx = P.x + sx * CAM.cur, tz = P.z + sz * CAM.cur, ty = Math.max(1.6, hgt);
   if (CAM.shake > 0) { CAM.shake -= dt; tx += rnd(-.25, .25) * CAM.shake * 3; ty += rnd(-.2, .2) * CAM.shake * 3; }
+  let lx = P.x, ly = 1.75 + (1 - k) * .4 + LN * k * .9 + (P.mount ? .8 : P.drive ? 1 : 0), lz = P.z;
+  if (FK) {
+    const fs = Math.sin(FISH.h), fc = Math.cos(FISH.h), tall = R.w < R.h, back = tall ? 2.4 : 3.4; let fb = back;   // a phone held upright looks more nearly straight down
+    for (let d = .6; d <= back; d += .4) if (COL.solidAt(P.x - fs * d + fc * d * .22, P.z - fc * d - fs * d * .22, .4, true)) { fb = Math.max(1.2, d - .6); break; }
+    tx = lerp(tx, P.x - fs * fb + fc * fb * .22, FK); tz = lerp(tz, P.z - fc * fb - fs * fb * .22, FK); ty = lerp(ty, (P.y || 0) + (tall ? 5.6 : 4.4) + (back - fb) * .5, FK);
+    lx = lerp(lx, P.x + fs * FISH.fd + fc * .2, FK); ly = lerp(ly, .1, FK); lz = lerp(lz, P.z + fc * FISH.fd - fs * .2, FK);
+  }
   const s = Math.min(1, dt * 12); CAM.x += (tx - CAM.x) * s; CAM.y += (ty - CAM.y) * s; CAM.z += (tz - CAM.z) * s;
-  R.cam.position.set(CAM.x, CAM.y, CAM.z); R.cam.lookAt(P.x, 1.75 + (1 - k) * .4 + LN * k * .9 + (P.mount ? .8 : P.drive ? 1 : 0), P.z);
+  R.cam.position.set(CAM.x, CAM.y, CAM.z); R.cam.lookAt(lx, ly, lz);
 }
 function snapCamera() { CAM.yaw = P.h + Math.PI; CAM.cur = CAM.dist; CAM.x = P.x + Math.sin(CAM.yaw) * CAM.dist; CAM.z = P.z + Math.cos(CAM.yaw) * CAM.dist; CAM.y = 6; }
 
@@ -2757,7 +2960,7 @@ function newGame() {
     snap: { honest: 0, shadow: 0, street: 0, spent: 0, aura: 10 }
   };
 }
-function save() { if (!G || G.ended) return; const sh = P.boat && BOAT.shore && (NAV.nearestFree(BOAT.shore[0], BOAT.shore[1]) || BOAT.shore); G.x = sh ? sh[0] : P.x; G.z = sh ? sh[1] : P.z; G.h = P.h; /* never saved standing in the river */ if (RT.attic) { G.x = LOC.spawn[0]; G.z = LOC.spawn[1]; } G.hp = P.hp; store.set(SAVE_KEY, JSON.stringify(G)); }
+function save() { if (!G || G.ended) return; const sh = P.boat && BOAT.shore && (NAV.nearestFree(BOAT.shore[0], BOAT.shore[1]) || BOAT.shore); G.x = sh ? sh[0] : P.x; G.z = sh ? sh[1] : P.z; G.h = P.h; /* never saved standing in the river */ if (RT.attic) { G.x = LOC.spawn[0]; G.z = LOC.spawn[1]; } if (RT.nave) { const p = ndW(-2.4, 0); G.x = p[0]; G.z = p[1]; } G.hp = P.hp; store.set(SAVE_KEY, JSON.stringify(G)); }
 // a save from storage or a code is checked and filled out against a fresh game, so a damaged one can never stop the game starting
 function fixSave(s) {
   const obj = v => !!v && typeof v === 'object' && !Array.isArray(v), num = Number.isFinite;
@@ -2786,6 +2989,7 @@ function clockLabel() {
 function passTime(min) { G.clock = Math.min(1439.5, G.clock + min); }
 function districtAt(x, z) {
   if (!insideWalls(x, z)) return 'Outside the Walls';
+  if (onCite(x, z, .5)) return 'Île de la Cité';
   const zr = rivZ(x);
   if (z > zr) return x < -208 ? 'Les Invalides' : 'Faubourg Saint-Germain';
   if (x > 122 && x < 190 && z > -98 && z < 44) return 'The Bastille';
@@ -2808,7 +3012,7 @@ const DISTRICT_SUB = {
   'Faubourg Saint-Antoine': 'Joiners, cabinetmakers and empty cupboards', 'The Bastille': 'Eight towers of the King’s stone', 'Les Halles': 'The belly of Paris',
   'Palais-Royal': 'Where Paris comes to talk', 'The Tuileries': 'The King’s gardens', 'Place Louis XV': 'Wide enough for cavalry', 'Les Invalides': 'Old soldiers and cold cannon',
   'Place de Grève': 'City Hall and the grain port', 'Outside the Walls': 'Beyond the tax wall, wine is cheap', 'The Boulevards': 'Trees, theatres and troops', 'Northern Faubourgs': 'Gardens, convents and the customs wall',
-  'Faubourg Saint-Germain': 'The Left Bank', 'The Marais': 'Old mansions, crowded lanes', 'Saint-Honoré': 'Where the money lives', 'The Louvre': 'A palace without a king', 'The Quays': 'The river feeds the city', 'Champs-Élysées': 'The western edge', 'Old Paris': 'The crowded heart'
+  'Faubourg Saint-Germain': 'The Left Bank', 'The Marais': 'Old mansions, crowded lanes', 'Saint-Honoré': 'Where the money lives', 'The Louvre': 'A palace without a king', 'The Quays': 'The river feeds the city', 'Champs-Élysées': 'The western edge', 'Old Paris': 'The crowded heart', 'Île de la Cité': 'Notre-Dame and the Hôtel-Dieu'
 };
 
 /* ---- money, standing, trouble ---- */
@@ -2953,7 +3157,7 @@ function handleUiInput() {       // keyboard / pad while a card or dialogue is u
 
 /* ---- HUD ---- */
 function updateHUD() {
-  const D = DAYS[G.day];
+  const D = DAYS[G.day]; fishHUD();
   setText('hDate', D.dow + ' · ' + D.date); setText('hTime', clockLabel()); const nx = nextDeadline(); if (UI.cache.hNext !== nx) { setText('hNext', nx); document.documentElement.style.setProperty('--nx', (nx ? $('hNext').offsetHeight + 1 : 0) + 'px'); } setText('hSous', String(G.sous)); setText('hPrice', String(D.price));
   const lf = G.loaves + G.flour; if (UI.cache.lf !== lf) { UI.cache.lf = lf; $('hLoafW').classList.toggle('hide', !lf); $('hLoaf').textContent = lf; }
   const fk = G.family + '|' + (lf > 0); if (UI.cache.fk !== fk) { UI.cache.fk = fk; const pips = $('famPips').children; for (let i = 0; i < 3; i++) pips[i].className = i < G.family ? 'on' : ''; const l = $('famLbl'); l.textContent = lf > 0 ? 'bread in hand' : 'needs bread'; l.className = lf > 0 ? 'ok' : 'bad'; }
@@ -2976,8 +3180,9 @@ function buildMapImage() {
   for (const s of [[342, 20, 398, 20], [10, -226, 10, -278], [-185, -200, -185, -278], [-341, 118, -398, 118]]) { g.beginPath(); g.moveTo(mapX(s[0]), mapZ(s[1])); g.lineTo(mapX(s[2]), mapZ(s[3])); g.stroke(); }
   g.fillStyle = '#8fb2ba'; g.beginPath(); for (let x = WB.x0; x <= WB.x1; x += 8) g.lineTo(mapX(x), mapZ(rivZ(x) - rivHW(x))); for (let x = WB.x1; x >= WB.x0; x -= 8) g.lineTo(mapX(x), mapZ(rivZ(x) + rivHW(x))); g.closePath(); g.fill();
   g.fillStyle = '#ded3b6'; g.beginPath(); for (let i = 0; i <= 20; i++) { const t = i / 20 * TAU, x = W.mapIsland[0] + Math.cos(t) * W.mapIsland[1]; g.lineTo(mapX(x), mapZ(rivZ(x) + Math.sin(t) * W.mapIsland[2])); } g.fill();
-  g.fillStyle = '#7a2b36'; g.fillRect(mapX(63), mapZ(rivZ(74) - 3.5), 27 * MAPS, 7 * MAPS);
+  g.fillStyle = '#7a2b36'; for (const pg of W.mapND || []) { g.beginPath(); pg.forEach((p, i) => i ? g.lineTo(mapX(p[0]), mapZ(p[1])) : g.moveTo(mapX(p[0]), mapZ(p[1]))); g.closePath(); g.fill(); }
   g.fillStyle = '#ece3cc'; for (const b of BRIDGES) g.fillRect(mapX(b.x - b.w / 2), mapZ(b.z0), b.w * MAPS, (b.z1 - b.z0) * MAPS);
+  g.fillRect(mapX(PND.x - PND.w / 2), mapZ(PND.z0), PND.w * MAPS, (PND.z1 - PND.z0) * MAPS);
   const cols = ['#8c7e6a', '#7a2b36', '#a9c088', '#ddd2b4', '#c2a47c', '#bfb294'];
   for (const pass of [2, 3, 4, 5, 0, 1]) for (const r of W.mapRects) { if (r[4] !== pass) continue; g.fillStyle = cols[pass]; g.fillRect(mapX(r[0]), mapZ(r[1]), (r[2] - r[0]) * MAPS, (r[3] - r[1]) * MAPS); }
   g.fillStyle = '#a9c088'; for (const r of [[-144, -64, -110, -16], [-338, -52, -306, 104]]) g.fillRect(mapX(r[0]), mapZ(r[1]), (r[2] - r[0]) * MAPS, (r[3] - r[1]) * MAPS);
@@ -3236,7 +3441,7 @@ function updateHeat(dt) {
 }
 
 /* ---- the day ---- */
-function placeAt(x, z, h) { if (FISH.on) stopFish(); if (RT.attic) leaveAttic(); if (P.drive) { P.drive.driven = false; P.drive = null; P.bench = false; } if (P.boat) { P.boat = null; P.y = 0; } P.x = x; P.z = z; if (h !== undefined) P.h = h; P.kx = P.kz = 0; P.down = 0; P.fall = 0; snapCamera(); RT.flowT = 0; }
+function placeAt(x, z, h) { if (FISH.on) stopFish(); if (RT.attic) leaveAttic(); if (RT.nave) leaveNave(); if (P.drive) { P.drive.driven = false; P.drive = null; P.bench = false; } if (P.boat) { P.boat = null; P.y = 0; } P.x = x; P.z = z; if (h !== undefined) P.h = h; P.kx = P.kz = 0; P.down = 0; P.fall = 0; snapCamera(); RT.flowT = 0; }
 function applyDay() {
   // barrières that burned without you
   if (G.day >= 3) for (const k in W.barr) G.flags['burn_' + k] = G.flags['burn_' + k] || 1;
@@ -3613,8 +3818,8 @@ function pickFavour() {
   if (RT.fav || RT.mission || (G.gigs.favours || 0) >= 7 || hour() < 7 || hour() > 21 || G.flags.atBastille) return;
   const c = AG.filter(a => a.kind === 'civ' && a.amb && !a.follow && !a.scripted && !a.fixed && a.down <= 0 && a.dp > 9 && a.dp < 32 && (a.state === 'idle' || a.state === 'wander') && /woman|artisan|bourgeois/.test(a.o.type));
   if (!c.length) return;
-  const a = pick(c), w = a.o.type === 'woman';
-  const t = pick(w ? (G.day < 3 ? ['sack', 'child', 'apples', 'hassle', 'hassle'] : ['sack', 'child', 'apples']) : ['sack', 'apples']);
+  const a = pick(c), w = a.o.type === 'woman', lit = a.o.type === 'bourgeois';   // a gentleman reads his own letters
+  const t = pick(w ? (G.day < 3 ? ['sack', 'child', 'apples', 'hassle', 'hassle', 'mend', 'letter'] : ['sack', 'child', 'apples', 'mend', 'letter']) : lit ? ['sack', 'apples', 'mend'] : ['sack', 'apples', 'mend', 'letter']);
   a.favour = t; a.keep = true; a.state = 'idle'; a.t = 1e9; a.path = null; a.want = null; a.favT = 100; RT.fav = a;
 }
 function releaseGiver(a, line) { a.favour = null; a.keep = false; a.mis = false; a.scripted = false; a.amb = true; a.fx = undefined; a.gx = undefined; a.state = 'idle'; a.t = rnd(2, 5); if (line) say(a, line); }
@@ -3672,9 +3877,48 @@ function startFavour() {
         { t: 'Walk away', fn: () => { retire(g); releaseGiver(a, 'I see. Thank you for nothing.'); } }]]]);
       break;
     }
+    case 'mend': {                                         // a joiner's hands: a quick job at the bench-less street corner
+      const job = pick(MENDS);
+      startMission({ id: 'favour', title: 'A Joiner’s Hand', steps: [
+        ST_.say([[who, job[1]], ['', 'You still have your tools in your apron. It is the work you know.']]),
+        ST_.mini('Mend ' + job[0], 'Mend ' + job[0], 3, { speed: 1.05 })
+      ], onDone: m => { const clean = m.q && !m.q.miss; favourDone(a, clean ? 4 : 3, 'you mended ' + job[0] + ' for a neighbour'); if (clean) toast('Neat work. The whole street saw it.', 'good'); if (!G.flags.mendDeed) { G.flags.mendDeed = 1; deed('Mended ' + job[0] + ' for a neighbour, for nothing'); } }, onFail: fail });
+      break;
+    }
+    case 'letter': {                                       // reading aloud for someone who cannot
+      const L = pick(LETTERS), first = !G.flags.letterNote; G.flags.letterNote = 1;
+      startMission({ id: 'favour', title: 'A Letter from Home', steps: [
+        ST_.say(() => [[who, L.ask], ['The letter', L.text, [
+          { t: 'Read it just as it is written', sub: 'The truth, all of it.', fn: () => { const m = RT.mission; if (m) { m.reply = L.plain; m.said = true; } } },   // (a choice ends the talk without its done callback)
+          { t: 'Leave out the worst of it', sub: 'Spare them, for today.', fn: () => { const m = RT.mission; if (m) { m.reply = L.soft; m.said = true; } } }]]]),
+        ST_.say(m => { const r = m.reply || L.plain; return [[who, r[0]]].concat(r[1] ? [['', r[1]]] : [], [['', L.note]], first ? [['', 'Paris read more than the countryside did, but many working people, women above all, still could not. They paid a public letter-writer (an écrivain public) at a market stall, or asked a neighbour who could.']] : []); })
+      ], onDone: () => { favourDone(a, 2, 'you read a letter for a neighbour'); if (!G.flags.letterDeed) { G.flags.letterDeed = 1; deed('Read a letter from home aloud for a neighbour who could not read'); } }, onFail: fail });
+      break;
+    }
     default: fail();
   }
 }
+const MENDS = [
+  ['the stool', 'The leg of my stool has split clean through, and it is the only one we have. You are a joiner, aren’t you? I can tell by your hands.'],
+  ['the shutter', 'My shutter hangs by one hinge. If the wind takes it, it will brain somebody in the street. Could you put it right?'],
+  ['the handcart', 'A wheel of my handcart has lost two spokes, and I have a load for the Halle. Can you mend it, joiner?'],
+  ['the trestle', 'The trestle of my stall gave way this morning. Without it I have nowhere to sell from. Please, joiner!']];
+const LETTERS = [   // plain / soft: [what they say, what you notice]; note: the history behind it
+  { ask: 'This came from my brother in the village, near Senlis. I cannot read it… Would you read it to me?',
+    text: '“Dear sister. The hail of last July left us nothing, as you know, and the new harvest is not in yet. We eat bread of bran and barley. Still the steward came for the lord’s share and the curé for his tithe. Jacques wants to come to Paris to look for work. Tell me if there is any.”',
+    plain: ['No work here either… I will write and tell Jacques to stay. Thank you for not sparing me.'],
+    soft: ['They are eating, then. Thank God. I will write to them on Sunday.', 'You left out the bran bread, and the tithe.'],
+    note: 'On 13 July 1788 a hailstorm flattened the harvest across northern France. The hunger of 1789 began in those fields.' },
+  { ask: 'My son Antoine wrote to me. He is a soldier now, in one of the regiments camped outside the city. Read me his words, please.',
+    text: '“Dear mother. We are under canvas on the Champ de Mars, and they say we are here to keep order in Paris. The men in my company say they will not fire on their own people, whatever the officers say. Do not worry for me. Kiss my sisters. Your son, Antoine.”',
+    plain: ['Will not fire on their own people… God grant it.'],
+    soft: ['He is well, then, and warm. That is all I need to know.', 'You did not read her the part about the officers.'],
+    note: 'That July the King massed some 20,000 troops around Paris, many of them Swiss and German regiments. Many French soldiers sympathised with the crowds.' },
+  { ask: 'My husband went to the Beauce for the harvest work. This is from him, and I cannot make out a word of it.',
+    text: '“The wheat is still green, and the farmers will not hire until it is ripe. There is talk of brigands on the roads; the farmers sleep in their barns with pitchforks. I will come home when I have earned something. Do not sell the bed.”',
+    plain: ['Brigands… and nothing earned. Well. At least he is alive.'],
+    soft: ['He will be home when the harvest is in. Good. I will not sell the bed.', 'You did not mention the brigands.'],
+    note: 'Rumours of brigands roaming the countryside would swell into the panic called the Great Fear later that summer.' }];
 
 /* ---- every frame ---- */
 function updStreet(dt) {
@@ -3913,7 +4157,8 @@ function voiceNear(x, z, r) {
 function splashFX(x, z, n, y) { for (let i = 0; i < n; i++) FX.spawn(x + rnd(-.25, .25), (y || 0) + .1, z + rnd(-.25, .25), rnd(-1.4, 1.4), rnd(1, 2.6), rnd(-1.4, 1.4), rnd(.35, .6), rnd(.07, .14), 0, .62, .66, .64, .8, false, -11); }
 function isWater(x, z, margin) {          // open water, keeping a margin off the quay walls (ducks keep well clear)
   const zc = rivZ(x); if (Math.abs(z - zc) > rivHW(x) - (margin === undefined ? 1.2 : margin)) return false;
-  if (((x - 62) / 41) ** 2 + ((z - zc) / 9) ** 2 < 1) return false;                       // the Cité
+  if (citeK(x, z, .8) < 1) return false;                                                  // the Cité
+  if (z < zc && Math.abs(x - PND.x) < PND.w / 2 + 1) return false;                          // the Pont Notre-Dame
   for (const b of BRIDGES) if (Math.abs(x - b.x) < b.w / 2 + 1) return false;
   return Math.abs(x + 31) > 4.5 || Math.abs(z - rivZ(-31)) > 4.5;                          // the statue on its pier
 }
@@ -4511,7 +4756,7 @@ function updGossip(dt) {
   }
   // an old neighbour on her doorstep, as you go by
   for (const a of AG) {
-    if (a.dead || !a.sit || a.dp > 3.6 || a.dp < 1 || a.remembered === G.day || P.speed > 5) continue;
+    if (a.dead || !a.sit || a.quiet || a.dp > 3.6 || a.dp < 1 || a.remembered === G.day || P.speed > 5) continue;
     a.remembered = G.day; if (rnd() < .6) { speakLater(a, pick(MEMORIES), 0, 4.2); RT.gosBusy = RT.time + 6; }
     return;
   }
@@ -4668,15 +4913,17 @@ function drawShows() { const cx = R.cam.position.x, cz = R.cam.position.z; for (
    Paris lived off its river. Licensed fishermen worked it with nets and boats (the rights were the Crown's, leased out);
    poor Parisians tried their luck from the quays with a line and a worm. The water through the city was foul with
    sewage and tannery waste, and the catch was mostly small fry. Slow, patient, honest, and a whole day of it will not
-   buy the loaf: like the other honest work in this game. Fish are priced in liards (four to the sou). */
+   buy the loaf: like the other honest work in this game. Fish are priced in liards (four to the sou).
+   While you fish the camera looks down the line at the float, and a panel says what the float is doing: a nibble
+   (wait), a bite (strike now, before the bar runs out), or what came up on the hook. On a phone the big button strikes. */
 
-const CATCH = [   // kind, weight, liards, what you see on the hook
-  ['gudgeon', 46, 1, 'A gudgeon, no longer than your finger.'], ['bleak', 14, 1, 'A bleak, thin as a knife blade.'], ['roach', 18, 2, 'A roach, red-eyed and slippery.'],
-  ['perch', 7, 4, 'A perch! Striped and spiny: a proper fish.'], ['eel', 4, 8, 'An eel, twisting round your wrist!'], ['carp', 2, 12, 'A fat carp! The fishwives will want this one.'],
-  ['boot', 4, 0, 'An old boot, full of mud. You throw it back.'], ['pamphlet', 3, 0, 'A sodden pamphlet. You can still make out “Third Estate”.'], ['weed', 2, 0, 'A tangle of weed and a rusted buckle.']];
+const CATCH = [   // kind, weight, liards, what you see on the hook, its colour and length dangling from the line
+  ['gudgeon', 46, 1, 'A gudgeon, no longer than your finger.', 0xa8aca0, .16], ['bleak', 14, 1, 'A bleak, thin as a knife blade.', 0xd0d6d6, .17], ['roach', 18, 2, 'A roach, red-eyed and slippery.', 0xb8b8a8, .22],
+  ['perch', 7, 4, 'A perch! Striped and spiny: a proper fish.', 0x8a9448, .27], ['eel', 4, 8, 'An eel, twisting round your wrist!', 0x4a4a30, .6], ['carp', 2, 12, 'A fat carp! The fishwives will want this one.', 0xb08a40, .42],
+  ['boot', 4, 0, 'An old boot, full of mud. You throw it back.', 0x3a2c20, .26], ['pamphlet', 3, 0, 'A sodden pamphlet. You can still make out “Third Estate”.', 0xe2dccb, .22], ['weed', 2, 0, 'A tangle of weed and a rusted buckle.', 0x4a6a30, .3]];
 const CATCH_W = CATCH.reduce((s, c) => s + c[1], 0), CREEL_MAX = 15;
-const cLine = K(0xd8d4c8), cFloatR = K(0xc02a2a), cRod = K(0x8a6a40);
-const FISH = { on: false, next: 0, bite: 0, nib: 0, tug: 0, fd: 3.2, h: 0 }, ANGLERS = [];
+const cLine = K(0xd8d4c8), cFloatR = K(0xd02020), cRod = K(0x8a6a40), cQuill = K(0x2a2420), cRipple = K(0xe4ecea), CATCH_C = {};
+const FISH = { on: false, next: 0, bite: 0, nib: 0, nibbed: 0, tug: 0, fd: 3.2, h: 0, said: '', sayK: '', sayT: 0, sub: '', show: null }, ANGLERS = [], BITE_T = 1.6;
 let FPOI = null, MATH = null;
 
 function creel() { return G.creel || (G.creel = []); }
@@ -4690,62 +4937,117 @@ function waterDir(x, z) {
 }
 function canCast() { const h = hour(); return !RT.mission && !P.mount && !FISH.on && G.flags.rod && !(BOAT.mine && !P.boat && d2(P.x, P.z, BPOI.x, BPOI.z) < 5.4 * 5.4) && h > 5 && h < 21.5 && !!waterDir(P.x, P.z); }
 function biteWait() { return rnd(18, 44) * (1 + .12 * G.day); }               // game minutes; more lines in the water as the city goes hungry
+function fishSay(text, k, sub, t) { FISH.said = text; FISH.sayK = k; FISH.sub = sub || ''; FISH.sayT = t || 2.2; }   // what the panel says for a moment
+function buzz(p) { if (IN.usedTouch && navigator.vibrate) try { navigator.vibrate(p); } catch (_) { } }   // a phone shivers when the fish takes
+function tapWord() { return keyName('strike') === 'STRIKE' ? 'Tap STRIKE' : 'Press ' + keyName('strike'); }
 
 function startFish() {
   const w = waterDir(P.x, P.z); if (!w) return;
   FISH.on = true; P.fishing = true; if (P.boat) w[0] = P.boat.h; P.h = w[0]; FISH.h = w[0]; CAM.yaw = P.h + Math.PI;   // from a boat, over the bow
-  let fd = w[1] + 1; while (fd > 2 && !isWater(P.x + Math.sin(w[0]) * fd, P.z + Math.cos(w[0]) * fd, .3)) fd -= .3; FISH.fd = Math.min(4.4, fd);
-  FISH.next = G.clock + biteWait(); FISH.bite = 0; FISH.nib = 0; FISH.tug = .4;
+  let fd = P.boat ? 5.2 : w[1] + 1; while (fd > 2 && !isWater(P.x + Math.sin(w[0]) * fd, P.z + Math.cos(w[0]) * fd, .3)) fd -= .3; FISH.fd = Math.min(P.boat ? 5.2 : 4.4, fd);   // from a boat, well clear of the bow
+  FISH.next = G.clock + biteWait(); FISH.bite = 0; FISH.nib = 0; FISH.nibbed = 0; FISH.tug = .4; FISH.show = null; FISH.sayT = 0;
   SFX.swing(); setTimeout(() => SFX.plop(), 450);
-  if (!G.flags.fishTip) { G.flags.fishTip = 1; toast('Watch the float. When it is pulled under, strike (' + keyName('strike') + '). Move or press ' + keyName('act') + ' to stop.', '', 'fish'); }
+  if (!G.flags.fishTip) { G.flags.fishTip = 1; toast('Watch the red float. A nibble only shakes it: wait. When it is pulled under, strike! Walk away to stop fishing.', 'tip', 'fish'); }
 }
-function stopFish(msg) { FISH.on = false; P.fishing = false; FISH.bite = 0; if (msg) toast(msg, '', 'fish'); }
+function stopFish(msg) { FISH.on = false; P.fishing = false; FISH.bite = 0; FISH.show = null; if (msg) toast(msg, '', 'fish'); }
 function landFish() {
-  FISH.bite = 0; FISH.tug = .6; FISH.next = G.clock + biteWait();
+  FISH.bite = 0; FISH.tug = 1; FISH.next = G.clock + biteWait(); FISH.nibbed = 0;
   const roll = () => { let r = rnd(CATCH_W); for (const f of CATCH) { r -= f[1]; if (r <= 0) return f; } return CATCH[0]; };
   let c = roll(); if (P.boat && c[2] <= 1 && rnd() < .3) c = roll();          // out in the stream the fish run a little bigger
   const fx = P.x + Math.sin(FISH.h) * FISH.fd, fz = P.z + Math.cos(FISH.h) * FISH.fd; splashFX(fx, fz, 7); SFX.splash(.4);
-  if (!c[2]) { toast(c[3], '', 'fish'); return; }
-  const cr = creel(); if (cr.length >= CREEL_MAX) { toast('Your creel is full. Sell the catch at the Halle before you keep any more.', '', 'fish'); return; }
-  cr.push(c[0]); G.creelDay = G.day; G.st.fish = (G.st.fish || 0) + 1;
-  toast(c[3] + ' (' + cr.length + ' in the creel)', '', 'fish');
+  FISH.show = { c, t: 2.2 };                                                  // swung up out of the water, dangling from the line
+  if (!c[2]) { fishSay(c[3], 'junk', 'Cast again and wait for the float.'); return; }
+  const cr = creel(); if (cr.length >= CREEL_MAX) { fishSay('Your creel is full.', 'miss', 'Sell the catch to the fishwives at Les Halles.', 3); return; }
+  cr.push(c[0]); G.creelDay = G.day; G.st.fish = (G.st.fish || 0) + 1; SFX.coin();
+  fishSay(c[3], 'got', '+' + c[2] + (c[2] === 1 ? ' liard' : ' liards') + ' at the Halle');
   if (G.st.fish === 1) setTimeout(() => toast('The fishwives at Les Halles buy fish by the liard, a quarter of a sou. A gudgeon fetches one.', '', 'fish2'), 2600);
 }
-// while fishing the line takes the keys: strike to pull, act or move to stop
+// while fishing the line takes the keys: either button strikes (on a phone, the big one), walking away stops
 function fishInput() {
   if (hyp(IN.mx, IN.my) > .3 || RT.mission || P.down > 0 || P.mount || RT.mode !== 'play') { stopFish(); return; }
-  const st = IN.take('strike'), ac = IN.take('act'); IN.take('rally');
-  if (FISH.bite > 0 && (st || ac)) { landFish(); return; }
-  if (st) { FISH.tug = .4; if (FISH.nib > 0) { FISH.next = G.clock + biteWait() * .6; FISH.nib = 0; toast('Too soon. Whatever it was has gone.', '', 'fish'); } return; }
-  if (ac) stopFish();
+  const a = IN.take('strike'), b = IN.take('act'); IN.take('rally');
+  if (!a && !b) return;
+  if (FISH.bite > 0) { landFish(); return; }
+  FISH.tug = .5;
+  if (FISH.nib > 0) { FISH.next = G.clock + biteWait() * .6; FISH.nib = 0; FISH.nibbed = 0; fishSay('Too soon! It felt the hook and swam off.', 'miss', 'Wait until the float goes right under.'); SFX.splosh(.2); }
+  else if (FISH.sayT <= 0) fishSay('Nothing on the line yet.', 'wait', 'Wait until the float goes right under.', 1.4);
 }
 function updFish(dt) {
   if (FPOI) { const w = canCast() && waterDir(P.x, P.z); FPOI.x = w ? P.x + Math.sin(w[0]) * w[1] * .9 : 1e6; FPOI.z = w ? P.z + Math.cos(w[0]) * w[1] * .9 : 1e6; }   // at the water's edge, so anyone you are standing beside comes first
   for (const a of ANGLERS) { const g = a.fix.a; if (!g || g.dead || g.dp > 30) continue; g.tug = Math.max(0, (g.tug || 0) - dt); if ((g.fishT = (g.fishT === undefined ? rnd(8, 30) : g.fishT) - dt) <= 0) { g.fishT = rnd(25, 70); g.tug = .6; if (rnd() < .6) say(g, pick(['Ha! A gudgeon.', 'Supper for the cat.', 'Nothing all morning, and now this!', 'Another one. They are small this year.'])); } }
   if (!FISH.on) return;
-  P.fishing = true; P.amp *= .8; FISH.tug = Math.max(0, FISH.tug - dt);
+  P.fishing = true; P.amp *= .8; FISH.tug = Math.max(0, FISH.tug - dt * 1.4); FISH.sayT -= dt;
+  if (FISH.show && (FISH.show.t -= dt) <= 0) FISH.show = null;
   passTime(dt * 4);                                                          // a watched float: time slips by
   if (hour() > 21.5) { stopFish('Too dark to see the float.'); return; }
+  const fx = P.x + Math.sin(FISH.h) * FISH.fd, fz = P.z + Math.cos(FISH.h) * FISH.fd;
   if (FISH.bite > 0) {
-    FISH.bite -= dt;
-    if (FISH.bite <= 0) { toast(pick(['Something stole the bait.', 'Too slow: the float bobs up and the hook is bare.', 'Gone, and the worm with it.']), '', 'fish'); FISH.next = G.clock + biteWait(); }
+    FISH.bite -= dt; if ((FISH.splT = (FISH.splT || 0) - dt) <= 0) { FISH.splT = .35; splashFX(fx, fz, 2); }
+    if (FISH.bite <= 0) { fishSay(pick(['Too slow! The hook comes up bare.', 'Too slow! Something stole the bait.', 'Gone, and the worm with it.']), 'miss', 'Strike the moment the float goes under.'); FISH.next = G.clock + biteWait(); FISH.nibbed = 0; }
     return;
   }
-  if (FISH.nib > 0) FISH.nib -= dt;
-  if (!FISH.nib && G.clock >= FISH.next - 6 && G.clock < FISH.next - 2) FISH.nib = .5;          // a nibble first
-  if (G.clock >= FISH.next) { FISH.bite = 1.1; FISH.nib = 0; SFX.plop(); const fx = P.x + Math.sin(FISH.h) * FISH.fd, fz = P.z + Math.cos(FISH.h) * FISH.fd; splashFX(fx, fz, 4); }
+  if (FISH.nib > 0 && (FISH.nib -= dt) <= 0) FISH.nibbed = FISH.nibbed === 1 ? 3 : FISH.nibbed;
+  // a nibble first, a second or so before the bite: the float shakes but stays up
+  if (!FISH.nibbed && G.clock >= FISH.next - 9 && G.clock < FISH.next - 3) { FISH.nib = .8; FISH.nibbed = 1; SFX.splosh(.12); buzz(25); }
+  if (G.clock >= FISH.next) { FISH.bite = BITE_T; FISH.nib = 0; FISH.splT = .35; SFX.plop(); SFX.splash(.25); splashFX(fx, fz, 5); buzz([90, 50, 90]); }
 }
-// a rod held out over the water, the line, and a red-capped cork float
-function drawRod(x, z, h, fd, dip, tug, y0) {          // y0: standing in a boat
+// the panel over the buttons: what the float is doing, and what to do about it
+function fishHUD() {
+  const on = FISH.on && RT.mode === 'play', el = $('hFish');
+  let k = '', t = '', sub = '';
+  if (on) {
+    const cr = creel(), li = cr.reduce((s2, q) => s2 + liardsOf(q), 0);
+    if (FISH.bite > 0) { k = 'bite'; t = 'Bite! Strike now!'; sub = keyName('strike') === 'STRIKE' ? 'Tap STRIKE' : 'Press ' + keyName('strike') + ' or ' + keyName('act'); }
+    else if (FISH.sayT > 0) { k = FISH.sayK; t = FISH.said; sub = FISH.sub; }
+    else if (FISH.nibbed % 2) { k = 'nib'; t = 'A nibble… wait for it'; sub = 'Strike only when the float goes under'; }
+    else { k = 'wait'; t = 'Watching the float…'; sub = tapWord() + ' when it is pulled under · walk away to stop'; }
+    const key = k + '|' + t + '|' + sub + '|' + cr.length;
+    if (UI.fishKey !== key) {
+      UI.fishKey = key; el.className = 'plq ' + k;
+      $('fState').textContent = t; $('fSub').textContent = sub;
+      $('fCreel').textContent = cr.length ? 'Creel: ' + cr.length + (cr.length === 1 ? ' fish · ' : ' fish · ') + li + (li === 1 ? ' liard' : ' liards') + (li >= 4 ? ' (' + Math.floor(li / 4) + ' sou' + (li >= 8 ? 's' : '') + ')' : '') : 'Creel: empty';
+      document.body.classList.toggle('fbite', k === 'bite'); document.body.classList.add('fishing');
+      const ta = $('tAct'); if (ta.textContent !== 'STRIKE') ta.textContent = 'STRIKE';
+    }
+    if (k === 'bite') $('fBar').firstChild.style.width = Math.max(0, FISH.bite / BITE_T * 100) + '%';
+  } else if (UI.fishKey !== '') {
+    UI.fishKey = ''; el.className = 'plq hide'; document.body.classList.remove('fbite', 'fishing'); $('tAct').textContent = 'ACT';
+  }
+}
+// a rod held out over the water, the line, and a red-capped cork float with a dark quill (yours is drawn bigger, so it
+// can be watched on a phone); `hang` is a catch swung up out of the water on the line
+function drawRod(x, z, h, fd, dip, tug, y0, big, hang) {          // y0: standing in a boat
   y0 = y0 || 0;
-  const B = R.B, c = Math.cos(h), s = Math.sin(h), ang = -.96 + tug * .5, ty = y0 + 1.1 + 2.6 * Math.cos(ang), tz = .35 - 2.6 * Math.sin(ang);
+  // the rod leans out over the water (a part's +angle tips it forward); a strike lifts it toward upright
+  const B = R.B, c = Math.cos(h), s = Math.sin(h), ang = .96 - tug * .5, ty = y0 + 1.1 + 2.6 * Math.cos(ang), tz = .35 + 2.6 * Math.sin(ang);
   B.part(x, 0, z, c, s, 0, .2, y0 + 1.1, .35, ang, 1.3, .035, 2.6, .035, cRod);
-  const fy = .09 + Math.sin(RT.time * 2.2 + x) * .015 - dip, dy = ty - fy, dz = tz - fd, L = hyp(dy, dz);
-  B.part(x, 0, z, c, s, 0, .2, fy, fd, Math.atan2(-dz, dy), L / 2, .012, L, .012, cLine);
-  B.part(x, 0, z, c, s, 0, .2, fy, fd, 0, 0, .06, .05, .06, COLS.white); B.part(x, 0, z, c, s, 0, .2, fy + .04, fd, 0, 0, .05, .04, .05, cFloatR);
+  if (hang) {                                                                 // the catch, twisting on the end of the line under the rod tip
+    const C = hang.c, len = C[5], sw = Math.sin(RT.time * 7) * .12, hy = ty - .9 - len * .5, hz = tz + sw, dy = ty - hy, dz = tz - hz, L = hyp(dy, dz);
+    B.part(x, 0, z, c, s, 0, .2, hy, hz, Math.atan2(dz, dy), L / 2, .012, L, .012, cLine);
+    const col = CATCH_C[C[0]] || (CATCH_C[C[0]] = K(C[4])), wx = x + s * hz + c * .2, wz = z + c * hz - s * .2, tw = RT.time * 5 + Math.sin(RT.time * 11) * .6, tc = Math.cos(h + tw), ts = Math.sin(h + tw);
+    if (C[0] === 'boot') { B.part(wx, 0, wz, tc, ts, 0, 0, hy - .12, 0, 0, 0, .11, .24, .1, col); B.part(wx, 0, wz, tc, ts, 0, 0, hy - .2, .08, 0, 0, .1, .08, .2, col); return; }
+    const th = C[0] === 'eel' ? .05 : C[0] === 'pamphlet' ? .01 : len * .16;
+    B.part(wx, 0, wz, tc, ts, 0, 0, hy - len * .45, 0, 0, 0, C[0] === 'pamphlet' ? .2 : th * .7, len * .9, th, col);
+    if (C[2]) B.part(wx, 0, wz, tc, ts, 0, 0, hy - len * .95, 0, 0, 0, .012, len * .18, th * 1.3, col);   // the tail
+    return;
+  }
+  const k = big ? 2.4 : 1, fy = .09 * k + Math.sin(RT.time * 2.2 + x) * .015 - dip, dy = ty - fy, dz = tz - fd, L = hyp(dy, dz);
+  B.part(x, 0, z, c, s, 0, .2, fy, fd, Math.atan2(dz, dy), L / 2, .012, L, .012, cLine);
+  B.part(x, 0, z, c, s, 0, .2, fy, fd, 0, 0, .06 * k, .05 * k, .06 * k, COLS.white); B.part(x, 0, z, c, s, 0, .2, fy + .04 * k, fd, 0, 0, .05 * k, .04 * k, .05 * k, cFloatR);
+  if (big) B.part(x, 0, z, c, s, 0, .2, fy + .14 * k, fd, 0, 0, .018, .16 * k, .018, cQuill);
 }
+// rings spreading on the water round the float
+function ripple(x, z, r, n) { for (let i = 0; i < n; i++) { const a = i / n * TAU; R.B.part(x, 0, z, Math.cos(a), Math.sin(a), 0, 0, .1, r, 0, 0, TAU * r / n * .7, .012, .035, cRipple); } }
 function drawFish() {
-  if (FISH.on) drawRod(P.x, P.z, P.h, FISH.fd, FISH.bite > 0 ? .1 : FISH.nib > 0 ? Math.abs(Math.sin(RT.time * 30)) * .03 : 0, FISH.tug, P.y);
+  if (FISH.on) {
+    const fx = P.x + Math.sin(FISH.h) * FISH.fd + Math.cos(FISH.h) * .2, fz = P.z + Math.cos(FISH.h) * FISH.fd - Math.sin(FISH.h) * .2;
+    const dip = FISH.bite > 0 ? .3 + Math.sin(RT.time * 9) * .04 : FISH.nib > 0 ? Math.abs(Math.sin(RT.time * 13)) * .08 : 0;
+    drawRod(P.x, P.z, P.h, FISH.fd, dip, FISH.tug, P.y, true, FISH.show);
+    if (!FISH.show) {
+      if (FISH.bite > 0 || FISH.nib > 0) { const sp = FISH.bite > 0 ? 1.6 : .9; for (const o of [0, .5]) { const q = (RT.time * sp + o) % 1; ripple(fx, fz, .18 + q * (FISH.bite > 0 ? 1.1 : .6), 14); } }
+      else ripple(fx, fz, .2 + ((RT.time * .4) % 1) * .35, 12);                // the float rocking gently on the current
+    }
+  }
   for (const a of ANGLERS) { const g = a.fix.a; if (g && !g.dead && g.dp < 70) drawRod(g.x, g.z, g.h, a.fd, (g.tug || 0) > .3 ? .06 : 0, g.tug || 0); }
 }
 // the fishwives of the Halle: they buy anything with fins, and tell you what they think of it
@@ -4796,12 +5098,13 @@ function resetFish() { stopFish(); const cr = G.creel; if (cr && cr.length && G.
 /* ============ ON THE RIVER ============
    The Seine was the city's busiest street: barges unloading flour, wine and hay at the ports along the quays, firewood
    floated down from the Morvan in huge rafts, washerwomen beating linen on floating wash-houses, ferrymen rowing people
-   across where there was no bridge. Boatmen hired out little flat-bottomed bachots, worked standing at the stern
-   with a single oar. Here you can hire one for the day, scull it about, fish from it, and step ashore at any quay. */
+   across where there was no bridge. The river was full of little flat-bottomed bachots, worked standing at the stern
+   with a single oar. One lies tied up at the steps of the Port Saint-Paul, free for the taking: scull it about, fish
+   from it, and step ashore at any quay. It stays where you leave it, and each morning it is back at the steps. */
 
 const BOAT = { mine: null, dock: null, shore: null, msgT: 0 }, RIVERLIFE = [];
 const cHull = K(0x54402c), cHullS = K(0x6a5238), cThwart = K(0x7a6040), cOar = K(0xa08058), cLog = K(0x6e5a40), cLogEnd = K(0xb09a72), cRoof = K(0x8a7a60), cLinen = K(0xeee8dc);
-let BPOI = null, APOI = null, HPOI = null, CITY_X0 = -400, CITY_X1 = 400;
+let BPOI = null, APOI = null, CITY_X0 = -400, CITY_X1 = 400;
 
 function boatFits(x, z, h) {               // bow, waist and stern all on open water, inside the city
   const s = Math.sin(h) * 1.7, c = Math.cos(h) * 1.7;
@@ -4809,7 +5112,7 @@ function boatFits(x, z, h) {               // bow, waist and stern all on open w
 }
 function blockedWhy(x, z) {
   if (x <= CITY_X0 || x >= CITY_X1) return 'The customs men watch the river where it leaves the city. Better turn back.';
-  for (const b of BRIDGES) if (Math.abs(x - b.x) < b.w / 2 + 3.5) return 'You cannot shoot the ' + b.name + ' in a bachot: the current under the arches would have you over.';
+  for (const b of BRIDGES.concat(z < rivZ(x) ? [PND] : [])) if (Math.abs(x - b.x) < b.w / 2 + 3.5) return 'You cannot shoot the ' + b.name + ' in a bachot: the current under the arches would have you over.';
   return null;
 }
 // where a man could step ashore from here: a free spot on a quay or the Cité within a stride or two
@@ -4821,7 +5124,7 @@ function boardBoat() {
   const B = BOAT.mine; if (!B) return;
   BOAT.shore = [P.x, P.z]; P.boat = B; B.v = 0; P.mount = 0; if (FISH.on) stopFish();
   placeOnBoat(B); CAM.yaw = B.h + Math.PI; SFX.wood();
-  if (!G.flags.boatTip) { G.flags.boatTip = 1; toast('Steer as you would walk; the current carries you downstream. Press ' + keyName('act') + ' near a quay to step ashore.', '', 'boat'); }
+  if (!G.flags.boatTip) { G.flags.boatTip = 1; deed('Took a bachot out on the Seine'); toast('Steer as you would walk; the current carries you downstream. Press ' + keyName('act') + ' near a quay to step ashore.', '', 'boat'); }
 }
 function leaveBoat(at) {
   const B = P.boat; if (!B) return; P.boat = null; P.y = 0; B.v = 0;
@@ -4868,16 +5171,21 @@ function drawBachot(x, z, h, scull) {
 function drawBoats() {
   const cx = R.cam.position.x, cz = R.cam.position.z;
   const B = BOAT.mine; if (B && d2(B.x, B.z, cx, cz) < 14400) drawBachot(B.x, B.z, B.h, P.boat === B ? Math.min(1, B.v / 1.2) : 0);
-  if (!B && BOAT.dock && d2(BOAT.dock[0], BOAT.dock[1], cx, cz) < 14400) drawBachot(BOAT.dock[0], BOAT.dock[1], BOAT.dock[2], 0);   // tied up at the steps
   for (const L of RIVERLIFE) if (d2(L.x, L.z, cx, cz) < 16900) L.draw(L);
 }
 
 /* ---- the river's own traffic ---- */
 function setRiverman(L, a, ox, oz, y) { const c = Math.cos(L.h), s = Math.sin(L.h); a.x = L.x + s * oz + c * ox; a.z = L.z + c * oz - s * ox; a.y = y; }
 function riverman(type, x, z, h, extra) { return mkCiv(type, x, z, Object.assign({ state: 'river', t: 9, fixed: true, keep: true, nohit: true, scripted: true, h }, extra || {})); }
+// rafts keep to the north side of the river, but take the south arm round the Cité (the Pont Notre-Dame closes the north one)
+function raftLane(x) {
+  const zc = rivZ(x), hw = rivHW(x), d = x - CITE.cx, u = d / (CITE.a + 4);
+  if (Math.abs(u) < 1) return zc + ((CITE.b + 1.4) * Math.sqrt(1 - u * u) + hw) / 2;
+  return d < CITE.a + 70 && d > -(CITE.a + 40) ? zc + hw * .35 : zc - hw * .35;
+}
 // a raft of firewood from the Morvan, drifting down to the wood ports with a raftsman on it poling
 function spawnRaft() {
-  const x = Math.min(P.x + rnd(60, 90), CITY_X1 - 8), z = rivZ(x) - rivHW(x) * .35;
+  const x = Math.min(P.x + rnd(60, 90), CITY_X1 - 8), z = raftLane(x);
   if (!boatFits(x, z, -Math.PI / 2) || dPl(x, z) < 40) return;
   const L = { kind: 'raft', x, z, h: -Math.PI / 2, v: .55, draw: drawRaft, t: 0 };
   L.man = riverman('artisan', x, z, L.h); RIVERLIFE.push(L);
@@ -4930,6 +5238,7 @@ function updRiver(dt) {
     if (dp > 150 || RT.mission || (L.kind === 'raft' && L.stuck > 40)) { if (L.man) L.man.dead = true; RIVERLIFE.splice(i, 1); continue; }
     if (L.kind === 'raft') {
       const nx = L.x - L.v * dt; if (boatFits(nx, L.z, L.h) && boatFits(nx - 4.5, L.z, L.h)) L.x = nx; else L.stuck = (L.stuck || 0) + dt;   // tied up at a wood port
+      const lz = raftLane(L.x - 6), nz = L.z + clamp(lz - L.z, -1.4 * dt, 1.4 * dt); if (nz !== L.z && boatFits(L.x, nz, L.h) && boatFits(L.x - 4.5, nz, L.h)) L.z = nz;   // poled over into the channel
       setRiverman(L, L.man, .5, -3.5, .3);
     } else {                                                                // the netter: every so often a cast, a spread of splashes
       setRiverman(L, L.man, 0, -1.15, .14);
@@ -4940,14 +5249,8 @@ function updRiver(dt) {
   }
 }
 
-/* ---- the boatman at the Port Saint-Paul ---- */
-function hireBoat() {
-  if (G.flags['boat' + G.day]) { talk([['The boatman', 'She is yours till sundown, my lad. Bring her back in one piece.']]); return; }
-  talk([['The boatman', 'A bachot for the day? Two sous, and you scull her yourself: stand at the stern and work the oar side to side. Mind the current, it runs to the sea.'],
-    ['The boatman', 'And keep away from the arches of the bridges. Better men than you have gone under there.', [
-      { t: 'Hire the bachot (2 sous)', sub: G.sous < 2 ? 'You have not got 2 sous.' : 'Yours until sundown.', off: G.sous < 2, fn: () => { addSous(-2, 'other'); G.flags['boat' + G.day] = 1; BOAT.mine = { x: BOAT.dock[0], z: BOAT.dock[1], h: BOAT.dock[2], v: 0 }; SFX.coin(); deed('Hired a bachot on the Seine for the day'); } },
-      { t: 'Not today' }]]]);
-}
+/* ---- the bachot at the Port Saint-Paul steps ---- */
+function mooredBoat() { const d = BOAT.dock; return { x: d[0], z: d[1], h: d[2], v: 0 }; }
 function setupBoat() {
   // the stretch of river inside the customs wall
   let a = null, b = null; for (let x = -600; x <= 600; x += 2) { if (insideWalls(x, rivZ(x))) { if (a === null) a = x; b = x; } }
@@ -4956,10 +5259,10 @@ function setupBoat() {
   let dx = q[0] + Math.sin(w[0]) * (w[1] + 1.4), dz = q[1] + Math.cos(w[0]) * (w[1] + 1.4);
   const roomy = (x, z) => boatFits(x, z, -Math.PI / 2) && boatFits(x - 3, z, -Math.PI / 2) && boatFits(x + 3, z, -Math.PI / 2);
   for (let k = 0; k < 30 && !roomy(dx, dz); k++) { dx += Math.sin(w[0]) * .5; dz += Math.cos(w[0]) * .5; }
-  BOAT.dock = [dx, dz, -Math.PI / 2, q[0], q[1]];
-  fixture(q[0], q[1], w[0] + Math.PI, () => mkCiv('artisan', q[0], q[1], { state: 'idle', t: 9, name: 'The boatman' }), () => { const h = hour(); return h > 5 && h < 20.5; });
-  HPOI = poi({ x: q[0], z: q[1], r: 2.4, mk: 'shop', map: 'Boats for hire', label: () => RT.mission || P.boat ? null : G.flags['boat' + G.day] ? 'Talk to the boatman' : 'Hire a bachot — 2 sous for the day', use: hireBoat });
-  BPOI = poi({ x: 1e6, z: 1e6, r: 5.4, label: () => !RT.mission && !P.boat && !P.mount && BOAT.mine ? 'Get into the bachot' : null, use: boardBoat });   // from the quay steps
+  BOAT.dock = [dx, dz, -Math.PI / 2, q[0], q[1]]; BOAT.mine = mooredBoat();
+  // from the quay steps; a marker over her wherever she was left, so she can be found again
+  BPOI = poi({ x: 1e6, z: 1e6, r: 5.4, h: 2.4, mk: 'shop', map: 'A bachot, free to take', show: () => BPOI.x < 1e5,
+    label: () => RT.mission || P.boat || P.mount || P.drive ? null : G.flags.boatTip ? 'Get into the bachot' : 'Take the bachot out on the river (free)', use: boardBoat });
   APOI = poi({ x: 1e6, z: 1e6, r: 1, label: () => P.boat && !FISH.on && APOI.at ? 'Step ashore' : null, use: () => leaveBoat(APOI.at) });
   setupWashBoat();
 }
@@ -4974,7 +5277,7 @@ function updBoat(dt) {
   updRiver(dt);
 }
 function resetBoat() {                       // a new day: the bachot is back at the steps, the drifting traffic gone (the wash-house stays moored)
-  if (P.boat) { P.boat = null; P.y = 0; } BOAT.mine = null;
+  if (P.boat) { P.boat = null; P.y = 0; } if (BOAT.dock) BOAT.mine = mooredBoat();
   for (let i = RIVERLIFE.length - 1; i >= 0; i--) { const L = RIVERLIFE[i]; if (L.fixed) continue; if (L.man) L.man.dead = true; RIVERLIFE.splice(i, 1); }
 }
 /* ============ SAVE CODES AND SECRET CODES ============
@@ -4993,7 +5296,7 @@ async function squeeze(b, inflate) {
 function checkOf(s) { let h = 7; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 1296; return h.toString(36).padStart(2, '0'); }
 async function makeCode() {
   const g = JSON.parse(JSON.stringify(G)), sh = P.boat && BOAT.shore;
-  g.x = sh ? sh[0] : P.x; g.z = sh ? sh[1] : P.z; if (RT.attic) { g.x = LOC.spawn[0]; g.z = LOC.spawn[1]; } g.h = P.h; g.hp = P.hp;
+  g.x = sh ? sh[0] : P.x; g.z = sh ? sh[1] : P.z; if (RT.attic) { g.x = LOC.spawn[0]; g.z = LOC.spawn[1]; } if (RT.nave) { const p = ndW(-2.4, 0); g.x = p[0]; g.z = p[1]; } g.h = P.h; g.hp = P.hp;
   let b = new TextEncoder().encode(JSON.stringify(g)), ver = 'A';
   if (window.CompressionStream) { try { b = await squeeze(b); ver = 'B'; } catch (e) { b = new TextEncoder().encode(JSON.stringify(g)); } }
   const body = b64(scramble(b));
@@ -5144,7 +5447,7 @@ function updWayfind(dt) {
   WAY.dir = Math.atan2(ax - P.x, az - P.z);
 }
 function drawWayfind() {
-  if (WAY.dir === null || RT.mode !== 'play' || P.down > 0 || RT.attic) return;
+  if (WAY.dir === null || RT.mode !== 'play' || P.down > 0 || RT.attic || RT.nave) return;
   WAY.cur = WAY.cur === undefined ? WAY.dir : WAY.cur + clamp(angDiff(WAY.cur, WAY.dir), -.15, .15);
   const h = WAY.cur, c = Math.cos(h), s = Math.sin(h), r = 2.4 + Math.sin(RT.time * 3) * .1, x = P.x + s * r, z = P.z + c * r, y = (P.y || 0) + .12;
   const col = G.target ? cWayBlue : cWayGold;                          // gold for the story, blue for a place you picked
@@ -5407,6 +5710,461 @@ function drawHome() {
   drawAttic();
   const H = HALLE; if (!H) return; const n = Math.max(0, H.piled - H.taken);
   for (let i = 0; i < n; i++) R.B.part(H.pile[0] + ((i % 3) - 1) * .62, .18 + Math.floor(i / 3) * .34, H.pile[1] + (i % 2) * .1, 1, 0, 0, 0, 0, 0, 0, 0, .58, .36, .44, COLS.canvas, .85 + (i % 3) * .06);
+}
+/* ============ ERRANDS FOR THE STREET ============
+   Two small scenes that win the street's trust (Aura):
+   - The recruiting sergeant (July 10-12). Recruiters, racoleurs or "crimps", worked the Quai de la Ferraille by the
+     Pont-Neuf with wine, a drum and promises. A man who took the King's coin, drunk or sober, was bound to serve eight years.
+   - Stones for the barricade (July 13). That day Paris barricaded itself: men tore up the paving, piled carts and casks
+     across the streets, and carried stones up to the top floors to drop on any cavalry that came. */
+
+const cEarth = K(0x5c4a36), cPave = K(0x8e887c), cTable = K(0x7a5a3a), cJug = K(0x8a5a3a), cDrum = K(0x2a4aa8), cDrumR = K(0xe8e0cc);
+const RECRUIT = { x: -22, z: 103.4, sgt: null, boy: null }, STONES = { from: [207.4, 21], to: [196.8, 16.2], man: [197.8, 21.4] };
+
+function recruitHere() { const h = hour(); return G.day <= 2 && h >= 9 && h < 20; }
+function setupErrands() {
+  const q = NAV.nearestFree(RECRUIT.x, RECRUIT.z) || [RECRUIT.x, RECRUIT.z]; RECRUIT.x = q[0]; RECRUIT.z = q[1];
+  // after the scene they stay put until you are out of sight, then they are gone for good
+  const when = f => recruitHere() && (!G.done.recruit || (f.a && f.a.dp < 70));
+  const sg = fixture(q[0] - .9, q[1], Math.PI / 2, () => mkNpc('A recruiting sergeant', q[0] - .9, q[1], Math.PI / 2, sergeantOutfit()), () => when(sg));
+  const by = fixture(q[0] + .9, q[1], -Math.PI / 2, () => mkNpc('An apprentice', q[0] + .9, q[1], -Math.PI / 2, Object.assign(outfit('artisan'), { scale: .93, hat: 0 })), () => when(by));
+  RECRUIT.sgt = sg; RECRUIT.boy = by;
+  poi({ x: q[0], z: q[1] - 1.4, r: 2.8, h: 3, mk: 'gig', map: 'A recruiting sergeant at work', show: () => sideSt('recruit') === 'open',
+    label: () => RT.mission || sideSt('recruit') !== 'open' ? null : 'Step in between the sergeant and the boy', use: recruitScene });
+  const m = STONES.man;
+  fixture(m[0], m[1], -Math.PI / 2, () => mkNpc('A man of the district', m[0], m[1], -Math.PI / 2, outfit('militia')), () => G.day === 3 && hour() > 6 && hour() < 22);
+  poi({ x: m[0], z: m[1], r: 2.6, mk: 'gig', map: 'Stones for the barricade', show: () => sideSt('stones') === 'open',
+    label: () => RT.mission || sideSt('stones') !== 'open' ? null : 'Ask the man at the barricade what he needs', use: stonesMission });
+}
+function sergeantOutfit() { return Object.assign(outfit('garde'), { top: K(0xe6dfcf), legs: K(0xe6dfcf), waist: K(0x24408e), prop: 0, scarf: null, belt: 1 }); }   // the King's white coat, blue facings
+
+/* ---- the recruiting sergeant ---- */
+function recruitScene() {
+  const sg = RECRUIT.sgt.a, strong = G.aura >= 12 || !!G.cock;
+  if (sg) say(sg, 'Drink up, my lad!');
+  talk([
+    ['A recruiting sergeant', 'Another cup for my friend here! A soldier of the King eats meat twice a week, wears good shoes, and the girls all look at him. Take the King’s écu, my lad, and you are one of us.'],
+    ['An apprentice', '…Meat twice a week…'],
+    ['', 'The boy is very drunk, and his hand is creeping toward the coin on the drum. This is a racoleur, a crimp: recruiting sergeants worked this quay, the Quai de la Ferraille, with wine and promises. Once a man took the King’s coin he was bound to serve eight years.', [
+      { t: 'Tell the boy what eight years in the ranks means', sub: strong ? 'The street knows you. He will listen.' : 'He does not know you yet (Aura 12 helps).', fn: () => recruitTalk(strong) },
+      { t: 'Pay for the wine he has drunk (3 sous)', sub: G.sous < 3 ? 'You have not got 3 sous.' : 'The sergeant will let him go for that.', off: G.sous < 3, fn: recruitPay },
+      { t: 'Shout to the quay: a crimp at work!', sub: 'The quay will run him off. The Watch may remember your face.', fn: recruitShout },
+      { t: 'Leave them to it' }]]]);
+}
+function recruitDone(aura, why, text) { G.done.recruit = 1; passTime(15); addAura(aura, why); deed(text); UI.dirty = true; const b = RECRUIT.boy.a; if (b) say(b, 'I am going home. Thank you, citizen.'); save(); }
+function recruitTalk(strong) {
+  if (!strong) {
+    talk([['An apprentice', 'Who asked you? …The sergeant is my friend. He bought me wine.'], ['A recruiting sergeant', 'You heard him, joiner. Mind your own business.'], ['', 'He does not know you. Win the street over first, or try another way.']]);
+    return;
+  }
+  talk([['You', 'Eight years, friend. Eight years of drill and the stick, sent wherever they please, and your master will not keep your place at the bench.'],
+    ['An apprentice', 'Eight years? …My mother would kill me. (He pushes the coin back across the drum.) No. No, thank you, sergeant.'],
+    ['A recruiting sergeant', 'Bah! Paris is full of fools. I will have another before supper.']],
+  () => recruitDone(4, 'you talked a drunk boy out of eight years in the army', 'Talked a drunk apprentice out of the recruiting sergeant’s coin'));
+}
+function recruitPay() {
+  addSous(-3, 'other'); SFX.coin();
+  talk([['A recruiting sergeant', 'Three sous for the wine, and the boy goes home to his mother? …Bah. Take him. He would have made a poor soldier anyway.'], ['An apprentice', 'You paid for me? I will pay you back, I swear it. On my mother.']],
+    () => recruitDone(3, 'you bought a boy out of a crimp’s clutches', 'Paid off a recruiting sergeant to let a drunk apprentice go'));
+}
+function recruitShout() {
+  const sg = RECRUIT.sgt.a, jeer = spawnCrowd(6, RECRUIT.x, RECRUIT.z - 1, 5, sg ? { fx: sg.x, fz: sg.z } : {}); jeer.forEach(j => { j.cheer = true; j.ttl = 25; }); SFX.cheer(.8);
+  if (sg) say(sg, 'Rabble! You have not heard the last of this!');
+  RT.lastCrime = 'jeer'; addHeat(1, 1); setTimeout(() => endCrowd(jeer), 7000);
+  recruitDone(5, 'the quay ran a crimp off', 'Called the whole quay down on a recruiting sergeant');
+}
+
+/* ---- stones for the barricade ---- */
+function stonesMission() {
+  startMission({ id: 'stones', title: 'Stones for the Barricade', steps: [
+    ST_.say([['A man of the district', 'The dragoons will not ride through here tonight. Every paving stone we pull up is one less under their horses and one more on the barricade. There is a patch torn up at the corner: bring the stones here.'],
+      ['', 'On the 13th Paris barricaded itself. Men tore up the paving, piled carts and casks across the streets, and carried stones up to the top floors to drop on any cavalry that came.']]),
+    ST_.carry('Carry paving stones to the barricade', STONES.from, STONES.to, 4, 'stone', { spd: 4.1, onDrop: () => { G.gigs.pile = (G.gigs.pile || 0) + 1; } })
+  ], onDone: () => {
+    gigDone('stones', 0, 'street', 30, 0); G.flags.stonesDone = 1; addAura(5, 'you helped build the barricade'); deed('Carried paving stones to the barricade in the Faubourg');
+    talk([['A man of the district', 'Good man. Let them come now.']]);
+  } });
+}
+
+/* ---- drawing: the sergeant's drum and jug; the torn-up paving and the stones you have added ---- */
+function drawErrands() {
+  const B = R.B;
+  if (recruitHere() && RECRUIT.sgt.a && dPl(RECRUIT.x, RECRUIT.z) < 70) {
+    const x = RECRUIT.x, z = RECRUIT.z;
+    R.Cy.w(x, .32, z, 0, 0, .62, .6, .62, cDrum); R.Cy.w(x, .63, z, 0, 0, .66, .05, .66, cDrumR); R.Cy.w(x, .03, z, 0, 0, .66, .05, .66, cDrumR);
+    R.Cy.w(x + .14, .76, z + .08, 0, 0, .12, .2, .12, cJug); B.w(x - .14, .67, z - .06, .4, 0, .07, .02, .07, COLS.gold);   // a jug of wine, and the King's coin
+  }
+  if (G.day >= 3 && dPl(STONES.from[0], STONES.from[1]) < 80) {
+    const [x, z] = STONES.from; B.w(x, .02, z, .2, 0, 2.8, .04, 1.8, cEarth);
+    for (let i = 0; i < 6; i++) B.w(x - 1 + (i % 3) * .9, .1, z - .4 + (i / 3 | 0) * .8, i * .7, 0, .34, .18, .28, cPave);
+    const n = G.day === 3 ? G.gigs.pile || 0 : G.flags.stonesDone ? 4 : 0, [tx, tz] = STONES.to;
+    for (let i = 0; i < n; i++) B.w(tx - .5 + (i % 2) * .5, .1 + (i / 2 | 0) * .2, tz - .6, i * .5, 0, .34, .18, .28, cPave);
+  }
+}
+/* ============ NOTRE-DAME: THE NAVE, THE ABBÉ VALLÉE, THE POOR AT THE DOOR ============
+   The inside of the cathedral as it stood in 1789, a set built well outside the city like the attic: the nave with its
+   chairs, the flags won in Louis XIV's wars hanging from the triforium, the organ over the west door, the choir remade in
+   marble for the Vow of Louis XIII. In it, the Abbé Vallée, an invented character: one of the poor chaplains who said
+   Mass at the side altars for a few sous, modelled on the patriot priests of 1789 such as the Abbé Claude Fauchet. He has
+   errands for the cause, bread for the poor at the door, and, on the evening of the 14th, the wounded of the Bastille. */
+
+const NV = { x: -236, z: -660 };                          // the set stands well outside the city, out of sight
+const NAVE = { group: null, mats: {}, folk: [], flames: [], abbe: null, apoi: null, candles: 0, poor: [], wounded: [] };
+const NV_PIERS = [3.5, 7, 10.5, 14, 17.5, 21, 24, 29, 32, 35], NV_CH = [5.2, 17.8];   // pier stations; the rows of chairs
+const nvAt = (x, z) => [NV.x + x, NV.z + z];
+const ABBE = 'The Abbé Vallée';
+
+function buildNave() {
+  const g = new THREE.Group(); g.position.set(NV.x, 0, NV.z); g.visible = false;
+  const M = NAVE.mats, mat = hex => M[hex] || (M[hex] = new THREE.MeshLambertMaterial({ color: hex, side: THREE.DoubleSide }));
+  const add = (geo, m, x, y, z, ry) => { const o = new THREE.Mesh(geo, typeof m === 'number' ? mat(m) : m); o.position.set(x, y, z); if (ry) o.rotation.y = ry; g.add(o); return o; };
+  const box = (w, h, d, x, y, z, hex, ry) => add(new THREE.BoxGeometry(w, h, d), hex, x, y, z, ry);
+  const quad = (pts, m) => {                                // four corners, two triangles, lit both sides
+    const geo = new THREE.BufferGeometry(), p = pts.flat(); geo.setAttribute('position', new THREE.Float32BufferAttribute([...p.slice(0, 9), ...p.slice(0, 3), ...p.slice(6, 12)], 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1], 2)); geo.computeVertexNormals(); return add(geo, m, 0, 0, 0);
+  };
+  const STONE = 0xc9bc9c, STONED = 0xa99c80, VAULT = 0xb3a98f, RIB = 0x9a8f78, WOOD = 0x4a3424, GOLD = 0xc99a2a, MARBLE = 0xeee8dc;
+  // stained glass: a lancet of small medallions on a dark leaded ground, a pointed top; and a rose
+  const glassMat = (cols, seed) => new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, alphaTest: .5, map: canvasTex(48, 160, (c, w, h) => {
+    const r = mulberry32(seed); c.fillStyle = '#1a1820'; c.beginPath(); c.moveTo(0, h); c.lineTo(0, 40); c.quadraticCurveTo(0, 6, w / 2, 0); c.quadraticCurveTo(w, 6, w, 40); c.lineTo(w, h); c.closePath(); c.fill();
+    c.save(); c.clip();
+    for (let y = 4; y < h; y += 12) for (let x = 3; x < w; x += 11) { c.fillStyle = cols[Math.floor(r() * cols.length)]; c.fillRect(x, y, 9, 10); }
+    for (let k = 0; k < 3; k++) { c.fillStyle = cols[k % cols.length]; c.beginPath(); c.arc(w / 2, 34 + k * 44, 12, 0, TAU); c.fill(); c.strokeStyle = '#d8c070'; c.lineWidth = 2; c.stroke(); }
+    c.restore(); }) });
+  const roseMat = (ca, cb, seed) => new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, alphaTest: .5, map: canvasTex(256, 256, (c) => {
+    const r = mulberry32(seed); c.translate(128, 128); c.fillStyle = '#1a1820'; c.beginPath(); c.arc(0, 0, 126, 0, TAU); c.fill();
+    for (const [rad, n, sz] of [[104, 24, 15], [74, 24, 13], [46, 12, 13]]) for (let i = 0; i < n; i++) { const t = i / n * TAU; c.fillStyle = (i + n) % 3 ? ca : cb; c.beginPath(); c.arc(Math.cos(t) * rad, Math.sin(t) * rad, sz, 0, TAU); c.fill(); if (r() < .5) { c.fillStyle = '#d8b050'; c.beginPath(); c.arc(Math.cos(t) * rad, Math.sin(t) * rad, 3, 0, TAU); c.fill(); } }
+    c.fillStyle = cb; c.beginPath(); c.arc(0, 0, 22, 0, TAU); c.fill(); c.strokeStyle = '#cbbb98'; c.lineWidth = 5; for (let i = 0; i < 12; i++) { const t = i / 12 * TAU; c.beginPath(); c.moveTo(Math.cos(t) * 24, Math.sin(t) * 24); c.lineTo(Math.cos(t) * 122, Math.sin(t) * 122); c.stroke(); }
+    c.lineWidth = 7; c.beginPath(); c.arc(0, 0, 123, 0, TAU); c.stroke(); }) });
+  const BLUE = ['#2a3c9a', '#3450b8', '#20306e', '#a02232', '#c8a030', '#2a6a4a'], RUBY = ['#a02232', '#c03040', '#2a3c9a', '#c8a030', '#6a2a7a'];
+  const gA = glassMat(BLUE, 3), gB = glassMat(RUBY, 7), gC = glassMat(['#3450b8', '#6a2a7a', '#20306e', '#c8a030'], 11);
+  const lancet = (x, y, z, w, h, ry, m) => add(new THREE.PlaneGeometry(w, h), m, x, y, z, ry);
+
+  // the floor: stone slabs, and black and white marble in the choir
+  const slab = canvasTex(128, 128, (c) => { const r = mulberry32(17); for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) { const v = 150 + Math.floor(r() * 26); c.fillStyle = 'rgb(' + (v + 10) + ',' + (v + 4) + ',' + (v - 10) + ')'; c.fillRect(i * 32 + 1, j * 32 + 1, 30, 30); } }, true);
+  slab.repeat.set(12, 7);
+  const fl = add(new THREE.PlaneGeometry(48, 28), new THREE.MeshLambertMaterial({ map: slab, color: 0x9a9284 }), 21, 0, 0); fl.rotation.x = -Math.PI / 2;
+  const chk = canvasTex(64, 64, (c) => { for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) { c.fillStyle = (i + j) % 2 ? '#2a2624' : '#e8e2d4'; c.fillRect(i * 32, j * 32, 32, 32); } }, true);
+  chk.repeat.set(7, 4); const cf = add(new THREE.PlaneGeometry(13, 8.4), new THREE.MeshLambertMaterial({ map: chk }), 35.5, .012, 0); cf.rotation.x = -Math.PI / 2;
+  // the arcades: an upper wall on each side resting on the piers, its lower edge cut in pointed arches
+  const arcade = (x0, x1, piers) => {
+    const s = new THREE.Shape(), sp = 5.3; s.moveTo(x0, 15); s.lineTo(x0, sp);
+    for (let i = 0; i < piers.length - 1; i++) {
+      const a = piers[i] + (i === 0 && piers[0] <= x0 ? .3 : .55), b = piers[i + 1] - .55, w = b - a;
+      s.lineTo(a, sp); s.absarc(b, sp, w, Math.PI, Math.PI * 2 / 3, true); s.absarc(a, sp, w, Math.PI / 3, 0, true); s.lineTo(b, sp);
+    }
+    s.lineTo(x1, sp); s.lineTo(x1, 15); s.lineTo(x0, 15);
+    const geo = new THREE.ExtrudeGeometry(s, { depth: .6, bevelEnabled: false, curveSegments: 5 });
+    for (const sd of [-1, 1]) add(geo, STONE, 0, 0, sd * 4.6 - .3);
+  };
+  arcade(0, 24.55, [0, 3.5, 7, 10.5, 14, 17.5, 21, 24]); arcade(28.45, 38, [29, 32, 35, 38]);
+  // piers with their capitals (the crossing piers are stouter)
+  for (const px of NV_PIERS) for (const sd of [-1, 1]) {
+    const big = px === 24 || px === 29, r = big ? .78 : .55;
+    add(new THREE.CylinderGeometry(r, r, 5.3, 10), STONE, px, 2.65, sd * 4.6); box(r * 2 + .3, .35, r * 2 + .3, px, 5.2, sd * 4.6, STONED); box(r * 2 + .2, .3, r * 2 + .2, px, .15, sd * 4.6, STONED);
+    if (big) box(.5, 9.8, .5, px, 10, sd * 4.6 + (sd > 0 ? -.6 : .6), STONE);                    // the shafts that carry the crossing arches up into the vault
+  }
+  // the walls: the west front, the aisles, the transept with its roses, the apse
+  box(.4, 17.6, 17.6, -.2, 8.8, 0, STONE);
+  for (const sd of [-1, 1]) {
+    box(24.2, 7.8, .4, 12, 3.9, sd * 8.8, STONE); box(9.4, 7.8, .4, 33.5, 3.9, sd * 8.8, STONE); box(.4, 7.8, 4.4, 38.2, 3.9, sd * 6.6, STONE);
+    box(24.4, .25, 4.6, 12, 7.9, sd * 6.6, VAULT); box(9.2, .25, 4.6, 33.6, 7.9, sd * 6.6, VAULT);                              // aisle ceilings
+    for (const xx of [23.8, 29.2]) { box(.4, 15, 3.6, xx, 7.5, sd * 10.4, STONE); box(.4, 7.2, 4.6, xx, 11.4, sd * 6.6, STONE); }
+    box(5.8, 17.6, .4, 26.5, 8.8, sd * 12.2, STONE);
+    add(new THREE.CircleGeometry(2.4, 24), roseMat(sd < 0 ? '#3a3a9e' : '#b02a3a', sd < 0 ? '#6a3a8e' : '#2a3c9a', sd < 0 ? 5 : 9), 26.5, 10.6, sd * 11.97, 0);
+    for (let k = 0; k < 4; k++) lancet(24.9 + k * 1.2, 6.9, sd * 11.97, .8, 2.6, 0, k % 2 ? gA : gC);                                  // the row of lancets under each rose
+    for (const wx of [1.75, 5.25, 8.75, 12.25, 15.75, 19.25, 22.6, 30.5, 33.5, 36.6]) {
+      lancet(wx, 4.2, sd * 8.58, 1.3, 4.2, 0, wx > 29 ? gB : gA);                                                                     // aisle windows
+      lancet(wx, 12.3, sd * 4.28, 1.4, 3.6, 0, wx > 29 ? gC : gB);                                                                    // clerestory
+    }
+  }
+  add(new THREE.CircleGeometry(2.3, 24), roseMat('#2a3c9a', '#a02232', 13), .03, 12.9, 0, Math.PI / 2);                               // the west rose, half hidden by the organ
+  // the apse, with tall windows over the altar, and its half-dome
+  add(new THREE.CylinderGeometry(4.6, 4.6, 15, 18, 1, true, 0, Math.PI), STONE, 38, 7.5, 0);
+  add(new THREE.CylinderGeometry(0, 4.6, 2.6, 18, 1, true, 0, Math.PI), VAULT, 38, 16.3, 0);
+  for (let i = 0; i < 5; i++) { const f = (i - 2) * .52; lancet(38 + Math.cos(f) * 4.5, 11.4, Math.sin(f) * 4.5, 1.2, 4.4, Math.PI / 2 - f + Math.PI, i % 2 ? gA : gB); }
+  // the vaults: a pointed vault down the nave and choir, crossed by the transept's, with ribs
+  for (const sd of [-1, 1]) {
+    quad([[0, 15, sd * 4.3], [38, 15, sd * 4.3], [38, 17.6, 0], [0, 17.6, 0]], VAULT);
+    quad([[23.6, 15, -12], [23.6, 15, 12], [26.5, 17.6, 12], [26.5, 17.6, -12]], VAULT); quad([[29.4, 15, -12], [29.4, 15, 12], [26.5, 17.6, 12], [26.5, 17.6, -12]], VAULT);
+  }
+  const ribL = hyp(4.3, 2.6), ribA = Math.atan2(2.6, 4.3);
+  for (const px of [0, 3.5, 7, 10.5, 14, 17.5, 21, 24, 29, 32, 35]) for (const sd of [-1, 1]) { const r = box(.22, .22, ribL, px, 16.3 - .12, sd * 2.15, RIB); r.rotation.x = sd * ribA; }
+  for (let i = 0; i < 10; i++) { const x0 = [0, 3.5, 7, 10.5, 14, 17.5, 21, 29, 32, 35][i], x1 = [3.5, 7, 10.5, 14, 17.5, 21, 24, 32, 35, 38][i], len = hyp(x1 - x0, 8.6);
+    for (const sd of [-1, 1]) { const r = box(.16, .16, len, (x0 + x1) / 2, 16.1, 0, RIB); r.rotation.y = Math.atan2(x1 - x0, sd * 8.6); } }
+  // the organ over the west door, on its tribune, and the door itself open on the daylight
+  box(2.4, .6, 9, 1.2, 5.6, 0, WOOD); for (const sd of [-1, 1]) add(new THREE.CylinderGeometry(.22, .22, 5.3, 8), STONED, 2.1, 2.65, sd * 3);
+  box(1.3, 5.4, 7.4, .7, 8.6, 0, 0x3a2818); box(1.5, .4, 7.8, .75, 11.5, 0, GOLD);
+  for (let i = 0; i < 11; i++) { const h = 2.4 + Math.abs(5 - i) * .3; add(new THREE.CylinderGeometry(.13, .13, h, 8), 0xb8bcc4, 1.42, 6.3 + h / 2, -3 + i * .6); }
+  NAVE.door = lancet(.05, 2.3, 0, 2.4, 4.6, Math.PI / 2, new THREE.MeshBasicMaterial({ color: 0xfff2d0, side: THREE.DoubleSide }));
+  // the choir: its stone enclosure with painted reliefs, the canons' stalls, a grille, the steps up to the high altar
+  for (const sd of [-1, 1]) {
+    for (const [a, b] of [[29.8, 31.45], [32.55, 34.45], [35.55, 37.6]]) { box(b - a, 2.6, .5, (a + b) / 2, 1.3, sd * 4.6, STONE); box(b - a - .3, .8, .52, (a + b) / 2, 1.6, sd * 4.6, [0x2a4a8e, 0x8e2a3a, 0x8a6a2a][Math.round(a) % 3]); }
+    box(5.2, 1.2, 1.1, 32.2, .6, sd * 3.75, WOOD); box(5.2, 1.6, .15, 32.2, 1.6, sd * 4.25, WOOD);
+    for (let k = 0; k < 6; k++) box(.05, 2.2, .05, 29, 1.1, sd * (1.2 + k * .6), GOLD);
+    box(.06, .06, 3.3, 29, 2.2, sd * 2.75, GOLD);
+  }
+  box(3.2, .18, 4, 35.6, .09, 0, MARBLE); box(2.6, .18, 3.4, 35.8, .27, 0, MARBLE);
+  box(1.1, 1.05, 2.8, 36.1, .88, 0, MARBLE); box(1.2, .1, 2.9, 36.1, 1.45, 0, GOLD);
+  box(.08, .9, .08, 36.2, 1.95, 0, GOLD); box(.08, .08, .45, 36.2, 2.15, 0, GOLD);
+  for (let i = 0; i < 6; i++) { const z = -1.25 + i * .5 + (i > 2 ? .0 : 0); if (Math.abs(z) < .2) continue; box(.07, .5, .07, 36.35, 1.75, z, GOLD); box(.05, .25, .05, 36.35, 2.12, z, MARBLE); NAVE.flames.push(box(.05, .09, .05, 36.35, 2.3, z, new THREE.MeshBasicMaterial({ color: 0xffc860 }))); }
+  // behind the altar the Virgin holds her dead son; Louis XIII and Louis XIV kneel offering their crowns; a gilt glory overhead
+  box(1.4, 1.2, 2.2, 37.8, .6, 0, MARBLE); add(new THREE.ConeGeometry(.9, 1.9, 8), MARBLE, 37.8, 2.15, 0); add(new THREE.SphereGeometry(.24, 8, 6), MARBLE, 37.8, 3.3, 0); box(.5, .3, 1.6, 37.5, 1.5, 0, MARBLE);
+  const glory = add(new THREE.CircleGeometry(2.2, 20), new THREE.MeshBasicMaterial({ color: 0xd8b040, side: THREE.DoubleSide, map: canvasTex(128, 128, (c) => { c.translate(64, 64); c.fillStyle = '#000'; c.fillRect(-64, -64, 128, 128); for (let i = 0; i < 28; i++) { const t = i / 28 * TAU; c.strokeStyle = i % 2 ? '#fff3b0' : '#d8a830'; c.lineWidth = i % 2 ? 2 : 4; c.beginPath(); c.moveTo(Math.cos(t) * 12, Math.sin(t) * 12); c.lineTo(Math.cos(t) * 62, Math.sin(t) * 62); c.stroke(); } c.fillStyle = '#fff6c8'; c.beginPath(); c.arc(0, 0, 13, 0, TAU); c.fill(); }), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }), 42.4, 5.6, 0, -Math.PI / 2);
+  glory.renderOrder = 2;
+  for (const sd of [-1, 1]) { box(.7, .7, .7, 36.9, .35, sd * 2.5, MARBLE); add(new THREE.ConeGeometry(.36, 1.1, 8), MARBLE, 36.9, 1.2, sd * 2.5); add(new THREE.SphereGeometry(.17, 8, 6), MARBLE, 36.9, 1.88, sd * 2.5); box(.2, .14, .2, 36.65, 1.5, sd * 2.3, GOLD); }
+  // the pulpit, on a pier of the nave
+  add(new THREE.CylinderGeometry(.75, .6, 1.2, 6), WOOD, 14, 2.6, -3.75); add(new THREE.CylinderGeometry(.1, .1, 2, 6), WOOD, 14, 1, -3.75); add(new THREE.CylinderGeometry(1.0, 1.0, .18, 6), WOOD, 14, 5.4, -3.75); add(new THREE.ConeGeometry(.4, .6, 6), GOLD, 14, 5.8, -3.75);
+  { const st = box(.7, .12, 2.6, 13.2, 1.6, -2.75, WOOD); st.rotation.x = -.6; }
+  // the Virgin's altar against a crossing pier, with its rack of candles
+  box(1.6, 1.0, .7, 28.2, .5, 5.5, MARBLE); add(new THREE.ConeGeometry(.42, 1.6, 8), 0x8aa0c8, 28.2, 2.0, 5.3); add(new THREE.SphereGeometry(.17, 8, 6), MARBLE, 28.2, 2.95, 5.3);
+  box(1.6, .06, .5, 28.2, 1.05, 4.4, 0x2a2622); box(.06, 1.0, .06, 27.5, .5, 4.4, 0x2a2622); box(.06, 1.0, .06, 28.9, .5, 4.4, 0x2a2622);
+  NAVE.votive = []; for (let i = 0; i < 14; i++) { const f = box(.04, .08, .04, 27.5 + (i % 7) * .23, 1.16, 4.3 + Math.floor(i / 7) * .2, new THREE.MeshBasicMaterial({ color: 0xffc860 })); NAVE.votive.push(f); NAVE.flames.push(f); }
+  // rows of rush-seated chairs: the chair-woman rents them out by the hour
+  { const seat = new THREE.BoxGeometry(.42, .06, .42), back = new THREE.BoxGeometry(.42, .5, .05), legs = new THREE.BoxGeometry(.38, .42, .38);
+    const pos = []; for (let x = NV_CH[0] + .3; x < NV_CH[1]; x += 1.05) for (const z of [1.3, 1.85, 2.4, 2.95, 3.5]) for (const sd of [-1, 1]) pos.push([x, sd * z]);
+    const im = (geo, hex, y, dx) => { const m = new THREE.InstancedMesh(geo, mat(hex), pos.length), o = new THREE.Object3D(); pos.forEach((p, i) => { o.position.set(p[0] + dx, y, p[1]); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.instanceMatrix.needsUpdate = true; g.add(m); };
+    im(seat, 0xb09048, .45, 0); im(back, 0x6a4a2a, .74, -.2); im(legs, 0x4a3424, .21, 0); }
+  box(.42, .06, .42, 27.3, .45, 3.35, 0xb09048); box(.42, .5, .05, 27.3, .74, 3.15, 0x6a4a2a); box(.38, .42, .38, 27.3, .21, 3.35, 0x4a3424);   // one chair pulled up to the Virgin's altar
+  // the flags taken from the enemies of Louis XIV, faded, hanging from the triforium
+  const flagTex = k => canvasTex(64, 96, (c, w, h) => {
+    const r = mulberry32(31 + k); c.beginPath(); c.moveTo(0, 0); c.lineTo(w, 0); for (let x = w; x >= 0; x -= 8) c.lineTo(x, h - 4 - r() * 22); c.closePath(); c.save(); c.clip();
+    if (k === 0) { c.fillStyle = '#e8e0c8'; c.fillRect(0, 0, w, h); c.strokeStyle = '#a02a2a'; c.lineWidth = 9; c.beginPath(); c.moveTo(0, 0); c.lineTo(w, h); c.moveTo(w, 0); c.lineTo(0, h); c.stroke(); }
+    else if (k === 1) { c.fillStyle = '#d8b040'; c.fillRect(0, 0, w, h); c.fillStyle = '#2a2420'; c.beginPath(); c.ellipse(w / 2, h / 2 - 6, 14, 20, 0, 0, TAU); c.fill(); c.fillRect(w / 2 - 22, h / 2 - 14, 44, 8); }
+    else if (k === 2) { ['#d8782a', '#ece4d0', '#2a3c8e'].forEach((col, i) => { c.fillStyle = col; c.fillRect(0, i * h / 3, w, h / 3 + 1); }); }
+    else { c.fillStyle = '#a02a32'; c.fillRect(0, 0, w, h); c.fillStyle = '#ece4d0'; c.fillRect(w / 2 - 6, 0, 12, h); c.fillRect(0, h / 2 - 16, w, 12); }
+    c.restore(); });
+  const flags = [0, 1, 2, 3].map(k => new THREE.MeshLambertMaterial({ map: flagTex(k), side: THREE.DoubleSide, alphaTest: .5, color: 0xc8c0b0 }));
+  for (let i = 0; i < 6; i++) for (const sd of [-1, 1]) { lancet(1.75 + i * 3.5, 9.4, sd * 4.22, 1.3, 2.2, 0, flags[(i + (sd > 0 ? 2 : 0)) % 4]); box(1.5, .05, .05, 1.75 + i * 3.5, 10.55, sd * 4.18, GOLD); }
+  // two great paintings, the "Mays" the goldsmiths' guild gave each May, on the aisle walls
+  const mayTex = s => canvasTex(96, 128, (c, w, h) => { const r = mulberry32(s); c.fillStyle = '#2a2018'; c.fillRect(0, 0, w, h); for (let i = 0; i < 9; i++) { c.fillStyle = ['#8a5a3a', '#c8a070', '#5a3a2a', '#a03028', '#3a4a6a'][Math.floor(r() * 5)]; c.beginPath(); c.ellipse(20 + r() * 56, 30 + r() * 80, 6 + r() * 12, 10 + r() * 22, r(), 0, TAU); c.fill(); } c.fillStyle = 'rgba(255,240,200,.25)'; c.beginPath(); c.arc(70, 16, 22, 0, TAU); c.fill(); c.strokeStyle = '#c99a2a'; c.lineWidth = 6; c.strokeRect(3, 3, w - 6, h - 6); });
+  for (const [x, sd, s] of [[7, -1, 41], [14, 1, 43], [21, -1, 47]]) lancet(x, 4.4, sd * 8.56, 2.2, 3, 0, new THREE.MeshLambertMaterial({ map: mayTex(s), side: THREE.DoubleSide }));
+  g.traverse(o => { o.castShadow = false; o.receiveShadow = false; });
+  R.scene.add(g); NAVE.group = g;
+  // what you cannot walk through
+  for (const px of NV_PIERS) for (const sd of [-1, 1]) { const p = nvAt(px, sd * 4.6); COL.circ(p[0], p[1], px === 24 || px === 29 ? .8 : .58, 8); }
+  const rect = (x0, z0, x1, z1, h) => COL.rect(NV.x + x0, NV.z + z0, NV.x + x1, NV.z + z1, h || 3);
+  for (const sd of [-1, 1]) { rect(29.6, sd > 0 ? 4.3 : -4.9, 38, sd > 0 ? 4.9 : -4.3); rect(29.6, sd > 0 ? 3.2 : -4.4, 34.8, sd > 0 ? 4.4 : -3.2); rect(28.9, sd > 0 ? 1.1 : -4.4, 29.1, sd > 0 ? 4.4 : -1.1);
+    rect(NV_CH[0], sd > 0 ? 1.05 : -3.8, NV_CH[1], sd > 0 ? 3.8 : -1.05, 1); const k = nvAt(2.1, sd * 3); COL.circ(k[0], k[1], .3, 6); const kn = nvAt(36.9, sd * 2.5); COL.circ(kn[0], kn[1], .5, 2); }
+  rect(35.5, -1.45, 36.7, 1.45); rect(37.1, -1.2, 38.6, 1.2); rect(27.3, 4.15, 29.1, 5.9);
+  { const p = nvAt(14, -3.75); COL.circ(p[0], p[1], .85, 4); }
+}
+// where Jean-Baptiste can walk: the nave and aisles, the transept arms, and the apse
+function naveBounds(o) {
+  let x = o.x - NV.x, z = o.z - NV.z;
+  const inA = x > .6 && x < 38 && Math.abs(z) < 8.2, inB = x > 24.3 && x < 28.7 && Math.abs(z) < 11.6, dc = hyp(x - 38, z), inC = x >= 38 && dc < 4.1;
+  if (!(inA || inB || inC)) {
+    const c = [[clamp(x, .6, 38), clamp(z, -8.2, 8.2)], [clamp(x, 24.3, 28.7), clamp(z, -11.6, 11.6)], dc > .01 ? [38 + (x - 38) / dc * 4.1, z / dc * 4.1] : [38, 0]];
+    if (c[2][0] < 38) c[2] = [38, clamp(z, -4.1, 4.1)];
+    let best = c[0], bd = 1e9; for (const p of c) { const d = hyp(p[0] - x, p[1] - z); if (d < bd) { bd = d; best = p; } }
+    x = best[0]; z = best[1];
+  }
+  o.x = NV.x + x; o.z = NV.z + z;
+}
+// indoors the camera follows over his shoulder but never leaves the building: under the vault in the nave, under the ceiling in an aisle
+function naveCamera(dt) {
+  if (IN.camDX || IN.camDY) { CAM.yaw -= IN.camDX * .0062; CAM.pitch = clamp(CAM.pitch + IN.camDY * .004, -.5, .9); CAM.manual = 1.6; IN.camDX = IN.camDY = 0; }
+  if (IN.zoomD) { CAM.dist = clamp(CAM.dist + IN.zoomD * 1.2, 6.5, 17); IN.zoomD = 0; }
+  CAM.manual -= dt;
+  if (CAM.manual <= 0 && P.speed > .5) { const df = angDiff(CAM.yaw, P.h + Math.PI); CAM.yaw += Math.sin(df) * Math.min(1, P.speed / 6) * 2.1 * dt; }
+  const lx = P.x - NV.x, lz = P.z - NV.z, cross = lx > 24.2 && lx < 28.8, high = Math.abs(lz) < 4.3 || cross || lx > 38, d0 = clamp(CAM.dist * .72, 4.5, 8), sx = Math.sin(CAM.yaw), sz = Math.cos(CAM.yaw);
+  let dm = d0; for (let s = .6; s <= d0; s += .3) if (COL.solidAt(P.x + sx * s, P.z + sz * s, .35, true)) { dm = Math.max(1.4, s - .5); break; }   // a pier in the way: come in closer
+  CAM.ncur = CAM.ncur === undefined ? dm : CAM.ncur + (dm - CAM.ncur) * Math.min(1, dt * (dm < CAM.ncur ? 14 : 2.5)); const d = CAM.ncur;
+  let cx = lx + sx * d, cz = lz + sz * d, cy = high ? 3 + CAM.pitch * 3.6 : 2.7 + CAM.pitch * 2;
+  cx = clamp(cx, .6, 41.6);
+  if (cross && Math.abs(lz) > 4.3) { cx = clamp(cx, 24.4, 28.6); cz = clamp(cz, -11.7, 11.7); }
+  else if (high) { cz = clamp(cz, -3.95, 3.95); if (cx > 38) { const r = hyp(cx - 38, cz); if (r > 4.1) { cx = 38 + (cx - 38) / r * 4.1; cz = cz / r * 4.1; } } }
+  else { cz = lz < 0 ? clamp(cz, -8.3, -5.3) : clamp(cz, 5.3, 8.3); cx = Math.min(cx, 37.6); }
+  cy = clamp(cy, 1.7, high ? 13 : 7.1);
+  const k = Math.min(1, dt * 9); CAM.x += (NV.x + cx - CAM.x) * k; CAM.y += (cy - CAM.y) * k; CAM.z += (NV.z + cz - CAM.z) * k;
+  R.cam.position.set(CAM.x, CAM.y, CAM.z); R.cam.lookAt(P.x, 1.9, P.z);
+  const rf = R.w < R.h ? 80 : 62; if (Math.abs(R.cam.fov - rf) > .05) { R.cam.fov = rf; R.cam.updateProjectionMatrix(); R.pU.uScale.value = R.h * R.pr / (2 * Math.tan(rf * Math.PI / 360)); }
+}
+function naveSky() { setSky(15.5, .55); R.sun.intensity *= .32; R.hemi.intensity *= .78; }
+
+/* ---- going in and out ---- */
+const NAVE_OK = ['curesletter', 'alms', 'wounded'];
+function abbeIn() { const h = hour(), d = G.day; return (d <= 3 && h >= 7 && h < 19.5) || (d === 4 && !G.flags.bastilleDone && h >= 7 && h < 12); }
+function enterNave() {
+  if (RT.mission && !NAVE_OK.includes(RT.mission.id)) { toast('Not now: ' + RT.mission.title + '.', 'bad'); return; }
+  if (heatStars() > 0 && RT.unseen < 4) { toast('Not with the Watch at your heels. Lose them first.', 'bad'); return; }
+  if (hour() < 6 || hour() >= 21) { toast('The great doors are shut for the night.', 'bad'); return; }
+  fadeDo('<b>Notre-Dame</b>', () => {
+    if (P.mount) dismount(true); disperseCrowd();
+    RT.nave = true; RT.popK0 = RT.popK; RT.popK = .0001; POP.clear(); NAVE.group.visible = true;
+    const p = nvAt(4, 0); P.x = p[0]; P.z = p[1]; P.h = Math.PI / 2; P.kx = P.kz = 0; P.speed = 0;
+    naveFolk(); CAM.mode = 'nave'; CAM.yaw = -Math.PI / 2; CAM.manual = 0; CAM.ncur = undefined; CAM.x = NV.x + .6; CAM.y = 3; CAM.z = NV.z; naveSky(); UI.dirty = true; RT.lastDistrict = 'Notre-Dame'; setText('hDistrict', 'Notre-Dame');
+    SFX.bell(98, .1);
+    return () => {
+      const sw = NAVE.folk.find(a => a.name === 'The suisse'); if (sw && !G.seen.suisse) { G.seen.suisse = 1; say(sw, 'Your hat, my friend. This is the house of God.', 3.4); }
+      tip('nave', 'Notre-Dame is open to all from six in the morning until nine at night. Find the Abbé Vallée by the Virgin’s altar, at the crossing.');
+    };
+  });
+}
+function leaveNave() {
+  if (!RT.nave) return;
+  RT.nave = false; NAVE.group.visible = false; RT.popK = RT.popK0 || 1; P.bench = false; P.benchY = 0;
+  for (const a of NAVE.folk) a.dead = true; NAVE.folk = []; NAVE.abbe = null; CAM.mode = 'follow'; RT.lastDistrict = null;
+}
+function exitNave() { fadeDo('', () => { leaveNave(); const p = ndW(-3.6, 0); placeAt(p[0], p[1], ndH(1, 0)); snapCamera(); POP.fill(); setSky(hour(), DAYS[G.day].oc); }); }
+function naveFolk() {
+  for (const a of NAVE.folk) a.dead = true; NAVE.folk = []; NAVE.abbe = null;
+  const mk = (name, o, x, z, h, extra) => { const p = nvAt(x, z), a = mkNpc(name, p[0], p[1], h, o, extra || {}); a.home = [p[0], p[1], h]; NAVE.folk.push(a); return a; };
+  mk('The suisse', Object.assign(outfit('swiss'), { prop: 3, plume: null, hat: 1, hatC: COLS.black }), 2.6, -2.3, 0);
+  const pray = (x, z, h, type) => mk('', Object.assign(outfit(type), { hat: type === 'woman' ? 3 : 0 }), x, z, h, { sit: true, noFace: true, quiet: true });
+  pray(6.55, 1.3, Math.PI / 2, 'woman'); pray(8.65, -2.95, Math.PI / 2, 'artisan'); pray(12.85, 2.4, Math.PI / 2, 'woman'); pray(16.0, -1.85, Math.PI / 2, 'bourgeois');
+  pray(27.3, 3.35, 0, 'woman');
+  mk('A canon of the Chapter', Object.assign(outfit('priest'), { top: K(0xf2ecdc), legs: COLS.black, hat: 0, scarf: K(0x8a6a4a) }), 33, -1.4, Math.PI / 2);
+  if (abbeIn()) NAVE.abbe = mk(ABBE, abbeOutfit(), 26.6, 2.3, -Math.PI / 2);
+}
+function abbeOutfit() { return Object.assign(outfit('priest'), { hat: 0, hair: K(0x5a4a3a), scarf: K(0xf2ecdc), skin: COLS.skin[1] }); }
+
+/* ---- the Abbé Vallée ---- */
+const ABBE_HI = ['Back again, my son? God keeps you, then.', 'Peace be with you, Jean-Baptiste.', 'Ah, the joiner. Sit, sit. The canons will not miss a chair.'];
+function talkAbbe() {
+  const first = !G.flags.abbeMet, d = G.day; G.flags.abbeMet = 1;
+  const lines = first ? [[ABBE, 'Peace be with you, my son. Come in out of the heat. You have a joiner’s hands — I can always tell.'],
+    ['', 'The Abbé Vallée is one of the poor chaplains who say Mass at Notre-Dame’s side altars for a few sous, while the canons of the Chapter live on its rents and tithes. He reads every pamphlet from the Palais-Royal, and does not care who knows it.']]
+    : [[ABBE, G.flags.almsKept && !G.flags.abbeForgave ? (G.flags.abbeForgave = 1, 'One of the poor at the door went without, the other day. I will not judge you: I know what bread costs. But I will find someone else to carry the poor-box loaves.') : pick(ABBE_HI)]];
+  if (d === 4) {
+    G.flags.abbeWarned = 1;
+    lines.push([ABBE, 'Today, I think, the people will go to the Bastille, and some of them will not come back. I am going to the Hôtel-Dieu: there will be wounded before night. If God lets you through it, come and find me there.']);
+    talk(lines); return;
+  }
+  const ch = [];
+  if (d <= 2 && !G.done.curesletter) ch.push({ t: 'Ask if there is anything you can do', sub: 'He has a letter that must not reach the Archbishop.', fn: letterMission });
+  if (d <= 3 && !G.gigs.alms && !G.flags.almsKept && hour() < 19) ch.push({ t: 'Offer to take the poor-box bread out to the door', sub: 'Three loaves for the hungry on the parvis. +Aura.', fn: almsMission });
+  ch.push({ t: 'Ask why a priest takes the people’s side', fn: abbeWhy });
+  ch.push({ t: 'Leave him to his prayers' });
+  lines[lines.length - 1] = lines[lines.length - 1].concat([ch]);
+  talk(lines);
+}
+function abbeWhy() {
+  talk([[ABBE, 'Why not? Our Lord was born in a stable, my son, not at Versailles.'],
+    [ABBE, 'In June, while the three orders sat apart at Versailles, the parish priests broke ranks. On the twenty-second, nearly a hundred and fifty deputies of the clergy, curés most of them, crossed over and sat with the Third Estate. The bishops will never forgive us.'],
+    [ABBE, 'And the tithe! A tenth of every harvest goes to the Church — which means abbots who have never seen their abbeys, and the canons in their furs over there in the choir. The curé who baptizes and buries your neighbours lives on a pittance.'],
+    ['', 'The tithe (la dîme) took roughly a tenth of the harvest for the Church. A month later, in the night of August 4, 1789, the National Assembly voted to abolish it.']]);
+}
+// a letter from the patriot priests, for the printer at the Palais-Royal
+function letterMission() {
+  startMission({ id: 'curesletter', title: 'The Curés’ Letter', steps: [
+    ST_.say([[ABBE, 'Some of us — curés, chaplains, the poor priests of Paris — have written a letter to our people. It says the Gospel stands with the Third Estate, and that the bread of the poor is worth more than all the gold on the altars. The Archbishop would have it burned.'],
+      [ABBE, 'Maître Brune prints at the Palais-Royal and asks no questions. Carry it to him for me. Keep it inside your shirt.']]),
+    ST_.use('Carry the Abbé’s letter to Maître Brune, the printer at the Palais-Royal', LOC.printer, 'Give Maître Brune the Abbé’s letter', null, 3),
+    ST_.say([['Maître Brune, printer', 'From the Abbé Vallée? (He reads it, and whistles.) “The tithe was given to the Church for the poor, and the poor have never seen it.” Ha! The Archbishop will choke on his chocolate. I will set it tonight.'],
+      ['Maître Brune, printer', 'Here, take a sheet from this morning’s run for your trouble. Somebody in your Faubourg should hear it read.']])
+  ], onDone: () => { G.done.curesletter = 1; passTime(10); G.pamphlet++; addAura(5, 'a patriot priest’s letter is going to press'); deed('Carried a patriot priest’s letter to the printer'); UI.dirty = true; save(); } });
+}
+// the poor-box bread, for the hungry waiting at the cathedral door
+function almsMission() {
+  startMission({ id: 'alms', title: 'Bread at the Church Door', steps: [
+    ST_.say([[ABBE, 'Fear makes people generous: the poor-box was fuller this week than at Easter, and I bought three loaves with it. There are people at the door who have not eaten since yesterday. Take these out to them for me — my knees are not what they were.']]),
+    { obj: 'Give a loaf to each of the poor at the cathedral door (0/3)', enter: m => { m.n = 0; P.carry = 'loaf'; P.carrySpd = 5.4; },
+      mark: m => { const f = NAVE.poor.find((f, i) => !G.gigs['alms' + i]); return f ? [f.x, f.z, 1.8] : null; },
+      tick: m => {
+        if (RT.nave || RT.freeze || GIFTS.length) return m.n >= 3;
+        if (!P.carry && m.n < 3) P.carry = 'loaf';
+        const w = RT.stepPOI && RT.stepPOI.who;
+        if (!w || w.dead || w.dp > 2.8) {
+          RT.stepPOI = null; let best = -1, bd = 2.6;
+          NAVE.poor.forEach((f, i) => { const a = f.a; if (a && !a.dead && !G.gigs['alms' + i] && a.dp < bd) { bd = a.dp; best = i; } });
+          if (best >= 0) { const a = NAVE.poor[best].a, k = best; RT.stepPOI = { x: a.x, z: a.z, r: 3, who: a, label: 'Give ' + a.name.replace(/^An? /, 'the ') + ' a loaf', use: () => { RT.stepPOI = null; almsGive(m, k); } }; }
+        }
+        return m.n >= 3;
+      }, exit: () => { RT.stepPOI = null; P.carry = null; } }
+  ], onDone: m => {
+    if (m.kept) {
+      G.loaves++; G.flags.almsKept = 1; addAura(-3, 'a loaf for the poor went home with you'); deed('Kept back a loaf of the poor-box bread for his own family');
+    } else { G.gigs.alms = 1; passTime(15); addAura(4, 'the poor at the door have bread'); deed('Gave out the poor-box bread at the door of Notre-Dame'); }
+    UI.dirty = true; save();
+  } });
+}
+const POOR_THANKS = ['God bless you. God bless the Abbé.', 'Bread… Oh, bread. Thank you.', 'The first since yesterday morning. Thank you, citizen.'];
+function almsGive(m, k) {
+  const a = NAVE.poor[k].a; if (!a || a.dead) return;
+  const give = () => { G.gigs['alms' + k] = 1; giveLoaf(a, () => { m.n++; say(a, pick(POOR_THANKS), 3.2); setObjective('Give a loaf to each of the poor at the cathedral door (' + m.n + '/3)'); P.carry = m.n >= 3 ? null : 'loaf'; }); };
+  if (m.n < 2) { give(); return; }
+  talk([['', 'One loaf left, and ' + a.name.replace(/^An? /, s => s.toLowerCase()) + ' waiting for it. At home your mother and Lucie have had nothing since yesterday either.', [
+    { t: 'Give it, as the Abbé asked', fn: give },
+    { t: 'Keep it for your own family', sub: 'Bread for tonight. But someone here goes without, and the Abbé will know.', fn: () => { m.kept = true; m.n = 3; P.carry = null; say(a, '…God keep you anyway.', 3.4); } }]]]);
+}
+// the evening of the 14th: the wounded of the Bastille at the Hôtel-Dieu
+function woundedMission() {
+  const door = ndW(ND.hd.door[0], ND.hd.door[1] - .9), well = NAVE.well;
+  startMission({ id: 'wounded', title: 'The Wounded at the Hôtel-Dieu', steps: [
+    ST_.say([[ABBE, 'Jean-Baptiste! God be thanked, you are alive. They have been carrying them in since five o’clock — the wounded from the Bastille. The sisters have them three and four to a bed, and still they come.'],
+      [ABBE, 'This one’s leg is broken. You are a joiner: help me splint it. Bind it when I pull.']]),
+    ST_.mini('Splint the wounded man’s leg', 'Bind the splint', 4, { speed: 1.0 }),
+    ST_.say([[ABBE, 'Good. Good, my son. Now water: the sisters cannot draw it fast enough. There is a bucket on a rope at the river wall, round the corner by the south tower.']]),
+    ST_.carry('Draw water at the river wall and carry it to the Hôtel-Dieu door', well, door, 3, 'buckets', { spd: 4.2 }),
+    ST_.say([[ABBE, 'They say ninety-eight of ours are dead, and seventy more are wounded. Tomorrow there will be bells, and speeches, and a Te Deum in there. Tonight there is this.'],
+      ['', 'About 98 of the attackers were killed on July 14 and 73 wounded. The Hôtel-Dieu, the great hospital beside the cathedral, nursed the poor of Paris free of charge — often three or four to a bed. The next day the city’s new leaders went in procession to Notre-Dame for a Te Deum of thanksgiving.']])
+  ], onDone: () => { G.done.wounded = 1; passTime(40); addAura(8, 'you tended the wounded of the Bastille'); deed('Splinted a leg and carried water for the wounded at the Hôtel-Dieu'); UI.dirty = true; save(); } });
+}
+
+/* ---- setting it up: the doors, the people outside, the things to look at inside ---- */
+function setupCite() {
+  buildNave();
+  const door = ndW(-1.5, 0), hW = ndH(-1, 0);
+  poi({ x: door[0], z: door[1], r: 2.6, mk: 'shop', map: 'Notre-Dame', show: () => hour() >= 6 && hour() < 21,
+    label: () => RT.mission && !NAVE_OK.includes(RT.mission.id) ? null : hour() >= 6 && hour() < 21 ? 'Go into Notre-Dame' : 'The doors of Notre-Dame (shut until six)', use: enterNave });
+  const IN_ = (x, z, r, label, use) => { const p = nvAt(x, z); return poi({ x: p[0], z: p[1], r, label: () => RT.nave && !RT.freeze ? (typeof label === 'function' ? label() : label) : null, use }); };
+  IN_(.9, 0, 1.7, 'Go out onto the parvis', exitNave);
+  NAVE.apoi = IN_(26.6, 2.3, 2.1, () => NAVE.abbe && !NAVE.abbe.dead && !RT.mission ? 'Talk to the Abbé Vallée' : null, talkAbbe);
+  IN_(34.6, 0, 1.7, 'Look at the high altar', () => talk([['', 'The choir was remade in marble and gilt early in this century, to fulfil the Vow of Louis XIII, who in 1638 placed his kingdom under the protection of the Virgin. Behind the altar she holds her dead son across her knees. Louis XIII kneels on one side, offering her his crown; Louis XIV kneels on the other.']]));
+  IN_(10.5, 0, 1.8, 'Look up at the old flags', () => talk([['', 'High in the nave hang flags taken from the enemies of Louis XIV — Spanish, Imperial, Dutch, Savoyard. The Marshal of Luxembourg sent home so many that Paris called him “the upholsterer of Notre-Dame.”']]));
+  IN_(28.5, 3.7, 1.4, () => 'Light a candle at the Virgin’s altar (1 sou)', () => {
+    if (G.sous < 1) { toast('You have not a sou for a candle.', 'bad'); return; }
+    addSous(-1, 'other'); passTime(5); NAVE.candles = Math.min(6, NAVE.candles + 1); SFX.coin(); toast(pick(['You light a candle for your mother and Lucie.', 'You light a candle, for your father.', 'A candle, and a prayer for bread.']));
+  });
+  IN_(18.4, 4.3, 1.4, 'Sit an hour on a chair, in the cool', () => fadeDo('You sit an hour in the cool of the nave, and listen to the canons singing the Office in the choir.', () => { passTime(60); P.hp = 100; P.st = 100; }));
+  // the poor at the door: an old man, a mother, a man out of work, sitting against the front by day
+  const rag = (type, top, legs) => Object.assign(outfit(type), { top: K(top), legs: K(legs), hat: type === 'woman' ? 3 : 0, apron: null, scarf: null, coat: false });
+  for (const [lx, lz, name, o] of [[-1.15, -3.75, 'An old man', rag('artisan', 0x6a5e4e, 0x4e443a)], [-1.15, 3.75, 'A young widow', rag('woman', 0x5e5450, 0x4a4240)], [-4.6, 5.55, 'A man out of work', rag('artisan', 0x5a5248, 0x6a5a44)]]) {
+    const p = ndW(lx, lz), f = fixture(p[0], p[1], hW, () => mkNpc(name, p[0], p[1], hW, o, { sit: true, quiet: true }), () => G.day <= 3 && hour() >= 7 && hour() < 20.5);
+    NAVE.poor.push(f);
+  }
+  // the evening of the 14th: the Abbé at the Hôtel-Dieu door, a sister of the Hôtel-Dieu, the wounded laid out on straw
+  const after = () => G.day === 4 && !!G.flags.bastilleDone;
+  const ap = ndW(ND.hd.door[0] + 1.5, ND.hd.door[1] - 1.6), aH = ndH(-.3, -1);
+  const af = fixture(ap[0], ap[1], aH, () => mkNpc(ABBE, ap[0], ap[1], aH, abbeOutfit()), after);
+  poi({ x: ap[0], z: ap[1], r: 2.6, mk: 'gig', map: 'The Hôtel-Dieu: the wounded', show: () => sideSt('wounded') === 'open',
+    label: () => !after() || RT.mission ? null : G.done.wounded ? 'Talk to the Abbé Vallée' : 'Help the Abbé with the wounded', use: () => G.done.wounded ? talk([[ABBE, 'Go home to your mother, my son. She will have heard the guns.']]) : woundedMission() });
+  const sp = ndW(ND.hd.door[0] - 1.6, ND.hd.door[1] - 1.2);
+  fixture(sp[0], sp[1], ndH(0, -1), () => mkNpc('A sister of the Hôtel-Dieu', sp[0], sp[1], ndH(0, -1), Object.assign(outfit('woman'), { top: K(0x2a2a2e), legs: K(0x2a2a2e), hat: 3, hatC: COLS.white, apron: COLS.white })), after);
+  NAVE.well = ndW(1.5, 11.4); NAVE.straw = [];
+  for (const [lx, lz, h] of [[-13.5, 4.2, .2], [-11.4, 3.3, -.4], [-5.6, 3.9, .5]]) {
+    const p = ndW(lx, lz); NAVE.straw.push([p[0], p[1], h]); NAVE.wounded.push(fixture(p[0], p[1], h, () => mkNpc('A wounded man', p[0], p[1], h, Object.assign(outfit('artisan'), { scarf: K(0xd8d0c0) }), { fall: .86, noFace: true }), after));
+  }
+}
+const cStraw = K(0xc8b070), cPail = K(0x6a4a2a), cPailBand = K(0x3a3a3a), cStep = K(0x9a9282);
+function drawCite() {
+  if (RT.nave) return;
+  const B = R.B;
+  if (G.day <= 3) for (const f of NAVE.poor) if (f.a && !f.a.dead && f.a.dp < 60) B.w(f.x - Math.sin(f.h) * .1, .22, f.z - Math.cos(f.h) * .1, f.h, 0, .56, .44, .5, cStep);   // a stone step to sit on
+  if (G.day !== 4 || !G.flags.bastilleDone || dPl(NAVE.well[0], NAVE.well[1]) > 70) return;
+  const [x, z] = NAVE.well, busy = RT.mission && RT.mission.id === 'wounded' && P.carry === 'buckets';
+  for (const s of NAVE.straw) B.w(s[0], .03, s[1], s[2], 0, 1.1, .06, 2.1, cStraw);                  // the wounded lie on straw on the parvis
+  if (!busy) { R.Cy.w(x, .2, z, 0, 0, .34, .36, .34, cPail); R.Cy.w(x, .3, z, 0, 0, .36, .04, .36, cPailBand); }
+}
+function updCite(dt) {
+  if (RT.nave) {
+    R.cloudU.cloudS.value.w = 0; RT.popK = .0001;                                    // no cloud shadows indoors, and nobody spawns in the aisles
+    if ((hour() >= 21 || hour() < 6) && RT.mode === 'play' && !NAVE.closing) { NAVE.closing = true; fadeDo('<b>Nine o’clock</b>The suisse rattles his keys down the nave: the doors are closing.', () => { NAVE.closing = false; leaveNave(); const p = ndW(-3.6, 0); placeAt(p[0], p[1], ndH(1, 0)); snapCamera(); POP.fill(); setSky(hour(), DAYS[G.day].oc); }); }
+    for (let i = 0; i < NAVE.flames.length; i++) { const f = NAVE.flames[i], k = 1 + Math.sin(RT.time * 11 + i * 1.7) * .18; f.scale.set(k, k * 1.25, k); }
+    for (let i = 0; i < NAVE.votive.length; i++) NAVE.votive[i].visible = i < 8 + NAVE.candles;
+    if (NAVE.abbe && !NAVE.abbe.dead && NAVE.apoi) { NAVE.apoi.x = NAVE.abbe.x; NAVE.apoi.z = NAVE.abbe.z; }
+    return;
+  }
+  NAVE.poor.forEach((f, i) => { if (f.a && !f.a.dead && G.gigs['alms' + i] && !f.a.carry && !GIFTS.some(g => g.a === f.a)) f.a.carry = 'loaf'; });
+  // the poor ask for alms as you pass; the wounded groan
+  if ((NAVE.barkT = (NAVE.barkT || 0) - dt) <= 0) {
+    NAVE.barkT = rnd(5, 9);
+    const a = NAVE.poor.map(f => f.a).find((a, i) => a && !a.dead && a.dp < 6 && !G.gigs['alms' + i]);
+    if (a && !(RT.mission && RT.mission.id === 'alms')) say(a, pick(['Charity, for the love of God…', 'A liard for bread, monsieur?', 'God will repay you…']), 3);
+    const w = NAVE.wounded.map(f => f.a).find(a => a && !a.dead && a.dp < 9);
+    if (w) say(w, pick(['Water…', 'My leg… my leg…', 'Did we take it? Tell me we took it.']), 3);
+  }
 }
 /* ============================ 10 · MISSIONS ============================ */
 // A mission is a list of steps: { obj, mark, enter(m), tick(m, dt) -> true when finished, exit(m) }.
@@ -5903,13 +6661,19 @@ const SIDE = [
   { id: 'pikes', title: 'Forging Pikes', where: 'Gérard’s forge, Faubourg', what: 'Bring iron from a burnt barrière. A pike, Aura.', st: () => G.done.pikes ? 'done' : (G.flags.burn_trone || G.day >= 3) ? 'open' : 'closed' }
 ];
 SIDE.push(
-  { id: 'favour', title: 'Neighbours in Need', where: 'Anyone waving you over (gold marker)', what: 'Carry a load, find a lost child, stand up to the Watch. +Aura.', st: () => (G.gigs.favours || 0) >= 7 ? 'today' : 'open' },
+  { id: 'favour', title: 'Neighbours in Need', where: 'Anyone waving you over (gold marker)', what: 'Carry a load, mend a shutter, read a letter aloud, find a lost child, stand up to the Watch. +Aura.', st: () => (G.gigs.favours || 0) >= 7 ? 'today' : 'open' },
   { id: 'pamph', title: 'Pamphlets for the Street', where: 'Pamphleteers shouting on busy corners', what: 'Hand out 8 sheets. +Aura, 3 sous.', st: () => G.gigs.pamph ? 'today' : (hour() < 7 || hour() > 21) ? 'late' : 'open' },
   { id: 'posters', title: 'Down with the Royal Notices', where: 'Printed ordinances pasted on corner walls', what: 'Tear them down for Aura — out of sight of the Watch.', st: () => (G.gigs.posters || 0) >= 4 ? 'today' : 'open' },
   { id: 'horse', title: 'A Horse for Hire', where: 'Livery posts on the main streets', what: '2 sous for the day. Much faster across Paris.', st: () => 'open' });
 SIDE.push(
   { id: 'piece', title: 'Hauling for Lacroix', where: 'The timber yard behind the Dubois workshop', what: 'Piecework, any day: 1 sou a load (about 1½ hours each), up to 5 loads.', st: () => (G.gigs.piece || 0) >= 5 ? 'today' : (hour() < 6 || hour() > 19.5) ? 'late' : 'open' },
-  { id: 'tower', title: 'The Towers of Notre-Dame', where: 'The quay below the Hôtel de Ville', what: 'Climb up and watch Paris from above — and the smoke of whatever is happening.', st: () => (hour() < 6 || hour() > 21.5) ? 'late' : 'open' });
+  { id: 'recruit', title: 'The Recruiting Sergeant', where: 'Quai de la Ferraille, by the Pont-Neuf', what: 'A crimp is plying a drunk apprentice to take the King\u2019s coin. +Aura.', st: () => G.done.recruit ? 'done' : G.day > 2 ? 'closed' : (hour() < 9 || hour() >= 20) ? 'late' : 'open' },
+  { id: 'stones', title: 'Stones for the Barricade', where: 'Rue du Faubourg Saint-Antoine, at the barricade', what: 'Carry paving stones up to the barricade. +Aura.', st: () => G.day !== 3 ? 'closed' : G.gigs.stones ? 'today' : (hour() < 7 || hour() >= 22) ? 'late' : 'open' },
+  { id: 'tower', title: 'The Towers of Notre-Dame', where: 'Notre-Dame, Île de la Cité: the door at the foot of the north tower', what: 'Climb up and watch Paris from above — and the smoke of whatever is happening.', st: () => (hour() < 6 || hour() > 21.5) ? 'late' : 'open' });
+SIDE.push(
+  { id: 'abbe', title: 'The Abbé’s Errands', where: 'Notre-Dame: the Abbé Vallée, by the Virgin’s altar at the crossing', what: 'A patriot priest has small jobs for the cause: a letter for the printer, bread for the poor at the door. +Aura.',
+    st: () => { if (G.day >= 4) return 'closed'; const letter = G.day <= 2 && !G.done.curesletter, alms = !G.gigs.alms && !G.flags.almsKept; if (!letter && !alms) return G.flags.almsKept ? 'done' : 'today'; return hour() >= 7 && hour() < 19 ? 'open' : 'late'; } },
+  { id: 'wounded', title: 'The Wounded at the Hôtel-Dieu', where: 'The Hôtel-Dieu, beside Notre-Dame', what: 'The evening of the 14th: the Abbé Vallée needs a joiner’s hands. +Aura.', st: () => G.done.wounded ? 'done' : G.day === 4 && G.flags.bastilleDone ? 'open' : 'closed' });
 const sideSt = id => SIDE.find(s => s.id === id).st();
 function taskListHTML() {
   let h = ''; const b = storyBeat(), m = RT.mission, tag = { open: ['Open', ''], today: ['Done today', 'ok'], done: ['Done', 'ok'], late: ['Not at this hour', ''], need: ['Not yet', ''] };
@@ -6105,9 +6869,9 @@ function towerTarget() {
   return [158, -40];
 }
 function towerView() {
-  fadeDo('<b>Notre-Dame</b>You cross to the Cité and climb three hundred and eighty-seven steps to the top of the north tower.', () => {
-    passTime(35); const nz = rivZ(74), t = towerTarget();
-    CAM.tp = [62, 44, nz - 2.6]; CAM.vyaw = Math.atan2(t[0] - 62, t[1] - (nz - 2.6)); CAM.vp = -.2;   // the real towers stand 69 m over a much lower city CAM.mode = 'tower';
+  fadeDo('<b>Notre-Dame</b>You climb the three hundred and eighty-seven steps to the top of the towers.', () => {
+    passTime(30); const tw = ndW(2.8, -ND.towerZ), t = towerTarget();
+    CAM.tp = [tw[0], 31, tw[1]]; CAM.vyaw = Math.atan2(t[0] - tw[0], t[1] - tw[1]); CAM.vp = -.2;   // the real towers stand 69 m over a much lower city
     R.cam.far = 900; R.cam.updateProjectionMatrix(); setMode('view'); setPrompt('act', 'Climb back down (look around with the mouse, stick or arrows)');
     if (!G.seen.tower) { G.seen.tower = 1; addAura(1, null, true); }
   }, 900);
@@ -6175,8 +6939,8 @@ function setupChoices() {
     const lines = [[kidName, pick(L)]]; if (k >= 2) lines.push([kidName, 'Grand-mère cried when I told her where we went. But you’ll take me next time, won’t you?']);
     talk(lines);
   } });
-  const t = NAV.nearestFree(70, 102) || [70, 102];
-  poi({ x: t[0], z: t[1], r: 3, mk: 'gig', map: 'Notre-Dame: the lookout', show: () => hour() > 6 && hour() < 21.5, label: () => (!RT.mission && hour() > 6 && hour() < 21.5) ? 'Cross to the Cité and climb the towers of Notre-Dame' : null, use: towerView });
+  const t = ndW(2.8, -ND.front - 1.1);                              // the little door at the foot of the north tower
+  poi({ x: t[0], z: t[1], r: 2.6, mk: 'gig', map: 'Notre-Dame: the towers', show: () => hour() > 6 && hour() < 21.5, label: () => (!RT.mission && hour() > 6 && hour() < 21.5) ? 'Climb the towers of Notre-Dame' : null, use: towerView });
   const lp = NAV.nearestFree(293.5, 48.5) || [293.5, 48.5];
   fixture(lp[0], lp[1], -1.2, () => mkNpc('Lacroix, timber merchant', lp[0], lp[1], -1.2, Object.assign(outfit('artisan'), { top: K(0x5a4030), hat: 5, hatC: K(0x3a2a1c) })), () => hour() > 6 && hour() < 19.6);
   poi({ x: lp[0], z: lp[1], r: 2.6, mk: 'gig', map: 'Timber yard: piecework (+1 a load)', show: () => (G.gigs.piece || 0) < 5 && hour() > 6 && hour() < 19.5,
@@ -6250,7 +7014,9 @@ function showDebrief() {
     '<tr><td>July 14</td><td>A huge crowd took some 30,000 muskets from the Invalides, then marched on the Bastille for powder. After hours of negotiation and about four hours of fighting — and the arrival of Gardes Françaises with cannon — the fortress surrendered around 5:30 p.m. Ninety-eight attackers died. Governor de Launay was killed on the way to the Hôtel de Ville. Seven prisoners were freed.</td></tr>' +
     '<tr><td>After</td><td>The King withdrew his troops, recalled Necker, and on July 17 came to Paris to accept the new cockade. The official list of 954 “Conquerors of the Bastille” is mostly working people from the Faubourg Saint-Antoine; according to historian George Rudé, joiners and cabinetmakers — men like Jean-Baptiste — were the largest groups among them.</td></tr></table>';
   h += '<h2>3 · What this game changed or simplified</h2><ul>' +
-    '<li><b>Jean-Baptiste Moreau and his family are invented.</b> So are Toinot, Dubois, Lebrun, La Fouine and the rest. Desmoulins, Hulin, de Launay, Necker and the events around them are real. The word <i>sans-culotte</i> for working Parisians like him only became common a year or two later.</li>' +
+    '<li><b>Jean-Baptiste Moreau and his family are invented.</b> So are Toinot, Dubois, Lebrun, La Fouine and the rest. Desmoulins, Hulin, de Launay, Necker and the events around them are real. The word <i>sans-culotte</i> for working Parisians like him only became common a year or two later.</li>'
+ +
+    '<li><b>The Abbé Vallée is invented too</b>, but priests like him were real. On June 22, 1789, nearly 150 clergy deputies, most of them parish priests, sat with the Third Estate, and patriot priests such as the Abbé Claude Fauchet preached that the Gospel and liberty stood together. Notre-Dame’s interior is simplified, but the captured flags in the nave and the marble choir of the Vow of Louis XIII were really there.</li>' +
     '<li><b>The money is scaled down.</b> A real labourer earned perhaps 20–30 sous a day and a skilled journeyman somewhat more — but a household ate two loaves or more, so bread could swallow well over half of a family’s income, and for the poorest most of it. The game halves both sides: one loaf, one short wage.</li>' +
     '<li><b>The price did not really climb every day.</b> Officially the loaf stayed near 14½ sous. The game’s rising price (14 → 20) and its sold-out bakeries stand in for what Parisians actually faced: queues, shortages and the fear that tomorrow there would be none.</li>' +
     '<li><b>Paris is squeezed</b> to about a tenth of its size, with a handful of landmarks, and the streets are a sketch. Real Paris held some 600,000 people.</li>' +
@@ -6315,7 +7081,7 @@ function meleeNear() {
 function tryStrike() {
   if (P.down > 0 || P.atk > 0 || P.carry || RT.freeze) return;
   if (P.mount) { toast('No fighting from the saddle. ' + keyName('act') + ' to get down.', '', 'horse'); return; }
-  if (P.boat || RT.attic) return;
+  if (P.boat || RT.attic || RT.nave) return;
   if (P.drive) { toast('Both hands on the reins. ' + keyName('act') + ' to climb down.', '', 'drive'); return; }
   if (G.ammo > 0 && P.reload <= 0 && !meleeNear()) { playerShoot(); return; }
   P.atk = .01; P.atkHit = false; SFX.swing(); scarePigeons(P.x, P.z, 5); littleStrike();
@@ -6323,7 +7089,7 @@ function tryStrike() {
 function updatePrompt() {
   if (ATT.seq || GIFTS.length) { RT.near = null; setPrompt(null); return; }
   if (RT.mg) { RT.near = null; setPrompt('strike', RT.mg.label); return; }
-  if (FISH.on) { RT.near = null; if (FISH.bite > 0) setPrompt('strike', 'Strike! Pull it in!'); else setPrompt('act', 'Stop fishing (or just walk away)'); return; }
+  if (FISH.on) { RT.near = null; setPrompt(null); return; }                // the fishing panel says what to do
   if (P.drive) { RT.near = UNDRIVE; setPrompt('act', 'Climb down from the cart'); return; }
   const sp = RT.stepPOI;
   if (sp && d2(sp.x, sp.z, P.x, P.z) < sp.r * sp.r) { RT.near = sp; setPrompt('act', typeof sp.label === 'function' ? sp.label() : sp.label); return; }
@@ -6362,11 +7128,11 @@ function update(dt) {
     for (const a of AG) { if (a.dead) continue; if (a.kind === 'sol' && a.hostile) { if (a.mount) nw = true; else nf = true; } else if (a.escort || a.lead) nf = true; }
     if (nf) NAV.flood(NAV.field, P.x, P.z, false, 150); if (nw) NAV.flood(NAV.fieldW, P.x, P.z, true, 190);
   }
-  updateAgents(dt); POP.update(dt); updateHeat(dt); updateMission(dt); if (RT.mode !== 'play') return; if (!RT.attic) { updateStory(dt); updChoices(dt); }   /* news and invitations wait at the foot of the stairs */ crowdSmash(dt); updBarks(dt); updRats(dt); updStreet(dt); updPigeons(dt); updLittle(dt); updTalk(dt); updFish(dt); updBoat(dt); updSavant(dt); updWayfind(dt); updHome(dt); updatePrompt();
+  updateAgents(dt); POP.update(dt); updateHeat(dt); updateMission(dt); if (RT.mode !== 'play') return; if (!RT.attic && !RT.nave) { updateStory(dt); updChoices(dt); }   /* news and invitations wait at the foot of the stairs */ crowdSmash(dt); updBarks(dt); updRats(dt); updStreet(dt); updPigeons(dt); updLittle(dt); updTalk(dt); updFish(dt); updBoat(dt); updSavant(dt); updWayfind(dt); updHome(dt); updCite(dt); updatePrompt();
   _slow -= dt;
   if (_slow <= 0) {
-    _slow = .5; updFixtures(); if (RT.attic) setSky(15.5, .55); else setSky(hour(), DAYS[G.day].oc);
-    const d = RT.attic ? RT.lastDistrict : districtAt(P.x, P.z);
+    _slow = .5; updFixtures(); if (RT.attic) setSky(15.5, .55); else if (RT.nave) naveSky(); else setSky(hour(), DAYS[G.day].oc);
+    const d = RT.attic || RT.nave ? RT.lastDistrict : districtAt(P.x, P.z);
     if (d !== RT.lastDistrict) { RT.lastDistrict = d; setText('hDistrict', d); if (!G.seen[d]) { G.seen[d] = 1; if (UI.bannerT <= 0) banner(d, DISTRICT_SUB[d] || ''); } }
     let n = 0; for (const a of AG) if (a.dp < 26 && a.kind === 'civ') n++; SFX.amb(Math.min(1, n / 16) * (hour() > 21.5 ? .5 : 1));
   }
@@ -6375,7 +7141,7 @@ function update(dt) {
 const _fw = new THREE.Vector3();
 function render(dt) {
   const m = RT.mode;
-  if (m === 'view') towerCamera(dt); else if (m === 'play' || m === 'title' || m === 'debrief') updateCamera(dt); else if (CAM.mode === 'shot' || CAM.mode === 'room') updateCamera(dt); else { R.cam.position.set(CAM.x, CAM.y, CAM.z); }
+  if (m === 'view') towerCamera(dt); else if (m === 'play' || m === 'title' || m === 'debrief') updateCamera(dt); else if (CAM.mode === 'shot' || CAM.mode === 'room' || CAM.mode === 'nave') updateCamera(dt); else { R.cam.position.set(CAM.x, CAM.y, CAM.z); }
   const cam = R.cam; cam.getWorldDirection(_fw);
   R.sky.position.copy(cam.position); R.stars.position.copy(cam.position); R.sunSpr.position.copy(cam.position).addScaledVector(R.sunDir, 400);
   { // the wind carries the clouds and their shadows; the sun's disc dims while one passes in front of it
@@ -6398,7 +7164,7 @@ function render(dt) {
     if (a.kind === 'wagon') drawWagon(a); else if (a.kind === 'horse') drawHorse(a); else drawPerson(a);
   }
   if (m !== 'title' && m !== 'debrief') drawPerson(P);
-  drawDynamic(m === 'play' ? dt : 0); if (m !== 'title' && m !== 'debrief') { drawRats(); drawStreet(m === 'play' ? dt : 0); drawPlumes(m === 'play' || m === 'view' ? dt : 0); drawChimneys(m === 'play' || m === 'view' ? dt : 0); drawPigeons(); drawHome(); drawLittle(); drawShows(); drawFish(); drawBoats(); drawSavant(); drawWayfind(); } FX.update(m === 'play' || m === 'view' || m === 'title' || m === 'debrief' ? dt : 0);
+  drawDynamic(m === 'play' ? dt : 0); if (m !== 'title' && m !== 'debrief') { drawRats(); drawStreet(m === 'play' ? dt : 0); drawPlumes(m === 'play' || m === 'view' ? dt : 0); drawChimneys(m === 'play' || m === 'view' ? dt : 0); drawPigeons(); drawHome(); drawLittle(); drawShows(); drawFish(); drawBoats(); drawSavant(); drawErrands(); drawCite(); drawWayfind(); } FX.update(m === 'play' || m === 'view' || m === 'title' || m === 'debrief' ? dt : 0);
   R.B.end(); R.Cy.end(); R.Wh.end(); R.D.end(); R.Ring.end(); R.Mk.end(); R.Hd.end(); R.Hs.end(); R.Tp.end();
   if ((R.frameN = (R.frameN || 0) + 1) % 2 === 0 || m !== 'play') R.renderer.shadowMap.needsUpdate = true;
   R.renderer.render(R.scene, cam);
@@ -6429,7 +7195,7 @@ function beginGame(resume) {
   }
 }
 function init() {
-  try { buildWorld(); buildBarricades(); NAV.build(); initRender(); buildMapImage(); setupFixtures(); setupPOIs(); setupStreet(); setupChoices(); setupLife(); setupLittle(); setupShows(); setupFish(); setupBoat(); setupSavant(); setupHome(); applyGfx(store.get('liberte-city-gfx') || 'auto'); }
+  try { buildWorld(); buildBarricades(); NAV.build(); initRender(); buildMapImage(); setupFixtures(); setupPOIs(); setupStreet(); setupChoices(); setupLife(); setupLittle(); setupShows(); setupFish(); setupBoat(); setupSavant(); setupHome(); setupErrands(); setupCite(); applyGfx(store.get('liberte-city-gfx') || 'auto'); }
   catch (e) { console.error(e); $('loadMsg').textContent = 'Paris could not be built on this device: ' + e.message; return; }
   G = newGame(); RT.props = [];
   CAM.mode = 'orbit'; CAM.otx = 168; CAM.otz = -22; CAM.oty = 9; CAM.oy = 56; CAM.odist = 138; CAM.yaw = 2.3; P.x = 168; P.z = -22;
