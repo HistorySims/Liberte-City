@@ -210,6 +210,7 @@ body.touch #hMeter{bottom:calc(74px + var(--sab))}
 .dbx .q label{font-family:var(--serif);font-weight:700;font-size:16px;display:block;margin-bottom:5px}
 .dbx textarea,.dbx input[type=text]{width:100%;font:15px var(--serif);padding:8px 10px;border:1px solid var(--ink);background:rgba(255,255,255,.6);color:var(--ink);border-radius:1px;-webkit-user-select:text;user-select:text;touch-action:auto}
 .dbx textarea{min-height:76px;resize:vertical}
+.promo{border:2px solid var(--ink);background:rgba(243,211,107,.22);padding:10px 14px 12px;margin:0 0 14px;text-align:center}.promo .pk{font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--red);font-weight:700;margin-bottom:4px}.promo p{margin:6px 0;text-align:left}.promo .btn{display:inline-block;text-decoration:none;margin-top:6px}
 .dbx .tl td{padding:4px 8px 4px 0;vertical-align:top;font-family:var(--serif);font-size:15.5px;line-height:1.4}
 .dbx .tl td:first-child{white-space:nowrap;font-weight:700;color:var(--red)}
 #copyMsg{text-align:center;font-size:13px;min-height:18px;margin-top:8px;font-weight:700;color:#2c6a35}
@@ -6290,10 +6291,14 @@ function showHowTo() {
 }
 function showTeacher() {
   card({ kick: 'For teachers', title: 'Using Liberté City', html:
-    '<p><b>What it is.</b> A 35–50 minute open-world simulation of Paris from July 10 to 14, 1789, built as homework or a supplement, not as a lesson in itself. Students play a journeyman joiner of the Faubourg Saint-Antoine who must bring home a loaf of bread every night.</p>' +
+    '<div class="promo"><div class="pk">Free from History Sims</div><p><b>Liberté City is free.</b> It comes from <b>History Sims</b>, a Teachers Pay Teachers store of browser-based history simulations for grades 6–12, from ancient Rome to the Gilded Age. They run on Chromebooks with no student logins, and most come with a student packet and teacher guide.</p>' +
+    '<p>Following on from this game: <i>French Revolution Simulation &amp; Inquiry: Estates General to Reign of Terror</i>, and <i>Death of Marat</i>, a Reign of Terror mystery.</p>' +
+    '<a class="btn pri" href="https://www.teacherspayteachers.com/store/history-sims" target="_blank" rel="noopener">Visit the History Sims store ↗</a></div>' +
+    '<p><b>What it is.</b> A 45–60 minute open-world simulation of Paris from July 10 to 14, 1789, built as homework or a supplement, not as a lesson in itself. Students play a journeyman joiner of the Faubourg Saint-Antoine who must bring home a loaf of bread every night.</p>' +
     '<p><b>How much of the story is optional.</b> Bread every day, the news of Necker\u2019s dismissal and the Bastille are compulsory. The procession, the burning of the barrière, Saint-Lazare and the Invalides are invitations a student may accept, accept without the neighbour boy, or refuse — and the debrief records which. Taking the boy along to three or more of them gets him wounded at the Bastille.</p><p><b>What it is meant to teach.</b></p><ul><li>The revolution of July 1789 grew out of a subsistence crisis: two deliberately uneventful days establish the wage-and-bread squeeze <i>before</i> Necker’s dismissal.</li><li>Crowds were not random: the Aura meter makes collective action depend on trust, and punishes violence against neighbours.</li><li>The sequence and geography of July 12–14: Palais-Royal, the barrières, Saint-Lazare, the militia, the Invalides, the Bastille.</li><li>Popular ideas of justice (<i>taxation populaire</i>) and their dark edge (the death of de Launay).</li></ul>' +
     '<p><b>What students hand in.</b> The game ends with a <i>Historical Record &amp; Debrief</i>: their choices and ledger, what really happened, what the game simplified, and three discussion questions with answer boxes. One button copies everything as plain text for your LMS.</p>' +
-    '<p><b>Good to know.</b> Progress saves in the browser (one save per device). Violence is not graphic, but the killing of de Launay is described. Prices and wages are scaled; the debrief says exactly how. It runs from a single HTML file and needs an internet connection only to load the 3D library.</p>' });
+    '<p><b>Good to know.</b> Progress saves in the browser (one save per device). Violence is not graphic, but the killing of de Launay is described. Prices and wages are scaled; the debrief says exactly how. It runs from a single HTML file and needs an internet connection only to load the 3D library.</p>' +
+    '<p style="text-align:center;font-size:14px">More simulations like this one: <a href="https://www.teacherspayteachers.com/store/history-sims" target="_blank" rel="noopener">History Sims on Teachers Pay Teachers</a></p>' });
 }
 function showPause() {
   card({ kick: 'Paused', title: 'Liberté City', html: '<p style="text-align:center">' + DAYS[G.day].dow + ', ' + DAYS[G.day].date + ' · ' + clockLabel() + '</p>', buttons: [
