@@ -4,7 +4,7 @@
 
 A low-poly, third-person open-world game in a single HTML file. You play **Jean-Baptiste Moreau**, a 26-year-old journeyman joiner from the Faubourg Saint-Antoine who has to bring home a four-pound loaf of bread every night while Paris slides into revolution around him.
 
-It is meant as **homework or a supplement**, not a lesson by itself: there is a lot to explore, and one playthrough takes about 35–50 minutes.
+It is meant as **homework or a supplement**, not a lesson by itself: there is a lot to explore, and one playthrough takes about 45–60 minutes.
 
 ## Running it
 
@@ -43,14 +43,19 @@ When the computer catches up, it puts them back.
 | Talk, buy, enter, take a job | `E` or `Enter` | **ACT** |
 | Strike, smash, fire | `Space` | **STRIKE** |
 | Rally people to you | `Q` | **RALLY** |
-| Pocket map and ledger | `M` or `Tab` | **MAP** |
+| Pocket map and ledger (tap a place to make it your target) | `M` or `Tab` | **MAP** |
 | Look around | Drag with the mouse, wheel to zoom | Drag on the picture |
 | Pause | `P` or `Esc` | **II** button |
 | Performance readout | `F` | Pause → Performance readout |
 
 ## How it plays
 
-- **Bread.** A loaf costs 14 sous on July 10 and 11, then 16, 18 and 20. Honest work (the cabinetmaker's bench, the flour barges, the printer's press) pays 10–13 sous for a whole day at first, and less as the city seizes up. Smuggling wine past the customs wall pays more; so does the street. Three hungry nights and the household is turned out.
+The game opens with a short card of controls and the one rule that matters (bread every night). Aura and Heat are explained in a one-line tip the first time each comes up; the full guide is under Pause → How to play.
+
+- **Finding the way.** A small chevron at your feet points along the streets toward your objective (gold), or toward a place you picked from the pocket map (blue). The beacon follows your pick, and it is let go when you arrive.
+
+- **Home.** The attic is a room you climb up to (four flights, rue de Charonne). Put the bread on the table and the family sits down to supper, and the day ends. You can come and go as you like before that, sit an hour with your mother, or go to bed hungry.
+- **Bread.** A loaf costs 14 sous on July 10 and 11, then 16, 18 and 20. Honest work (the cabinetmaker's bench, the flour barges, the printer's press) pays 10–13 sous for a whole day at first, and less as the city seizes up. Smuggling wine past the customs wall pays more; so does the street. Bakeries sell out earlier each day (the times are in the pocket map's ledger), so money is not always enough. On the morning of July 12 the landlord's man has been round for the overdue rent, and takes up to 10 sous from your purse. Three hungry nights and the household is turned out. A game day runs from 6 am to midnight in about twelve minutes of play, and the clock stops whenever a card, conversation or the map is open. The workshop hires until 11:30, the barge until noon and the press until 1 pm; a shift ends at the six o'clock bell however late you start. The line under the clock always shows the next deadline (hiring, the bakers' closing, home by midnight), and a warning comes an hour before a job or bakery closes.
 - **Aura** (the gold bar) is how far the street trusts you. It decides how many people follow you when you rally them. It grows when you work beside your neighbours, share bread, read the news aloud and stand up for people. **Strike a neighbour and it collapses and your crowd walks away**, so beating people up is a dead end. Several key events (the barrière, Saint-Lazare, the Abbaye) need a crowd.
 - **Heat** (the fleurs-de-lis) is the garrison's interest in you: the Watch, then the Gardes Françaises (who may come over to your side if you rally them), the Royal-Allemand cavalry (they can't follow you into narrow lanes), and finally the Swiss Guards. You lose them by breaking line of sight, hiding in alleys, or lying low in a tavern. A large armed crowd fights soldiers alongside you, and makes most of them lose their nerve.
 
@@ -73,13 +78,14 @@ Between jobs there is a whole city to poke at:
   - stray dogs bark at soldiers and chase the pigeons, and one may follow you around if you stand quietly beside it;
   - swifts scream over the rooftops at dusk.
 - **Knocking things about:**
-  - smash crates and barrels;
+  - smash crates and barrels (just for the fun of it: there is nothing inside);
   - kick the street children's ball, and they'll pass it back;
   - run into a market stall and the apples go everywhere (gather them up and the stallholder will thank you);
   - barge into someone and their hat flies off;
   - splash through the gutter;
   - take a swing at a lamp post and the lantern breaks (the Watch won't like it).
 - **Mind your head:** a shout of *"Gare l'eau !"* means a pail is about to be emptied from an upper window.
+- **Carts:** a wagon you have taken (the hoarder's flour, the grain of Saint-Lazare) can be driven from the box instead of led: walk up to it and press `E`. At the Halle the porters unload it and the neighbourhood goes home with flour.
 - **Fishing:**
   - Old Mathurin on the quay by the Port Saint-Paul sells a line for 2 sous.
   - Cast from any quay or bridge, strike when the float goes under, and sell the catch to the fishwives at Les Halles.
@@ -109,13 +115,15 @@ Side activities (14 in all): the cabinetmaker's shift, unloading the flour barge
 
 ## For teachers
 
+> **Liberté City is free, from [History Sims on Teachers Pay Teachers](https://www.teacherspayteachers.com/store/history-sims).** The store sells browser-based history simulations for grades 6–12, from ancient Rome to the Gilded Age. They run on Chromebooks with no student logins, and most come with a student packet and teacher guide. Good follow-ups to this game: *French Revolution Simulation & Inquiry: Estates General to Reign of Terror*, and *Death of Marat*, a Reign of Terror mystery. The game's own **For Teachers** card links to the store as well.
+
 - **What students hand in:** the game ends with a *Historical Record & Debrief*: the student's choices and day-by-day ledger, what really happened on each day, what the game changed or simplified, and three discussion questions with answer boxes. **Copy Summary** puts all of it, answers included, on the clipboard as plain text for an LMS. There is also a Print button.
 - **What it is meant to teach:** that July 1789 grew out of a subsistence crisis (two deliberately uneventful days establish the wage-and-bread squeeze before Necker's dismissal); that revolutionary crowds formed through trust and had their own ideas of justice; the sequence and geography of July 12–14; and the hard edge of popular justice in the death of de Launay.
 - **Saving:** progress saves automatically in the browser (`localStorage`, one save per browser) and the title screen offers **Continue**. If a household is turned out, the student can retry that day.
 - **Save codes:** Pause → **Save code** gives a block of scrambled text holding the whole game (place, day and hour, purse, Aura, story so far). Paste it into **Enter a code** (pause menu or title screen) to return to that moment, on any computer. Useful when school machines clear their browser data.
-- **Secret codes:** the same box accepts `rosebud` (+1000 sous), `maincharacter` (full Aura) and `###day1` to `###day5` (jump to that day). Any code used is listed in the Historical Record and in Copy Summary, so it shows up in what students hand in.
-- **Content note:** violence is stylised and not graphic, but the killing of de Launay is described in words, as in the historical record.
-- **Simplifications** (also listed in the debrief): the money is scaled down; the official bread price stayed near 14½ sous, and the rising price stands in for shortages and queues; Paris is compressed to about a tenth of its size; one man takes part in events that involved different crowds in different quarters; the Abbaye jailbreak really happened on June 30; and the player can change what happened to de Launay, which history did not allow.
+- **Secret codes:** the same box accepts `rosebud` (+1000 sous), `maincharacter` (full Aura) and `###day1` to `###day5` (jump to that day). Any code used, and the day a game started on if earlier days were skipped, is shown at the top of the Historical Record and of Copy Summary, so it shows up in what students hand in.
+- **Content note:** violence is stylised and not graphic, but the killing of de Launay is described in words, as in the historical record. The game says so just before the scene; with younger classes (11–13) it is worth a word beforehand.
+- **Simplifications** (also listed in the debrief): the money is scaled down; the official bread price stayed near 14½ sous, and the rising price stands in for shortages and queues; Paris is compressed to about a tenth of its size; one man takes part in events that involved different crowds in different quarters; the Abbaye jailbreak really happened on June 30; and a player whom the whole Faubourg trusts can, with difficulty, change what happened to de Launay, which history did not allow.
 
 ## Technical notes
 
