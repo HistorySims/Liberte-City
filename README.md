@@ -115,6 +115,8 @@ Side activities (14 in all): the cabinetmaker's shift, unloading the flour barge
 
 ## For teachers
 
+> **Liberté City is free, from [History Sims on Teachers Pay Teachers](https://www.teacherspayteachers.com/store/history-sims).** The store sells browser-based history simulations for grades 6–12, from ancient Rome to the Gilded Age. They run on Chromebooks with no student logins, and most come with a student packet and teacher guide. Good follow-ups to this game: *French Revolution Simulation & Inquiry: Estates General to Reign of Terror*, and *Death of Marat*, a Reign of Terror mystery. The game's own **For Teachers** card links to the store as well.
+
 - **What students hand in:** the game ends with a *Historical Record & Debrief*: the student's choices and day-by-day ledger, what really happened on each day, what the game changed or simplified, and three discussion questions with answer boxes. **Copy Summary** puts all of it, answers included, on the clipboard as plain text for an LMS. There is also a Print button.
 - **What it is meant to teach:** that July 1789 grew out of a subsistence crisis (two deliberately uneventful days establish the wage-and-bread squeeze before Necker's dismissal); that revolutionary crowds formed through trust and had their own ideas of justice; the sequence and geography of July 12–14; and the hard edge of popular justice in the death of de Launay.
 - **Saving:** progress saves automatically in the browser (`localStorage`, one save per browser) and the title screen offers **Continue**. If a household is turned out, the student can retry that day.
