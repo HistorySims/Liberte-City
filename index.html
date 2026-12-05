@@ -50,6 +50,7 @@ h1,h2,h3{font-family:var(--serif);font-weight:700;margin:0;letter-spacing:.02em}
 #hTL{left:calc(12px + var(--sal));top:calc(12px + var(--sat));padding:7px 11px 8px;min-width:212px}
 #hDate{font-family:var(--serif);font-weight:700;font-size:15px;line-height:1.15}
 #hTime{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--soft);margin-top:1px}
+#hNext{font-size:11px;font-style:italic;color:var(--soft);margin-top:1px}#hNext:empty{display:none}
 #hRow{display:flex;gap:11px;align-items:center;margin-top:6px;padding-top:6px;border-top:1px solid var(--line);font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
 #hRow span{display:inline-flex;align-items:center;gap:4px}
 #hRow small{font-weight:600;font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--soft)}
@@ -58,7 +59,7 @@ h1,h2,h3{font-family:var(--serif);font-weight:700;margin:0;letter-spacing:.02em}
 #hFam i{width:11px;height:11px;border:1.5px solid var(--ink);border-radius:50%;display:inline-block}
 #hFam i.on{background:var(--red);border-color:var(--red)}
 #hFam b.ok{color:#2c6a35}#hFam b.bad{color:var(--red)}
-#hAura{left:calc(12px + var(--sal));top:calc(112px + var(--sat));padding:6px 10px 7px;width:212px}
+#hAura{left:calc(12px + var(--sal));top:calc(112px + var(--sat) + var(--nx,0px));padding:6px 10px 7px;width:212px}
 #hAura .top{display:flex;justify-content:space-between;align-items:baseline;gap:6px}
 #hAura .nm{font-family:var(--serif);font-weight:700;font-size:13px;letter-spacing:.2em}
 #hAura .cr{font-size:11px;font-weight:700;font-variant-numeric:tabular-nums;display:inline-flex;align-items:center;gap:3px}
@@ -66,7 +67,7 @@ h1,h2,h3{font-family:var(--serif);font-weight:700;margin:0;letter-spacing:.02em}
 #auraFill{position:absolute;left:0;top:0;bottom:0;width:10%;background:linear-gradient(90deg,#d9a520,#f3d36b 60%,#fff3c4);box-shadow:0 0 8px rgba(243,211,107,.9);transition:width .5s}
 #auraBar.dn #auraFill{background:linear-gradient(90deg,#7b1b2a,var(--red))}
 #auraTier{font-size:10px;letter-spacing:.06em;color:var(--soft);font-style:italic;font-family:var(--serif)}
-#hBars{left:calc(12px + var(--sal));top:calc(176px + var(--sat));width:212px;display:flex;flex-direction:column;gap:3px}
+#hBars{left:calc(12px + var(--sal));top:calc(176px + var(--sat) + var(--nx,0px));width:212px;display:flex;flex-direction:column;gap:3px}
 .bar{height:6px;background:rgba(20,16,12,.55);border:1px solid rgba(244,238,223,.75)}
 .bar i{display:block;height:100%;width:100%;background:#c0392b;transition:width .15s}
 #stBar i{background:#d8c27a}
@@ -217,11 +218,11 @@ body.touch #hMeter{bottom:calc(74px + var(--sab))}
 /* ---------- small screens ---------- */
 @media (max-width:900px),(max-height:520px){
   #hTL{padding:5px 8px 6px;min-width:176px}
-  #hDate{font-size:13px}#hTime{font-size:10px}
+  #hDate{font-size:13px}#hTime{font-size:10px}#hNext{font-size:10px}
   #hRow{gap:8px;font-size:12px;margin-top:4px;padding-top:4px}
   #hFam{font-size:10px;margin-top:3px}
-  #hAura{top:calc(98px + var(--sat));width:176px;padding:4px 8px 5px}
-  #hBars{top:calc(154px + var(--sat));width:176px}
+  #hAura{top:calc(98px + var(--sat) + var(--nx,0px));width:176px;padding:4px 8px 5px}
+  #hBars{top:calc(154px + var(--sat) + var(--nx,0px));width:176px}
   #miniWrap{width:100px;height:100px}
   #hObj{max-width:calc(100vw - 420px);font-size:12px;padding:4px 9px}
   #heatLbl{display:none}
@@ -230,16 +231,16 @@ body.touch #hMeter{bottom:calc(74px + var(--sab))}
   #cardBody{font-size:15px}
 }
 @media (max-width:640px){
-  #hObj{top:calc(196px + var(--sat));max-width:92vw}
+  #hObj{top:calc(196px + var(--sat) + var(--nx,0px));max-width:92vw}
   body.touch #hPrompt{max-width:92vw;bottom:calc(206px + var(--sab))}
   body.touch #hMeter{bottom:calc(254px + var(--sab))}
   #hDistrict{display:none}
-  #hToasts{top:calc(286px + var(--sat))}
+  #hToasts{top:calc(286px + var(--sat) + var(--nx,0px))}
 }
 /* phones held sideways: objective moves to the bottom centre between the stick and the buttons */
 @media (max-height:430px){
   #hAura{left:calc(200px + var(--sal));top:calc(12px + var(--sat))}
-  #hBars{top:calc(92px + var(--sat))}
+  #hBars{top:calc(92px + var(--sat) + var(--nx,0px))}
   #miniWrap{width:74px;height:74px}
   #miniN{font-size:8px;top:1px}
   #hDistrict{display:none}
@@ -273,6 +274,7 @@ body.touch #hMeter{bottom:calc(74px + var(--sab))}
   <div id="hTL" class="plq">
     <div id="hDate">Friday · July 10, 1789</div>
     <div id="hTime">Morning · 6:00</div>
+    <div id="hNext"></div>
     <div id="hRow">
       <span title="Your purse"><svg class="ic"><use href="#i-coin"/></svg><b id="hSous">12</b><small>sous</small></span>
       <span title="Today's price of a four-pound loaf"><svg class="ic"><use href="#i-loaf"/></svg><b id="hPrice">14</b><small>a loaf</small></span>
@@ -2951,7 +2953,7 @@ function handleUiInput() {       // keyboard / pad while a card or dialogue is u
 /* ---- HUD ---- */
 function updateHUD() {
   const D = DAYS[G.day];
-  setText('hDate', D.dow + ' · ' + D.date); setText('hTime', clockLabel()); setText('hSous', String(G.sous)); setText('hPrice', String(D.price));
+  setText('hDate', D.dow + ' · ' + D.date); setText('hTime', clockLabel()); const nx = nextDeadline(); if (UI.cache.hNext !== nx) { setText('hNext', nx); document.documentElement.style.setProperty('--nx', (nx ? $('hNext').offsetHeight + 1 : 0) + 'px'); } setText('hSous', String(G.sous)); setText('hPrice', String(D.price));
   const lf = G.loaves + G.flour; if (UI.cache.lf !== lf) { UI.cache.lf = lf; $('hLoafW').classList.toggle('hide', !lf); $('hLoaf').textContent = lf; }
   const fk = G.family + '|' + (lf > 0); if (UI.cache.fk !== fk) { UI.cache.fk = fk; const pips = $('famPips').children; for (let i = 0; i < 3; i++) pips[i].className = i < G.family ? 'on' : ''; const l = $('famLbl'); l.textContent = lf > 0 ? 'bread in hand' : 'needs bread'; l.className = lf > 0 ? 'ok' : 'bad'; }
   const au = Math.round(G.aura); if (UI.cache.au !== au) { UI.cache.au = au; $('auraFill').style.width = au + '%'; setText('auraTier', auraTier()); }
@@ -3319,11 +3321,13 @@ function knockout() {
     return () => { if (lost) toast('You lost ' + lost + ' sous.', 'bad'); if (m && m.title) toast('“' + m.title + '” failed. You can try again.', 'bad'); };
   });
 }
+const CLOCK_RATE = 1.5;                  // game minutes per real second: 6 am to midnight is twelve minutes of play
 function updateClock(dt) {
   if (RT.clockStop) return;
-  const b = G.clock; G.clock += dt * 2; const h0 = b / 60, h1 = G.clock / 60;
+  const b = G.clock; G.clock += dt * CLOCK_RATE; const h0 = b / 60, h1 = G.clock / 60;
   if (h0 < 12 && h1 >= 12) { scarePigeons(W.noonGun[0], W.noonGun[2], 45); if (d2(P.x, P.z, W.noonGun[0], W.noonGun[2]) < 70 * 70) { SFX.musket(true); FX.flash(W.noonGun[0], 1.6, W.noonGun[2] - .6); if (d2(P.x, P.z, W.noonGun[0], W.noonGun[2]) < 30 * 30) toast('Noon: the little sun-cannon of the Palais-Royal goes off.'); } else SFX.bell(196, .08); }
   if (h0 < 18 && h1 >= 18) SFX.bell(165, .1);
+  timeWarnings(h0, h1);
   if (h0 < 21 && h1 >= 21 && !G.loaves && !G.flour) toast('Nine o’clock. Still no bread for the household.', 'bad');
   if (h0 < 22.5 && h1 >= 22.5) toast('Half past ten. The Watch clears the streets at midnight — get home.', '');
   if (h0 < 23.6 && h1 >= 23.6) toast('Nearly midnight.', 'bad');
@@ -5469,6 +5473,26 @@ function travel(html, x, z, h, mins, after) {
 }
 
 /* ---------------- honest work ---------------- */
+/* the hiring hours, and the shift: a day's work ends at the six o'clock bell, however late he was taken on */
+const HIRE = { atelier: 11.5, barge: 12, press: 13 }, HIRE_WHO = { atelier: 'Dubois', barge: 'the barge master', press: 'Brune the printer' };
+function hmN(h) { return h === 12 ? 'noon' : hm(h); }
+function shift(full) { return Math.round(clamp(18 * 60 - G.clock, 240, full)); }
+function workedToday() { return G.gigs.atelier || G.gigs.barge || G.gigs.press; }
+function openJobs() { return ['atelier', 'barge', 'press'].filter(id => sideSt(id) === 'open').sort((a, b) => HIRE[a] - HIRE[b]); }
+function timeWarnings(h0, h1) {
+  if (!workedToday() && !(RT.mission && HIRE[RT.mission.id])) for (const id of openJobs()) if (h0 < HIRE[id] - 1 && h1 >= HIRE[id] - 1) toast('An hour left to find a day’s work: ' + HIRE_WHO[id] + ' takes on hands until ' + hmN(HIRE[id]) + '.', '', 'hire');
+  if (!G.loaves && !G.flour) for (const b of BAKERS) { const s = DAYS[G.day].sold[b.id]; if (s < 22 && h0 < s - 1 && h1 >= s - 1) toast(b.name + ' will be sold out by ' + hm(s) + '. You still have no bread.', 'bad', 'sold' + b.id); }
+}
+/* the one deadline that matters next, shown under the clock */
+function nextDeadline() {
+  const h = hour(), lf = G.loaves + G.flour;
+  if (G.day === 4 && !G.flags.bastilleDone) return '';
+  if (!workedToday() && !RT.mission) { const j = openJobs()[0]; if (j) return 'Work: ' + HIRE_WHO[j] + ' hires until ' + hmN(HIRE[j]); }
+  if (!lf) { const open = BAKERS.filter(b => !bakerySold(b)).map(b => [b, DAYS[G.day].sold[b.id]]).sort((p, q) => p[1] - q[1]);
+    if (!open.length) return h < 5.5 ? '' : 'Bread: sold out everywhere';
+    return open[0][1] >= 22 ? 'Bread: the bakers sell until ' + hm(open[0][1]) : 'Bread: ' + open[0][0].name + ' sells until ' + hm(open[0][1]); }
+  return h >= 18 ? 'Home by midnight' : '';
+}
 function gigAtelier() {
   startMission({ id: 'atelier', title: 'The Cabinetmaker’s Shift', steps: [
     ST_.say([['Maître Dubois', 'Four oak planks from the yard to the bench, then plane them true — and so on until the light goes. Eleven sous for the day.'], ['Maître Dubois', 'I know what bread costs, Jean-Baptiste. I also know what an armoire fetches this summer: nothing. Nobody is buying. Eleven is what the trade can pay.']]),
@@ -5476,7 +5500,7 @@ function gigAtelier() {
     ST_.go('Take your place at the bench', LOC.bench, 2.2),
     ST_.mini('Plane the planks true', 'Planing', 8, { onHit: () => { SFX.swing(); FX.chips(LOC.bench[0] - 1.6, 1.1, LOC.bench[1] + 1, 3, C.woodL); } })
   ], onDone: m => {
-    gigDone('atelier', 11, 'honest', 360, 2, 'a day at the bench'); deed('Worked a day at the Dubois workshop (11 sous)');
+    gigDone('atelier', 11, 'honest', shift(360), 2, 'a day at the bench'); deed('Worked a day at the Dubois workshop (11 sous)');
     talk([['Maître Dubois', 'Good work. Eleven sous.'], ['', 'A whole working day at the bench: 11 sous. A four-pound loaf: ' + DAYS[G.day].price + ' sous. The difference has to come from somewhere.']]);
   } });
 }
@@ -5484,14 +5508,14 @@ function gigBarge() {
   startMission({ id: 'barge', title: 'Seine Barge Unloading', steps: [
     ST_.say([['Thibault, barge master', 'Flour from the mills of Corbeil, and the bakers screaming for it. Four sacks to the granary door, ' + BARGE_PAY[G.day] + ' sous — and mind the plank.' + (G.day >= 2 ? ' Less than last week, I know. Half the barges are stuck at the barrières and the merchants are holding back.' : '')], ['Thibault', 'Funny thing, Moreau. You will carry enough flour today for a thousand loaves. Tonight you will be lucky to afford one.']]),
     ST_.carry('Carry flour sacks from the barge to the granary', LOC.barge, LOC.grenier, 4, 'sack', { spd: 4.2 })
-  ], onDone: () => { gigDone('barge', BARGE_PAY[G.day], 'honest', 360, 2, 'a day unloading the flour barge'); deed('Unloaded a flour barge at the Port au Blé (' + BARGE_PAY[G.day] + ' sous)'); } });
+  ], onDone: () => { gigDone('barge', BARGE_PAY[G.day], 'honest', shift(360), 2, 'a day unloading the flour barge'); deed('Unloaded a flour barge at the Port au Blé (' + BARGE_PAY[G.day] + ' sous)'); } });
 }
 function gigPress() {
   startMission({ id: 'press', title: 'The Hand-Press', steps: [
     ST_.say([['Maître Brune, printer', 'Ink the forme, lay the sheet, pull the bar. Two hundred and fifty pulls an hour, until evening, if you want your wage.'], ['Brune', 'Do you know why every printer in Paris wants a shop here? The Palais-Royal belongs to the Duke of Orléans. The police may not set foot in it. Here, we print what we please.']]),
     ST_.mini('Pull the bar of the press', 'Pull!', 10, { speed: 1.3, onHit: () => { SFX.door(); } })
   ], onDone: m => {
-    const pay = PRESS_PAY[G.day] + Math.min(G.day >= 2 ? 1 : 3, Math.floor(m.q.perfect / 2)); if (G.day >= 2) toast('Brune pays less than last week: “Everyone prints now, and half of it is pasted up for nothing.”', '', 'wage'); gigDone('press', pay, 'honest', 380, 2, 'a day at the press'); G.pamphlet++;
+    const pay = PRESS_PAY[G.day] + Math.min(G.day >= 2 ? 1 : 3, Math.floor(m.q.perfect / 2)); if (G.day >= 2) toast('Brune pays less than last week: “Everyone prints now, and half of it is pasted up for nothing.”', '', 'wage'); gigDone('press', pay, 'honest', shift(380), 2, 'a day at the press'); G.pamphlet++;
     deed('Worked the press at the Palais-Royal (' + pay + ' sous)'); toast('Brune lets you keep a pamphlet. People in the Faubourg would hear it read — try the fountain.', '');
   } });
 }
@@ -5835,7 +5859,7 @@ function storyBeat() {
   const d = G.day, lf = G.loaves + G.flour, D = DAYS[d], h = hour(), bread = () => lf ? null : (G.sous >= D.price ? { t: 'Buy a four-pound loaf (' + D.price + ' sous) — ' + (bakerySold(BAKERS[0]) ? 'Lebrun is sold out: try Les Halles' : 'Lebrun’s bakery'), at: bakerySold(BAKERS[0]) ? LOC.bakerH : LOC.bakery } : { t: 'You need ' + D.price + ' sous for bread and have ' + G.sous + '. Find work or another way (' + keyName('map') + ' = pocket map)', at: null });
   const home = { t: lf ? 'Bread in hand. Help a neighbour, see the city or try the river — be home by midnight' : 'Be home before midnight', at: h >= 19.5 ? LOC.home : null };
   switch (d) {
-    case 0: if (!G.gigs.atelier && h < 10) return { t: 'Go to the Dubois workshop for the day\u2019s work (he hires before 10)', at: LOC.atelier }; return bread() || home;
+    case 0: if (!G.gigs.atelier && h < HIRE.atelier) return { t: 'Go to the Dubois workshop for the day\u2019s work (he takes on hands until 11:30)', at: LOC.atelier }; return bread() || home;
     case 1: if (!G.flags.prNews) return h < 10 ? (bread() || { t: 'This afternoon, if you like: hear the news read at the Palais-Royal', at: null }) : (bread() || { t: 'Optional: hear the news read at the Palais-Royal', at: LOC.orator }); return bread() || home;
     case 2: {
       const J = id => G.inv[id] === 'with' || G.inv[id] === 'alone';
@@ -5862,9 +5886,9 @@ function storyBeat() {
 }
 function objectiveMarker() { const m = RT.mission; if (m) return m.mark; const b = RT.beat; return b && b.at ? [b.at[0], b.at[1], 2.4] : null; }
 const SIDE = [
-  { id: 'atelier', title: 'The Cabinetmaker’s Shift', where: 'Dubois workshop, Faubourg', what: 'A day\u2019s work at the bench, hired before 10 am. +11 sous.', st: () => G.day >= 2 ? 'closed' : G.gigs.atelier ? 'today' : hour() >= 10 ? 'late' : 'open' },
-  { id: 'barge', title: 'Seine Barge Unloading', where: 'Port au Blé, Place de Grève', get what() { return 'A day carrying flour sacks, hired before 10:30 am. +' + BARGE_PAY[G.day] + ' sous.'; }, st: () => G.day >= 4 ? 'closed' : G.gigs.barge ? 'today' : hour() >= 10.5 ? 'late' : 'open' },
-  { id: 'press', title: 'The Hand-Press', where: 'Print shop, Palais-Royal', get what() { return 'A day pulling the bar, hired 8 am to noon. +' + PRESS_PAY[G.day] + '–' + (PRESS_PAY[G.day] + (G.day >= 2 ? 1 : 3)) + ' sous and a pamphlet.'; }, st: () => G.day >= 4 ? 'closed' : G.gigs.press ? 'today' : (hour() < 8 || hour() >= 12) ? 'late' : 'open' },
+  { id: 'atelier', title: 'The Cabinetmaker’s Shift', where: 'Dubois workshop, Faubourg', what: 'A day\u2019s work at the bench, hired until 11:30 am; you knock off at the six o\u2019clock bell. +11 sous.', st: () => G.day >= 2 ? 'closed' : G.gigs.atelier ? 'today' : hour() >= HIRE.atelier ? 'late' : 'open' },
+  { id: 'barge', title: 'Seine Barge Unloading', where: 'Port au Blé, Place de Grève', get what() { return 'A day carrying flour sacks, hired until noon. +' + BARGE_PAY[G.day] + ' sous.'; }, st: () => G.day >= 4 ? 'closed' : G.gigs.barge ? 'today' : hour() >= HIRE.barge ? 'late' : 'open' },
+  { id: 'press', title: 'The Hand-Press', where: 'Print shop, Palais-Royal', get what() { return 'A day pulling the bar, hired 8 am to 1 pm. +' + PRESS_PAY[G.day] + '–' + (PRESS_PAY[G.day] + (G.day >= 2 ? 1 : 3)) + ' sous and a pamphlet.'; }, st: () => G.day >= 4 ? 'closed' : G.gigs.press ? 'today' : (hour() < 8 || hour() >= HIRE.press) ? 'late' : 'open' },
   { id: 'water', title: 'The Water-Carrier’s Yoke', where: 'Mère Catherine, rue de Charonne', what: 'Carry water for a neighbour. +Aura.', st: () => G.gigs.water ? 'today' : hour() >= 20 ? 'late' : 'open' },
   { id: 'news', title: 'Read the News Aloud', where: 'Trogneux fountain, Faubourg', what: 'Needs a pamphlet from the Palais-Royal. +Aura.', st: () => G.gigs.news ? 'today' : G.pamphlet > 0 ? 'open' : 'need' },
   { id: 'share', title: 'Bread for the Widow', where: 'Widow Tessier, by the fountain', what: 'Give away a loaf you can hardly spare. +Aura.', st: () => G.gigs.share ? 'today' : G.loaves > 0 ? 'open' : 'need' },
@@ -5901,9 +5925,9 @@ function setupPOIs() {
   poi({ x: LOC.pomme[0], z: LOC.pomme[1], mk: 'shop', map: 'Tavern (lie low)', label: () => RT.mission ? null : 'Step into the Pomme de Pin', use: () => tavernMenu('À la Pomme de Pin') });
   poi({ x: LOC.mother[0], z: LOC.mother[1], r: 2.4, label: () => (noM() && (hour() < 9 || hour() > 18.5)) ? 'Talk to your mother' : null, use: () => { const lf = G.loaves + G.flour; talk([['Marguerite', lf ? 'You have bread! Bring it up, my son, bring it up.' : hour() > 18 ? 'Nothing? …Then we will manage. We have managed before.' : G.sous >= DAYS[G.day].price ? 'You have the price of a loaf in your purse. Go to Lebrun before he sells out.' : 'A loaf is ' + DAYS[G.day].price + ' sous and you have ' + G.sous + '. I do not ask how you find the rest. Only come home.']]); } });
   poi({ x: LOC.atelier[0], z: LOC.atelier[1], mk: 'gig', map: 'Workshop: a day\u2019s work (+11)', show: () => sideSt('atelier') === 'open', label: () => { if (RT.mission) return null; return sideSt('atelier') === 'open' ? 'Work the day for Maître Dubois (+11 sous)' : 'Talk to Maître Dubois'; },
-    use: () => { const s = sideSt('atelier'); if (s === 'open') gigAtelier(); else talk([['Maître Dubois', G.day === 2 ? 'It is Sunday, Jean-Baptiste. The shop is shut — and the way orders are, it may as well stay shut on Monday.' : G.day >= 3 ? 'No work. The district has called out every man, and I have locked up the tools. God knows when anyone will order a commode again.' : s === 'today' ? 'That is all the work I have. Nobody is buying furniture; the gentry are frightened and the rest are hungry.' : 'The day\u2019s work was given out hours ago. Come at first light — I take on hands before ten.']]); } });
+    use: () => { const s = sideSt('atelier'); if (s === 'open') gigAtelier(); else talk([['Maître Dubois', G.day === 2 ? 'It is Sunday, Jean-Baptiste. The shop is shut — and the way orders are, it may as well stay shut on Monday.' : G.day >= 3 ? 'No work. The district has called out every man, and I have locked up the tools. God knows when anyone will order a commode again.' : s === 'today' ? 'That is all the work I have. Nobody is buying furniture; the gentry are frightened and the rest are hungry.' : 'The day\u2019s work was given out hours ago. Come tomorrow morning — I take on hands until half past eleven.']]); } });
   poi({ x: LOC.bargeMaster[0], z: LOC.bargeMaster[1], mk: 'gig', map: 'Barge: a day\u2019s work (+12)', show: () => sideSt('barge') === 'open', label: () => RT.mission || G.day >= 4 ? null : sideSt('barge') === 'open' ? 'Unload the flour barge for the day (+' + BARGE_PAY[G.day] + ' sous)' : 'Talk to the barge master',
-    use: () => { const s = sideSt('barge'); if (s === 'open') gigBarge(); else talk([['Thibault, barge master', s === 'today' ? 'You have done your share, joiner. Leave some sacks for the next hungry man.' : 'The gang was hired at dawn, joiner. Be on the quay before half past ten tomorrow.']]); } });
+    use: () => { const s = sideSt('barge'); if (s === 'open') gigBarge(); else talk([['Thibault, barge master', s === 'today' ? 'You have done your share, joiner. Leave some sacks for the next hungry man.' : 'The gang is full for today, joiner. Be on the quay before noon tomorrow.']]); } });
   poi({ x: LOC.printer[0], z: LOC.printer[1], mk: 'gig', map: 'Print shop: press work', show: () => sideSt('press') === 'open' || sideSt('pressrun') === 'open', label: () => RT.mission || G.day >= 4 ? null : 'Talk to Brune the printer',
     use: () => { const a = sideSt('press'), b = sideSt('pressrun'); talk([['Maître Brune', a === 'open' || b === 'open' ? 'You have the shoulders for the bar. What will it be?' : 'Nothing for you now, Moreau. Come back in working hours.', [
       { t: 'Work the day on the press (+' + PRESS_PAY[G.day] + ' to ' + (PRESS_PAY[G.day] + (G.day >= 2 ? 1 : 3)) + ' sous)', sub: a === 'open' ? 'Honest work — it will take most of the day.' : a === 'today' ? 'You have done your day\u2019s work here.' : 'He hires pressmen between eight and noon.', off: a !== 'open', fn: gigPress },
