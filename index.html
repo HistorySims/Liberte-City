@@ -1169,6 +1169,7 @@ function buildCite() {
   };
   const bx = (lx, lz, y, w, h, d, hex, ao, noTop, rot) => { const p = wp(lx, lz); SB.box(p[0], y, p[1], w, h, d, hex, -(ND.th + (rot || 0)), ao, noTop); };
   const cy = (lx, lz, y, r0, r1, h, hex, seg, noCap) => { const p = wp(lx, lz); SB.cyl(p[0], y, p[1], r0, r1, h, hex, seg, noCap); };
+  SB.tag = 4;                                                  // dressed stone from here on (see ASHLAR_GLSL)
   // an upright pointed opening on a wall facing local (nx, nz): a window, a door, a belfry lancet, a niche
   const lancet = (lx, lz, y0, w, h, nx, nz, hex) => {
     const ux = -nz * w / 2, uz = nx * w / 2, ys = y0 + h - w * .75, px = lx + nx * .04, pz = lz + nz * .04, e = [nx, 0, nz];
@@ -1260,12 +1261,12 @@ function buildCite() {
   for (let i = 0; i < 22; i++) lancet(-.06, -7.6 + i * .724, 14.2, .36, 1.5, -1, 0, DK);    // the open arcade of the Great Gallery
   // nave and choir, with their lead roof
   bx((n0 + ap) / 2, 0, 0, ap - n0, VH, NW * 2, S, 1, true);
-  SB.tag = 3; for (const sd of [-1, 1]) q([[n0 - .3, VH, sd * (NW + .35)], [ap, VH, sd * (NW + .35)], [ap, VH + RH, 0], [n0 - .3, VH + RH, 0]], [0, .6, sd], C.slate, .95); SB.tag = 1;
+  SB.tag = 3; for (const sd of [-1, 1]) q([[n0 - .3, VH, sd * (NW + .35)], [ap, VH, sd * (NW + .35)], [ap, VH + RH, 0], [n0 - .3, VH + RH, 0]], [0, .6, sd], C.slate, .95); SB.tag = 4;
   q([[n0 - .3, VH, -(NW + .35)], [n0 - .3, VH, NW + .35], [n0 - .3, VH + RH, 0], [n0 - .3, VH + RH, 0]], [-1, 0, 0], S);
   // the aisles, their windows, and the flying buttresses that hold up the vault
   for (const sd of [-1, 1]) {
     bx((n0 + ap) / 2, sd * (NW + AW) / 2, 0, ap - n0, AH, AW - NW, S, 1, true);
-    SB.tag = 3; q([[n0, AH, sd * (AW + .3)], [ap, AH, sd * (AW + .3)], [ap, AH + 2.2, sd * NW], [n0, AH + 2.2, sd * NW]], [0, .8, sd], C.slate, .92); SB.tag = 1;
+    SB.tag = 3; q([[n0, AH, sd * (AW + .3)], [ap, AH, sd * (AW + .3)], [ap, AH + 2.2, sd * NW], [n0, AH + 2.2, sd * NW]], [0, .8, sd], C.slate, .92); SB.tag = 4;
     for (const wx of [8.4, 11.2, 14, 16.8, 19.3, 27.4, 30.2]) { lancet(wx, sd * NW, AH + 2.6, 1.2, 3.2, 0, sd, GL); lancet(wx, sd * AW, 2.3, 1.2, 4.5, 0, sd, GL); }
     for (const px of [7, 9.8, 12.6, 15.4, 18.2, 28.8, 31.6]) {
       bx(px, sd * (AW + .5), 0, .8, 11.4, 1.0, S, .9); cy(px, sd * (AW + .5), 11.4, .5, 0, 1.8, SL, 4);
@@ -1275,7 +1276,7 @@ function buildCite() {
   // the transept, with the great roses north and south
   const tm = (tr0 + tr1) / 2, tw = (tr1 - tr0) / 2;
   bx(tm, 0, 0, tr1 - tr0, VH, TR * 2, S, 1, true);
-  SB.tag = 3; for (const k of [-1, 1]) q([[tm + k * (tw + .35), VH, -TR - .3], [tm + k * (tw + .35), VH, TR + .3], [tm, VH + RH, TR + .3], [tm, VH + RH, -TR - .3]], [k, .6, 0], C.slate, .95); SB.tag = 1;
+  SB.tag = 3; for (const k of [-1, 1]) q([[tm + k * (tw + .35), VH, -TR - .3], [tm + k * (tw + .35), VH, TR + .3], [tm, VH + RH, TR + .3], [tm, VH + RH, -TR - .3]], [k, .6, 0], C.slate, .95); SB.tag = 4;
   for (const sd of [-1, 1]) {
     q([[tm - tw - .35, VH, sd * TR], [tm + tw + .35, VH, sd * TR], [tm, VH + RH, sd * TR], [tm, VH + RH, sd * TR]], [0, 0, sd], S);
     rose(tm, sd * TR, 9.4, 2.2, 0, sd, sd < 0 ? 0x3a3a8e : 0x8e2a3a, sd < 0 ? 0x5a3a7e : 0x2c3f8a);
@@ -1284,7 +1285,7 @@ function buildCite() {
   }
   // the apse and the ambulatory round it, with radiating buttresses
   cy(ap, 0, 0, NW, NW, VH, S, 12, true); cy(ap, 0, 0, AW, AW, AH, S, 16, true);
-  SB.tag = 3; cy(ap, 0, VH, NW + .35, 0, RH, C.slate, 12, true); cy(ap, 0, AH, AW + .3, NW, 2.2, C.slate, 16, true); SB.tag = 1;
+  SB.tag = 3; cy(ap, 0, VH, NW + .35, 0, RH, C.slate, 12, true); cy(ap, 0, AH, AW + .3, NW, 2.2, C.slate, 16, true); SB.tag = 4;
   for (let i = 0; i < 5; i++) { const f = (i - 2) * .55, ca = Math.cos(f), sa = Math.sin(f); lancet(ap + ca * (NW + .03), sa * (NW + .03), AH + 2.6, 1.0, 3.2, ca, sa, GL); lancet(ap + ca * (AW + .03), sa * (AW + .03), 2.3, 1.1, 4.5, ca, sa, GL); }
   const rads = [];
   for (let i = 0; i < 4; i++) {
@@ -1298,6 +1299,7 @@ function buildCite() {
   { const p = wp(ap, 0); COL.circ(p[0], p[1], AW + .1, 12); } for (const r of rads) { const p = wp(r[0], r[1]); COL.circ(p[0], p[1], .65, 11); }
   W.mapND.push(rectP(-.5, 5.6, -FW, FW), rectP(5.6, ap, -AW, AW), rectP(tr0, tr1, -TR, TR), poly(Array.from({ length: 12 }, (_, i) => { const f = -Math.PI / 2 + i / 11 * Math.PI; return [ap + Math.cos(f) * AW, Math.sin(f) * AW]; })));
 
+  SB.tag = 1;
   /* the Hôtel-Dieu, Paris's great hospital, along the south side of the parvis */
   { const x0 = -18, x1 = -1.8, z0 = 6.2, z1 = 10.1, h = 10, xm = (x0 + x1) / 2, zm = (z0 + z1) / 2, HW = 0xd5c8aa;
     ND.hd = { x0, x1, z0, z1, door: [xm + 1.4, z0] };
@@ -1797,6 +1799,41 @@ function buildWorld() {
   for (const p of [[24, 52], [62, 52], [24, 98], [-58, -50], [-2, -50], [-58, 6], [-2, 6], [-144, -14], [-110, -14], [-144, -66], [-110, -66], [-303, -8], [-247, 58], [-303, 58], [-250, 150], [-197, 142], [-36, 141], [128, 30], [186, 30], [231, -60], [231, -96], [262, 60], [300, 60], [262, 78], [220, 44], [20, -110], [-177, -106], [-1, -150]]) lamp(p[0], p[1]);
 }
 
+// Ashlar, drawn the way you would sketch it: not every joint, just a scatter of T and L marks at the corners of big
+// blocks, a little wobbly and broken, so the wall reads as large dressed stone without turning into a brick grid.
+const ASHLAR_GLSL = `
+float ashH(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+float ashlar(vec3 wp, vec3 wn, float vd, float drum) {
+  vec2 tn = vec2(-wn.z, wn.x); float tl = length(tn); if (tl < .2) return 1.; tn /= tl;
+  float u = drum > 0. ? atan(wn.z, wn.x) * drum : dot(wp.xz, tn), y = wp.y;   // on a column, measure round the drum
+  const float CH = .84, BW = 1.75;
+  float LW = max(.024, vd * .0011), fade = clamp(1.7 - vd / 60., 0., 1.);
+  float r = floor(y / CH), off = ashH(vec2(r, 7.)) * BW, bi = floor((u + off) / BW);
+  float k = 1. + (ashH(vec2(bi, r) + .37) - .5) * .1 * fade;
+  float ink = 0.;
+  {
+    float j = floor((u + off) / BW + .5), xj = j * BW - off; vec2 id = vec2(j, r); float hv = ashH(id + 3.1);
+    float dx = abs(u - xj + sin(y * 9. + j * 1.7) * .014), fy = y - r * CH, len = (.3 + .45 * ashH(id + 5.3)) * CH;
+    bool bot = hv > .35 && (hv < .75 || hv > .93), top = hv >= .75;
+    float gap = step(.18, ashH(vec2(floor(y * 7.), j)));
+    if (dx < LW && ((bot && fy < len) || (top && CH - fy < len))) ink = max(ink, gap * (.6 + .4 * ashH(id + 8.)));
+  }
+  {
+    float rb = floor(y / CH + .5), dy = abs(y - rb * CH + sin(u * 6. + rb * 2.3) * .014);
+    if (dy < LW) for (int s = 0; s < 2; s++) {
+      float rr = rb - float(s), of2 = ashH(vec2(rr, 7.)) * BW, j = floor((u + of2) / BW + .5), xj = j * BW - of2;
+      vec2 id = vec2(j, rr); float hv = ashH(id + 3.1);
+      bool has = s == 0 ? (hv > .35 && (hv < .75 || hv > .93)) : hv >= .75;
+      if (has) {
+        float hk = ashH(id + 9.7), la = hk < .55 ? (.25 + .55 * ashH(id + 1.9)) : 0., lb = hk > .3 ? (.25 + .55 * ashH(id + 2.7)) : 0., d = u - xj;
+        float gap = step(.15, ashH(vec2(floor(u * 6.), rb)));
+        if ((d < 0. && -d < la) || (d >= 0. && d < lb)) ink = max(ink, gap * (.6 + .4 * ashH(id + 8.)));
+      }
+    }
+  }
+  return k * (1. - ink * .3 * fade * min(1., .03 / LW));
+}`;
+
 /* ============================ 5 · RENDER ============================ */
 const R = { pr: 1, night: 0, t: 0 };
 // An "immediate mode" instancer: every moving thing in Paris (people, horses, carts, cannon, markers)
@@ -2007,7 +2044,7 @@ function initRender() {
       // (Lambert materials are not given cameraPosition in r128, so the view distance comes from the vertex shader)
       sh.vertexShader = 'varying vec3 vWP; varying vec3 vWN; varying float vVD;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vWP = (modelMatrix * vec4(transformed, 1.0)).xyz; vWN = normal;')
         .replace('#include <project_vertex>', '#include <project_vertex>\n vVD = length(mvPosition.xyz);');
-      sh.fragmentShader = 'uniform sampler2D wallTex; varying vec3 vWP; varying vec3 vWN; varying float vVD;\nfloat h12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }\n'
+      sh.fragmentShader = 'uniform sampler2D wallTex; varying vec3 vWP; varying vec3 vWN; varying float vVD;\nfloat h12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }\n' + ASHLAR_GLSL + '\n'
         + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
         #ifdef WALLTEX
         {
@@ -2016,7 +2053,10 @@ function initRender() {
         vec2 uv = an.y > .7 ? vWP.xz : vec2(an.x > an.z ? vWP.z : vWP.x, vWP.y);
         float t = texture2D(wallTex, uv * .16).r;
         float k = mix(.7, 1.28, t);
-        if (tag > 1.5 && an.y < .985) {                      // a roof: courses of tiles or slates, laid up the slope
+        if (tag > 3.5) {                                     // 4: dressed stone (the cathedral), see ASHLAR_GLSL
+          k = mix(1., k, .55);
+          if (an.y < .7) k *= ashlar(vWP, wn, vVD, 0.) * mix(.84, 1., smoothstep(0., 2.4, vWP.y));
+        } else if (tag > 1.5 && an.y < .985) {                      // a roof: courses of tiles or slates, laid up the slope
           float sl = sqrt(1. - wn.y * wn.y); vec2 dn = wn.xz / sl;
           bool slate = tag > 2.5; float rh = slate ? .17 : .2; float cw = slate ? .26 : .18;
           float row = vWP.y / sl / rh; float ri = floor(row); float rf = row - ri;
@@ -5816,7 +5856,16 @@ const ABBE = 'The Abbé Vallée';
 
 function buildNave() {
   const g = new THREE.Group(); g.position.set(NV.x, 0, NV.z); g.visible = false;
-  const M = NAVE.mats, mat = hex => M[hex] || (M[hex] = new THREE.MeshLambertMaterial({ color: hex, side: THREE.DoubleSide }));
+  const ashMat = (hex, drum) => {                                    // the walls and piers: big blocks, sketched in with T and L joints (ASHLAR_GLSL)
+    const m = new THREE.MeshLambertMaterial({ color: hex, side: THREE.DoubleSide });
+    m.onBeforeCompile = sh => {
+      sh.vertexShader = 'varying vec3 vAP; varying vec3 vAN; varying float vAD;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vAP = (modelMatrix * vec4(transformed, 1.0)).xyz; vAN = mat3(modelMatrix) * objectNormal;')
+        .replace('#include <project_vertex>', '#include <project_vertex>\n vAD = length(mvPosition.xyz);');
+      sh.fragmentShader = 'varying vec3 vAP; varying vec3 vAN; varying float vAD;\n' + ASHLAR_GLSL + '\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= ashlar(vAP, normalize(vAN), vAD, ' + (drum || 0).toFixed(2) + ');');
+    };
+    m.customProgramCacheKey = () => 'ashlar' + (drum || 0); return m;
+  };
+  const M = NAVE.mats, mat = hex => M[hex] || (M[hex] = hex === STONE || hex === STONED ? ashMat(hex) : new THREE.MeshLambertMaterial({ color: hex, side: THREE.DoubleSide }));
   const add = (geo, m, x, y, z, ry) => { const o = new THREE.Mesh(geo, typeof m === 'number' ? mat(m) : m); o.position.set(x, y, z); if (ry) o.rotation.y = ry; g.add(o); return o; };
   const box = (w, h, d, x, y, z, hex, ry) => add(new THREE.BoxGeometry(w, h, d), hex, x, y, z, ry);
   const quad = (pts, m) => {                                // four corners, two triangles, lit both sides
@@ -5861,7 +5910,7 @@ function buildNave() {
   // piers with their capitals (the crossing piers are stouter)
   for (const px of NV_PIERS) for (const sd of [-1, 1]) {
     const big = px === 24 || px === 29, r = big ? .78 : .55;
-    add(new THREE.CylinderGeometry(r, r, 5.3, 10), STONE, px, 2.65, sd * 4.6); box(r * 2 + .3, .35, r * 2 + .3, px, 5.2, sd * 4.6, STONED); box(r * 2 + .2, .3, r * 2 + .2, px, .15, sd * 4.6, STONED);
+    add(new THREE.CylinderGeometry(r, r, 5.3, 10), M['drum' + r] || (M['drum' + r] = ashMat(STONE, r)), px, 2.65, sd * 4.6); box(r * 2 + .3, .35, r * 2 + .3, px, 5.2, sd * 4.6, STONED); box(r * 2 + .2, .3, r * 2 + .2, px, .15, sd * 4.6, STONED);
     if (big) box(.5, 9.8, .5, px, 10, sd * 4.6 + (sd > 0 ? -.6 : .6), STONE);                    // the shafts that carry the crossing arches up into the vault
   }
   // the walls: the west front, the aisles, the transept with its roses, the apse
@@ -5880,7 +5929,7 @@ function buildNave() {
   }
   add(new THREE.CircleGeometry(2.3, 24), roseMat('#2a3c9a', '#a02232', 13), .03, 12.9, 0, Math.PI / 2);                               // the west rose, half hidden by the organ
   // the apse, with tall windows over the altar, and its half-dome
-  add(new THREE.CylinderGeometry(4.6, 4.6, 15, 18, 1, true, 0, Math.PI), STONE, 38, 7.5, 0);
+  add(new THREE.CylinderGeometry(4.6, 4.6, 15, 18, 1, true, 0, Math.PI), M.drumApse || (M.drumApse = ashMat(STONE, 4.6)), 38, 7.5, 0);
   add(new THREE.CylinderGeometry(0, 4.6, 2.6, 18, 1, true, 0, Math.PI), VAULT, 38, 16.3, 0);
   for (let i = 0; i < 5; i++) { const f = (i - 2) * .52; lancet(38 + Math.cos(f) * 4.5, 11.4, Math.sin(f) * 4.5, 1.2, 4.4, Math.PI / 2 - f + Math.PI, i % 2 ? gA : gB); }
   // the vaults: a pointed vault down the nave and choir, crossed by the transept's, with ribs
@@ -5893,7 +5942,7 @@ function buildNave() {
   for (let i = 0; i < 10; i++) { const x0 = [0, 3.5, 7, 10.5, 14, 17.5, 21, 29, 32, 35][i], x1 = [3.5, 7, 10.5, 14, 17.5, 21, 24, 32, 35, 38][i], len = hyp(x1 - x0, 8.6);
     for (const sd of [-1, 1]) { const r = box(.16, .16, len, (x0 + x1) / 2, 16.1, 0, RIB); r.rotation.y = Math.atan2(x1 - x0, sd * 8.6); } }
   // the organ over the west door, on its tribune, and the door itself open on the daylight
-  box(2.4, .6, 9, 1.2, 5.6, 0, WOOD); for (const sd of [-1, 1]) add(new THREE.CylinderGeometry(.22, .22, 5.3, 8), STONED, 2.1, 2.65, sd * 3);
+  box(2.4, .6, 9, 1.2, 5.6, 0, WOOD); for (const sd of [-1, 1]) add(new THREE.CylinderGeometry(.22, .22, 5.3, 8), M.drumS || (M.drumS = ashMat(STONED, .22)), 2.1, 2.65, sd * 3);
   box(1.3, 5.4, 7.4, .7, 8.6, 0, 0x3a2818); box(1.5, .4, 7.8, .75, 11.5, 0, GOLD);
   for (let i = 0; i < 11; i++) { const h = 2.4 + Math.abs(5 - i) * .3; add(new THREE.CylinderGeometry(.13, .13, h, 8), 0xb8bcc4, 1.42, 6.3 + h / 2, -3 + i * .6); }
   NAVE.door = lancet(.05, 2.3, 0, 2.4, 4.6, Math.PI / 2, new THREE.MeshBasicMaterial({ color: 0xfff2d0, side: THREE.DoubleSide }));
