@@ -2423,7 +2423,7 @@ function setSky(hour, overcast) {
   R.scene.fog.near = lerp(90, 60, Math.max(night, oc * .6)); R.scene.fog.far = lerp(350, 250, Math.max(night, oc * .5));
   { // the haze: a morning mist that lies on the river and burns off by eleven, comes back a little in the evening
     const mist = hour < 5 ? .6 : hour < 9 ? 1 : hour < 11 ? lerp(1, 0, (hour - 9) / 2) : hour > 19 ? clamp((hour - 19) / 2, 0, .7) : 0;
-    FOG_U.fogHaze.value.set((.0028 + .0014 * mist + .0012 * oc) * (1 - night * .3), lerp(1 / 20, 1 / 10, mist), .0015 + .0065 * mist, R.hazeK === undefined ? 1 : R.hazeK);
+    FOG_U.fogHaze.value.set((.0028 + .0014 * mist + .0012 * oc) * (1 - night * .3), lerp(1 / 20, 1 / 10, mist), .0015 + .0065 * mist, RT.nave || RT.attic ? 0 : R.hazeK === undefined ? 1 : R.hazeK);   // (no sky-coloured haze indoors)
   }
   R.skyU.sunD.value.copy(R.sunDir); R.skyU.sunC.value.copy(R.sun.color).multiplyScalar((day ? .75 : .18) * (1 - oc * .8));   // a soft glow around the sun (or moon)
   const sy = Math.max(R.sunDir.y, .2); R.cloudU.cloudS.value.set(R.sunDir.x / sy, R.sunDir.z / sy, 0, day ? .55 * (1 - night) : 0);
