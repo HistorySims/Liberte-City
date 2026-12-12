@@ -431,7 +431,7 @@ const store = {
 // Everything is synthesised with the Web Audio API: oscillators for pitched
 // sounds, one shared white-noise buffer pushed through filters for the rest.
 const SFX = (() => {
-  let ctx = null, out = null, nbuf = null, amb = null;
+  let ctx = null, out = null, nbuf = null, bbuf = null, bed = null, revIn = null;
   let muted = store.get('liberte-city-mute') === '1';
   function init() {
     if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
@@ -439,13 +439,52 @@ const SFX = (() => {
     try { ctx = new AC(); } catch (e) { ctx = null; return; }
     out = ctx.createGain(); out.gain.value = muted ? 0 : 1;
     const comp = ctx.createDynamicsCompressor(); out.connect(comp); comp.connect(ctx.destination);
-    nbuf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 2), ctx.sampleRate);
+    const sr = ctx.sampleRate;
+    nbuf = ctx.createBuffer(1, Math.floor(sr * 2), sr);
     const d = nbuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    const src = ctx.createBufferSource(); src.buffer = nbuf; src.loop = true;
-    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 480; bp.Q.value = .5;
-    const g = ctx.createGain(); g.gain.value = 0; src.connect(bp); bp.connect(g); g.connect(out); src.start();
-    amb = { g, bp };
+    { // brown noise for the river: six seconds, its end faded into its start so the loop has no seam
+      const L = Math.floor(sr * 6), X = Math.floor(sr * .3), tmp = new Float32Array(L + X); let b = 0, m = 0;
+      for (let i = 0; i < L + X; i++) { b = b * .997 + (Math.random() * 2 - 1) * .03; tmp[i] = b; }
+      for (let i = 0; i < X; i++) { const k = i / X; tmp[i] = tmp[i] * k + tmp[L + i] * (1 - k); }
+      for (let i = 0; i < L; i++) m = Math.max(m, Math.abs(tmp[i]));
+      bbuf = ctx.createBuffer(1, L, sr); const bd = bbuf.getChannelData(0); for (let i = 0; i < L; i++) bd[i] = tmp[i] / m;
+    }
+    { // the nave's echo: three seconds of darkening, dying noise, a little different in each ear
+      const L = Math.floor(sr * 3), ir = ctx.createBuffer(2, L, sr);
+      for (let c = 0; c < 2; c++) { const a = ir.getChannelData(c); let lp = 0; for (let i = 0; i < L; i++) { const t = i / L; lp += (Math.random() * 2 - 1 - lp) * (.5 - .42 * t); a[i] = lp * Math.pow(1 - t, 2.4) * (i < sr * .02 ? i / (sr * .02) : 1); } }
+      const rev = ctx.createConvolver(); rev.buffer = ir; revIn = ctx.createGain(); revIn.gain.value = 0; out.connect(revIn); revIn.connect(rev); rev.connect(comp);
+    }
+    bed = makeBeds();
   }
+  // The beds under everything: a crowd's babble, the city beyond the roofs, the river, a fountain. Each is a looping
+  // noise through filters, with slow oscillators on its gain so it breathes; bed() sets how loud each one is.
+  function lfo(f, depth, param) { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = f; g.gain.value = depth; o.connect(g); g.connect(param); o.start(); }
+  function loop(buf, rate) { const s = ctx.createBufferSource(); s.buffer = buf; s.loop = true; s.playbackRate.value = rate; s.start(0, Math.random() * buf.duration); return s; }
+  function filt(type, f, q) { const b = ctx.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; return b; }
+  function gain(v) { const g = ctx.createGain(); g.gain.value = v; return g; }
+  function makeBeds() {
+    const B = {};
+    { // people talking nearby: three bands where voices carry, each fluttering at its own syllable rate
+      const src = loop(nbuf, .97), lvl = B.crowd = gain(0); lvl.connect(out);
+      [[420, 2.4, .55, 3.3, .3], [1050, 3, .5, 4.9, .28], [2300, 3.5, .22, 6.1, .1]].forEach((b, i) => {
+        const bp = filt('bandpass', b[0], b[1]), g = gain(b[2]); src.connect(bp); bp.connect(g); g.connect(lvl); lfo(b[3], b[4], g.gain); if (!i) lfo(.7, 70, bp.frequency);
+      });
+    }
+    { // the rest of the city, beyond the rooftops: a low murmur that swells and sinks, and is muffled indoors
+      const src = loop(nbuf, .89), bp = filt('bandpass', 360, .7), lp = B.cityLP = filt('lowpass', 560, .5), sw = gain(1), lvl = B.city = gain(0);
+      src.connect(bp); bp.connect(lp); lp.connect(sw); sw.connect(lvl); lvl.connect(out); lfo(.071, .3, sw.gain); lfo(.13, .15, sw.gain);
+    }
+    { // the Seine against the quay stones: slow, uneven laps
+      const src = loop(bbuf, 1.5), hp = filt('highpass', 110, .5), lp = filt('lowpass', 1100, .4), lap = gain(.55), lvl = B.water = gain(0);
+      src.connect(hp); hp.connect(lp); lp.connect(lap); lap.connect(lvl); lvl.connect(out); lfo(.41, .28, lap.gain); lfo(.67, .18, lap.gain); lfo(.23, 300, lp.frequency);
+    }
+    { // a fountain's splash and patter
+      const src = loop(nbuf, 1.13), bp = filt('bandpass', 2400, .6), fl = gain(.7), lvl = B.fount = gain(0);
+      src.connect(bp); bp.connect(fl); fl.connect(lvl); lvl.connect(out); lfo(8.5, .25, fl.gain); lfo(3.7, .15, fl.gain);
+    }
+    return B;
+  }
+  const BED_MAX = { crowd: .08, city: .06, water: .065, fount: .03 };
   function tone(f, d, o) {
     if (!ctx || muted) return; o = o || {};
     const t = ctx.currentTime + (o.at || 0), os = ctx.createOscillator(), g = ctx.createGain(), a = o.a || .005;
@@ -467,8 +506,26 @@ const SFX = (() => {
     init, tone, noise,
     get muted() { return muted; },
     toggle() { muted = !muted; store.set('liberte-city-mute', muted ? '1' : '0'); if (out) out.gain.value = muted ? 0 : 1; return muted; },
-    amb(level) { if (amb && ctx) amb.g.gain.setTargetAtTime(clamp(level, 0, 1) * .05, ctx.currentTime, .6); },
-    step(run) { noise(.045, { f: run ? 950 : 640, v: run ? .05 : .035, type: 'bandpass', q: 1.3 }); tone(run ? 95 : 80, .04, { v: .025 }); },
+    // levels (0..1) for the beds; muffle: indoors, where the city comes through the walls; echo: under the nave's vault
+    bed(o) {
+      if (!bed || !ctx) return; const t = ctx.currentTime;
+      for (const k in BED_MAX) if (o[k] !== undefined) bed[k].gain.setTargetAtTime(clamp(o[k], 0, 1) * BED_MAX[k], t, k === 'crowd' || k === 'city' ? .8 : .4);
+      bed.cityLP.frequency.setTargetAtTime(o.muffle ? 230 : 560, t, .3);
+      revIn.gain.setTargetAtTime(o.echo ? 2 : 0, t, .5);       // (the browser scales the echo some 7 dB below what goes in)
+    },
+    // a footstep on what lies underfoot (see groundAt); wet: through the gutter, or in shoes still full of the Seine
+    step(run, g, wet) {
+      const v = run ? 1.3 : 1, r = rnd(.9, 1.1);
+      if (g === 'gravel') { for (let i = 0; i < 4; i++) noise(.03, { f: rnd(2200, 4400), type: 'bandpass', q: .8, v: .037 * v, at: i * .016 + rnd(0, .008) }); noise(.05, { f: 380, v: .036 * v }); }
+      else if (g === 'grass') { noise(.1, { f: 2400 * r, type: 'highpass', v: .011 * v, a: .02 }); noise(.06, { f: 260, v: .025 * v }); }
+      else if (g === 'dirt') { noise(.06, { f: 360 * r, v: .05 * v }); tone(68 * r, .05, { v: .022 * v }); }
+      else if (g === 'wood') { tone(185 * r, .07, { to: 115, type: 'triangle', v: .03 * v }); noise(.045, { f: 850 * r, type: 'bandpass', q: 1.6, v: .024 * v }); }
+      else if (g === 'flag') { noise(.035, { f: 1500 * r, type: 'bandpass', q: 1.4, v: .042 * v }); noise(.012, { f: 3600, type: 'highpass', v: .016 * v }); tone(92 * r, .035, { v: .02 * v }); }
+      else { noise(.045, { f: (run ? 950 : 640) * r, v: .035 * v, type: 'bandpass', q: 1.3 }); tone((run ? 95 : 80) * r, .04, { v: .025 }); }   // cobbles
+      if (wet) noise(.07, { f: 1300 * r, to: 700, type: 'bandpass', q: 2.2, v: .025, at: .02 });
+    },
+    lap(v) { noise(.18, { f: 1400, to: 300, v: .06 * v, a: .02 }); },                       // the river slapping a stone
+    roar(v) { noise(2.6, { f: 520, to: 760, type: 'bandpass', q: 1.1, v: .08 * v, a: .9 }); noise(2.2, { f: 1200, to: 1000, type: 'bandpass', q: 2, v: .024 * v, a: 1, at: .15 }); },   // a crowd, far off, roaring
     swing() { noise(.13, { f: 1900, to: 450, v: .07, type: 'bandpass', q: .8 }); },
     thud() { tone(140, .13, { to: 52, v: .3 }); noise(.07, { f: 520, v: .18 }); },
     wood() { tone(230, .07, { to: 120, v: .22, type: 'triangle' }); noise(.05, { f: 1900, v: .13, type: 'bandpass' }); },
@@ -485,7 +542,12 @@ const SFX = (() => {
     cheer(v) { v = v || 1; noise(1.7, { f: 850, to: 1500, v: .2 * v, type: 'bandpass', q: .9, a: .25 }); noise(1.3, { f: 2300, v: .06 * v, type: 'bandpass', q: 1.6, a: .3, at: .1 }); },
     murmur() { noise(.9, { f: 380, to: 300, v: .13, type: 'bandpass', q: 1.2, a: .15 }); },
     shout() { tone(205, .34, { to: 335, type: 'sawtooth', v: .1, a: .03 }); tone(410, .3, { to: 650, type: 'square', v: .03, a: .03 }); noise(.26, { f: 1150, type: 'bandpass', v: .07, q: 2 }); },
-    hoof() { tone(125, .05, { to: 70, v: .13 }); tone(110, .05, { to: 65, v: .11, at: .1 }); },
+    hoof(g) {
+      const soft = g === 'grass' || g === 'dirt' || g === 'gravel', k = soft ? .6 : 1;
+      tone(125, .05, { to: 70, v: .13 * k }); tone(110, .05, { to: 65, v: .11 * k, at: .1 });
+      if (!soft) { noise(.02, { f: 2600, type: 'bandpass', q: 1.2, v: .045 }); noise(.02, { f: 2400, type: 'bandpass', q: 1.2, v: .035, at: .1 }); }
+      else if (g === 'gravel') { noise(.05, { f: 3200, type: 'bandpass', q: .8, v: .035 }); noise(.05, { f: 3000, type: 'bandpass', q: .8, v: .03, at: .1 }); }
+    },
     drum() { noise(.07, { f: 280, v: .3 }); tone(112, .1, { to: 68, v: .26 }); },
     roll() { [0, .12, .24, .30, .36, .6, .72, .84, 1.08].forEach(t => { noise(.06, { f: 300, v: .22, at: t }); tone(108, .08, { to: 70, v: .2, at: t }); }); },
     rattle() { for (let i = 0; i < 8; i++) noise(.02, { f: 3200, type: 'highpass', v: .1, at: i * .045 }); },
@@ -926,10 +988,14 @@ Batch.prototype.box = function (x, y, z, w, h, d, hex, ry, ao, noTop) {
   const col = colOf(hex), c = Math.cos(ry || 0), s = Math.sin(ry || 0), hw = w / 2, hd = d / 2, y1 = y + h;
   const X = (lx, lz) => x + c * lx + s * lz, Z = (lx, lz) => z - s * lx + c * lz;
   const k = [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]], px = k.map(p => X(p[0], p[1])), pz = k.map(p => Z(p[0], p[1]));
-  const lo = ao === undefined ? (y < .5 ? .8 : .93) : ao;
+  const lo = ao === undefined ? (y < .5 ? .8 : .93) : ao, e = this.eave || 0;
   for (let i = 0; i < 4; i++) {
     const j = (i + 1) % 4, mx = (px[i] + px[j]) / 2 - x, mz = (pz[i] + pz[j]) / 2 - z;
-    this.quad(px[i], y, pz[i], px[j], y, pz[j], px[j], y1, pz[j], px[i], y1, pz[i], mx, 0, mz, col, lo, lo, 1, 1);
+    if (e && h > e * 2.5) {                                // a house wall: it darkens into the shadow under its eaves (this.eave metres, to this.eaveK)
+      const ym = y1 - e, sm = lo + (1 - lo) * (h - e) / h, st = sm * this.eaveK;
+      this.quad(px[i], y, pz[i], px[j], y, pz[j], px[j], ym, pz[j], px[i], ym, pz[i], mx, 0, mz, col, lo, lo, sm, sm);
+      this.quad(px[i], ym, pz[i], px[j], ym, pz[j], px[j], y1, pz[j], px[i], y1, pz[i], mx, 0, mz, col, sm, sm, st, st);
+    } else this.quad(px[i], y, pz[i], px[j], y, pz[j], px[j], y1, pz[j], px[i], y1, pz[i], mx, 0, mz, col, lo, lo, 1, 1);
   }
   if (!noTop) this.quad(px[0], y1, pz[0], px[1], y1, pz[1], px[2], y1, pz[2], px[3], y1, pz[3], 0, 1, 0, col, 1.05, 1.05, 1.05, 1.05);
 };
@@ -1009,7 +1075,14 @@ Batch.prototype.build = function (mat, scene, order) {
 const SB = new Batch();        // sunlit scenery
 const LITB = new Batch();      // windows that glow after dark
 const DB = new Batch(false, 60); // fine facade detail (window frames, glazing bars, floor bands): small chunks drawn only near the camera, no shadow, none in Low
-const W = { mapRects: [], mapCircs: [], trees: [], lamps: [], res: [], stalls: [], dyn: {}, barr: {}, clutter: [], posters: [], seats: [], chimneys: [], wins: [], gutters: [] };
+const W = { mapRects: [], mapCircs: [], trees: [], lamps: [], res: [], stalls: [], dyn: {}, barr: {}, clutter: [], posters: [], seats: [], chimneys: [], wins: [], gutters: [], ground: [], fountains: [] };
+// What lies underfoot, for the footsteps (groundAt): the gardens' gravel and lawns, the bridges' and squares' flagstones,
+// the dirt roads past the barrières. Noted as SB.flat lays those colours on the ground; where flats overlap, the top one wins.
+const GROUND_OF = { [C.gravel]: 'gravel', 0xb3aa94: 'gravel', [C.grass]: 'grass', [C.grassD]: 'grass', 0x8a8f4e: 'grass', 0x8f9a66: 'grass', [C.dirt]: 'dirt', [C.pave]: 'flag', 0xb9b09a: 'flag' };
+SB.flat = function (x0, z0, x1, z1, y, hex, s) {
+  const t = GROUND_OF[hex]; if (t && y < .5) W.ground.push([Math.min(x0, x1), Math.min(z0, z1), Math.max(x0, x1), Math.max(z0, z1), y, t]);
+  Batch.prototype.flat.call(this, x0, z0, x1, z1, y, hex, s);
+};
 const RESV = (x0, z0, x1, z1) => W.res.push([x0, z0, x1, z1]);
 
 // Decoration (lanterns, laundry, dormers, graffiti...) draws from its own random stream so that adding
@@ -1074,7 +1147,7 @@ function streetSign(text, x, z, nx, nz) { SB.box(x, 0, z, .24, 3.5, .24, C.woodD
 
 const GLASS = C3(C.glass);
 const SHUT = [0x4f6a4a, 0x5c7656, 0x6a2a24, 0x7a3a30, 0x4a5a6e, 0x56667a], SILL = C3(0xcfc4aa);
-const FRAME = C3(0xdcd3bf), BARW = C3(0xe6e1d4), FLOWERS = [0xc0303a, 0xd85a8a, 0xb8203a, 0xe8e0e0, 0xd89a30];
+const REVEAL = C3(0x1b1d22), FRAME = C3(0xdcd3bf), BARW = C3(0xe6e1d4), FLOWERS = [0xc0303a, 0xd85a8a, 0xb8203a, 0xe8e0e0, 0xd89a30];
 function facade(ax, az, bx, bz, nx, nz, y0, stories, sh, lit, deco, sty) {
   const L = hyp(bx - ax, bz - az), bays = Math.max(1, Math.floor(L / 2.9)), ux = (bx - ax) / L, uz = (bz - az) / L, step = L / bays;
   const shut = deco && DR() < .75 ? dtint(dpick(SHUT), .06) : null, pShut = .87, sill = !!deco;
@@ -1086,9 +1159,12 @@ function facade(ax, az, bx, bz, nx, nz, y0, stories, sh, lit, deco, sty) {
     const t = (b + .5) * step, x = ax + ux * t + nx * .05, z = az + uz * t + nz * .05, y = y0 + s * sh + sh * .5;
     const bal = balc && s === 0, wh = bal ? 2.15 : 1.55, wy = bal ? y - .3 : y;   // French windows reach down to the balcony
     if (WR() < (lit === undefined ? .3 : lit)) { const k = .75 + WR() * .25; LITB.vq(x, wy, z, 1.05, wh, nx, nz, [k, k * .95, k * .8]); }
-    else { const k = .85 + WR() * .3; SB.vqg(x, wy, z, 1.05, wh, nx, nz, GLASS, k * .72, k * 1.5); }   // the upper panes catch the sky
+    else { const k = .85 + WR() * .3, t0 = SB.tag; SB.tag = 6; SB.vqg(x, wy, z, 1.05, wh, nx, nz, GLASS, k * .72, k * 1.5); SB.tag = t0; }   // glass: it mirrors the sky (tag 6)
     // the frame, the meeting stiles of the two casements, and the glazing bars
     DB.vq(x - nx * .02, wy, z - nz * .02, 1.29, wh + .24, nx, nz, fr, .97);
+    // the window stands back in the thickness of the wall: its head and one jamb throw a shadow across the glass
+    DB.vq(x + nx * .008, wy + wh / 2 - .075, z + nz * .008, 1.05, .15, nx, nz, REVEAL);
+    DB.vq(x - nz * .49 + nx * .008, wy - .075, z + nx * .49 + nz * .008, .07, wh - .15, nx, nz, REVEAL);
     const gx = x + nx * .016, gz = z + nz * .016, rows = bal ? 4 : 3;
     DB.vq(gx, wy, gz, .06, wh, nx, nz, bar);
     for (let r = 1; r < rows; r++) DB.vq(gx, wy - wh / 2 + r * wh / rows, gz, 1.05, .045, nx, nz, bar);
@@ -1123,7 +1199,7 @@ function doorAt(x, z, nx, nz, w, h, hex) { SB.vq(x + nx * .06, h / 2, z + nz * .
 // a hand-placed building: walls, roof, windows, collider, map footprint
 function bld(x0, z0, x1, z1, h, wall, roof, o) {
   o = o || {}; const w = x1 - x0, d = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, ax = o.ridgeZ ? false : (o.ridgeX ? true : w >= d);
-  SB.box(cx, 0, cz, w, h, d, wall);
+  SB.eave = o.roof === 'none' || o.roof === 'flat' ? 0 : .8; SB.eaveK = .72; SB.box(cx, 0, cz, w, h, d, wall); SB.eave = 0;
   const span = ax ? d : w, rh = o.rh || Math.min(span * .4, 5), rc = colOf(roof === undefined ? 0 : roof);
   SB.roofTag = rc[2] >= rc[0] ? 3 : 2;                                                // grey-blue roofs are slate, the rest clay tiles
   if (o.roof === 'flat') SB.box(cx, h, cz, w + .5, .5, d + .5, roof);
@@ -1151,6 +1227,7 @@ function stall(x, z, alongX, hex) {
   COL.rect(x - w / 2, z - d / 2, x + w / 2, z + d / 2, 1, true); W.stalls.push([x, z, alongX ? 1 : 0]);
 }
 function fountain(x, z, r) {
+  W.fountains.push([x, z, r]);
   SB.cyl(x, 0, z, r, r, .8, C.stone, 8); SB.cyl(x, .5, z, r - .3, r - .3, .34, C.water, 8, false, 1);
   SB.cyl(x, 0, z, .45, .35, 2.5, C.stoneD, 6); SB.cyl(x, 2.5, z, .9, .9, .25, C.stone, 6); COL.circ(x, z, r + .05, 1, true);
 }
@@ -1621,11 +1698,13 @@ function buildWorld() {
     const jet = DR() < st.jetty ? .24 : 0, ex = ax ? 0 : jet, ez = ax ? jet : 0, W2 = w + ex * 2, D2 = d + ez * 2;
     const timber = DR() < st.timber, wood = C3(C.woodD);
     SB.box(cx, 0, cz, w + .1, .9, d + .1, dtint(st.plinth, .05), 0, .85);                      // dark stone plinth
+    SB.eave = .9; SB.eaveK = .66;
     if (jet) {
-      SB.box(cx, .9, cz, w, g0 - .9, d, wall, 0, undefined, true);
+      SB.box(cx, .9, cz, w, g0 - .9, d, wall, 0, undefined, true);                         // (in the shade of the overhang)
       SB.box(cx, g0, cz, W2, h - g0, D2, wall, 0, .92, true);
       SB.quad(cx - W2 / 2, g0, cz - D2 / 2, cx + W2 / 2, g0, cz - D2 / 2, cx + W2 / 2, g0, cz + D2 / 2, cx - W2 / 2, g0, cz + D2 / 2, 0, -1, 0, wood, .75, .75, .75, .75);
     } else SB.box(cx, .9, cz, w, h - .9, d, wall, 0, undefined, true);          // its top is always under the roof
+    SB.eave = 0;
     const mans = st.mansard && WR() < .65;
     SB.roofTag = mans || SLATE.includes(roofHex) ? 3 : 2;                                  // slates or clay tiles, for the roof shader
     if (mans) SB.frustum(cx, h, cz, W2 + .3, rh * .85, D2 + .3, Math.min(span * .22, 1.9), roof, C.slateD);
@@ -1645,7 +1724,7 @@ function buildWorld() {
         SB.box(x, by, z, ax ? dw : dd, dh, ax ? dd : dw, wall, 0, .9);
         SB.gable(x, by + dh, z, (ax ? dw : dd) + .2, .55, (ax ? dd : dw) + .2, roof, wall, !ax);
         const fx = x + nx * (dd / 2 + .02), fz = z + nz * (dd / 2 + .02);
-        if (DR() < .3) LITB.vq(fx, by + dh * .5, fz, .55, .75, nx, nz, [.9, .85, .7]); else SB.vq(fx, by + dh * .5, fz, .55, .75, nx, nz, GLASS);
+        if (DR() < .3) LITB.vq(fx, by + dh * .5, fz, .55, .75, nx, nz, [.9, .85, .7]); else { SB.tag = 6; SB.vq(fx, by + dh * .5, fz, .55, .75, nx, nz, GLASS); SB.tag = 1; }
       }
     }
     SB.roofTag = 0;
@@ -1756,7 +1835,7 @@ function buildWorld() {
     }
   }
   // the ruisseau: Paris streets drained down a gutter in the middle
-  function gutter(c, a, b, nsLane, width) { if (width < 3 || width > 10 || b - a < 2) return; if (nsLane) SB.flat(c - .2, a, c + .2, b, .07, 0x56534a); else SB.flat(a, c - .2, b, c + .2, .07, 0x56534a); W.gutters.push(nsLane ? [c - .2, a, c + .2, b] : [a, c - .2, b, c + .2]); }
+  function gutter(c, a, b, nsLane, width) { if (width < 3 || width > 10 || b - a < 2) return; const t0 = SB.tag; SB.tag = 5; if (nsLane) SB.flat(c - .2, a, c + .2, b, .07, 0x56534a); else SB.flat(a, c - .2, b, c + .2, .07, 0x56534a); SB.tag = t0; W.gutters.push(nsLane ? [c - .2, a, c + .2, b] : [a, c - .2, b, c + .2]); }
   // walk the lanes between neighbouring blocks of a district and dress them
   function streetLife(grid, nx, nz, st) {
     for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
@@ -1840,6 +1919,66 @@ float ashlar(vec3 wp, vec3 wn, float vd, float drum) {
   return k * (1. - ink * .3 * fade * min(1., .03 / LW));
 }`;
 
+// Air. Three's flat distance fog becomes aerial perspective: haze that lies thicker near the ground (so the feet of
+// distant houses fade before their roofs), a mist over the Seine that is thickest in the early morning, and a haze
+// coloured like the sky behind it, warm toward the sun. Every material with fog picks this up through Three's shared
+// fog chunks; its few extra uniforms are handed to each material as it compiles (fogUniforms).
+// (fogLite: the Low graphics setting keeps the haze but drops the river mist, the sun's colour in it and the sky in lit windows' glass)
+const FOG_U = { fogTop: { value: null }, fogSunDir: { value: null }, fogSunCol: { value: null }, fogHaze: { value: null }, fogLite: { value: 0 }, fogCam: { value: null } };
+function fogUniforms(sh) { Object.assign(sh.uniforms, FOG_U); }
+// the river's course for the shader: the same broken line as rivZ(), as a sum of ramps (no branches);
+// FOG_RIVBOX bounds the band the river mist can reach, so the rest of the city skips it
+const FOG_RIVZ = (() => {
+  const sl = RIV.slice(1).map((p, i) => (p[1] - RIV[i][1]) / (p[0] - RIV[i][0]));
+  let f = `${RIV[0][1].toFixed(1)} + ${sl[0].toFixed(5)} * (x - ${RIV[0][0].toFixed(1)})`;
+  for (let i = 1; i < sl.length; i++) f += ` + ${(sl[i] - sl[i - 1]).toFixed(5)} * max(x - ${RIV[i][0].toFixed(1)}, 0.)`;
+  return `float fogRivZ(float x) { return ${f}; }\n`;
+})();
+const FOG_RIVBOX = [Math.min(...RIV.map(p => p[1])) - 40, Math.max(...RIV.map(p => p[1])) + 40].map(v => v.toFixed(1));
+const FOG_CHUNKS = {
+  fog_pars_vertex: '#ifdef USE_FOG\n varying float fogDepth; varying vec3 vFogRel;\n#endif',
+  // vFogRel: from the eye to the vertex, in world axes (from the view matrix alone: Lambert materials are not sent cameraPosition).
+  // fogCam: the eye in the world, and in w the haze density at its height (set each frame in render())
+  fog_vertex: '#ifdef USE_FOG\n fogDepth = - mvPosition.z; vFogRel = mvPosition.xyz * mat3( viewMatrix );\n#endif',
+  fog_pars_fragment: '#ifdef USE_FOG\n uniform vec3 fogColor; varying float fogDepth; varying vec3 vFogRel;\n uniform vec3 fogTop; uniform vec3 fogSunDir; uniform vec3 fogSunCol; uniform vec4 fogHaze; uniform float fogLite; uniform vec4 fogCam;\n' +
+    ' #ifdef FOG_EXP2\n uniform float fogDensity;\n #else\n uniform float fogNear; uniform float fogFar;\n #endif\n' + FOG_RIVZ + '#endif',
+  fog_fragment: `#ifdef USE_FOG
+ #ifdef FOG_EXP2
+  float fogFactor = 1.0 - exp( - fogDensity * fogDensity * fogDepth * fogDepth );
+ #else
+  float fogFactor = smoothstep( fogNear, fogFar, fogDepth );
+ #endif
+ float fD = length( vFogRel );
+ if ( fD > 10.0 ) {                    // (nearer than this there is no haze to speak of: most of the screen skips the sums)
+  vec3 fV = vFogRel / fD; vec3 fW = fogCam.xyz + vFogRel;
+  // ground haze: density fogHaze.x * exp(-y * fogHaze.y), summed along the ray from the eye
+  float fk = fV.y * fogHaze.y * fD;
+  float od = fogCam.w * ( abs( fk ) > 1e-3 ? ( 1.0 - exp( - fk ) ) / ( fV.y * fogHaze.y ) : fD );
+  // mist lying on the river and its quays
+  if ( fogLite < 0.5 && fW.z > ${FOG_RIVBOX[0]} && fW.z < ${FOG_RIVBOX[1]} && fW.y < 14.0 ) {
+   float hw = 15.0 + 9.0 * smoothstep( 5.0, 20.0, fW.x ) * ( 1.0 - smoothstep( 100.0, 115.0, fW.x ) );
+   od += fogHaze.z * fD * smoothstep( hw + 14.0, hw - 2.0, abs( fW.z - fogRivZ( fW.x ) ) ) * exp( - max( fW.y, 0.0 ) / 2.5 );
+  }
+  fogFactor = 1.0 - ( 1.0 - fogFactor ) * exp( - od * fogHaze.w * smoothstep( 10.0, 25.0, fD ) );
+  // the haze takes the colour of the sky behind it (the same gradient and sun glow as the sky dome)
+  vec3 fC = fogColor;
+  if ( fogLite < 0.5 ) {
+   float ft = pow( clamp( fV.y * 1.15 + 0.04, 0.0, 1.0 ), 0.55 ), fg = max( dot( fV, fogSunDir ), 0.0 ), g2 = fg * fg, g8 = g2 * g2; g8 *= g8;
+   fC = mix( fogColor, fogTop, ft ) + fogSunCol * ( g2 * fg * ( 0.16 * ( 1.0 - ft ) + 0.13 * g2 ) + g8 * g8 * g8 * g8 * g8 * 0.45 );
+  }
+  gl_FragColor.rgb = mix( gl_FragColor.rgb, fC, fogFactor );
+ } else gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );
+#endif`
+};
+
+// Wet gutters and window glass mirror the sky: the same gradient and sun as the sky dome, stronger at a glancing angle,
+// with a hard glint of the sun (gold when it is low) and, in the gutters after dark, the lanterns. V: eye to point; N: surface normal.
+const MIRROR_GLSL = `
+vec3 mirrorSky(vec3 V, vec3 N, float glint) {
+  vec3 Rf = reflect(V, N); float ft = pow(clamp(Rf.y * 1.15 + .04, 0., 1.), .55), g = max(dot(Rf, fogSunDir), 0.);
+  return mix(fogColor, fogTop, ft) + fogSunCol * (pow(g, glint) * 5. + pow(g, 8.) * .3);
+}`;
+
 /* ============================ 5 · RENDER ============================ */
 const R = { pr: 1, night: 0, t: 0 };
 // An "immediate mode" instancer: every moving thing in Paris (people, horses, carts, cannon, markers)
@@ -1919,7 +2058,7 @@ float cloudD(vec2 p) { vec2 q = p * CLDK + cloudP.xy;
   return smoothstep(cloudP.z, cloudP.z + .17, n); }
 void main() {
   vec3 n = normalize(d); float t = pow(clamp(n.y * 1.15 + .04, 0., 1.), .55); float g = max(dot(n, sunD), 0.);
-  vec3 col = mix(bot, top, t); float cov = 0.;
+  vec3 col = mix(bot, top, t) + sunC * pow(g, 3.) * .16 * (1. - t); float cov = 0.;   // (fog_fragment matches this)
   if (n.y > .015) {
     vec2 p = cameraPosition.xz + n.xz * ((CLDH - cameraPosition.y) / n.y);
     float c = cloudD(p);
@@ -1945,7 +2084,7 @@ float cloudShade() {
 }
 `;
 function cloudPatch(sh, phong) {
-  Object.assign(sh.uniforms, R.cloudU);
+  Object.assign(sh.uniforms, R.cloudU); fogUniforms(sh);
   sh.vertexShader = 'varying vec3 vCWP;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n{ vec4 cw = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\ncw = instanceMatrix * cw;\n#endif\nvCWP = (modelMatrix * cw).xyz; }');
   sh.fragmentShader = CLOUD_PARS + (phong ? sh.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n{ float cs = cloudShade(); reflectedLight.directDiffuse *= cs; reflectedLight.directSpecular *= cs; }')
     : sh.fragmentShader.replace('* getShadowMask();', '* getShadowMask() * cloudShade();'));
@@ -1957,6 +2096,8 @@ function cloudy(m, phong) {
 }
 
 function initRender() {
+  Object.assign(THREE.ShaderChunk, FOG_CHUNKS);
+  THREE.Material.prototype.onBeforeCompile = fogUniforms;      // materials with their own onBeforeCompile call fogUniforms themselves
   const canvas = $('c');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   R.renderer = renderer; R.maxPR = Math.min(window.devicePixelRatio || 1, 1.6); R.pr = R.maxPR;
@@ -1979,6 +2120,7 @@ function initRender() {
   R.cloudMats = []; makeClouds();
   R.skyU = { top: { value: new THREE.Color(0x5fa0e6) }, bot: { value: new THREE.Color(0xcfe2ee) }, sunD: { value: new THREE.Vector3(0, 1, 0) }, sunC: { value: new THREE.Color(0, 0, 0) },
     cLit: { value: new THREE.Color(1, 1, 1) }, cDark: { value: new THREE.Color(.62, .64, .7) }, cloudTex: R.cloudU.cloudTex, cloudP: R.cloudU.cloudP };
+  FOG_U.fogTop.value = R.skyU.top.value; FOG_U.fogSunDir.value = R.skyU.sunD.value; FOG_U.fogSunCol.value = R.skyU.sunC.value; FOG_U.fogHaze.value = new THREE.Vector4(.0014, 1 / 14, .0012, 1); FOG_U.fogCam.value = new THREE.Vector4();
   R.sky = new THREE.Mesh(new THREE.SphereGeometry(420, 24, 14), new THREE.ShaderMaterial({
     uniforms: R.skyU, side: THREE.BackSide, depthWrite: false, fog: false,
     vertexShader: 'varying vec3 d; void main(){ d = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
@@ -2044,14 +2186,26 @@ function initRender() {
       for (let x = 0; x < w; x += 1) { const k = .5 + .5 * Math.sin(x * .9 + r()); g.fillStyle = 'rgba(40,30,20,' + (.025 * k) + ')'; g.fillRect(x, 0, 1, h); }    // rain streaks
     }, true);
     tex.anisotropy = 4;
+    { // where the lanterns throw their light on the street, for the wet gutters to mirror after dark
+      const S = 1.25, cw = Math.round((WB.x1 - WB.x0) * S), ch = Math.round((WB.z1 - WB.z0) * S);
+      const lm = canvasTex(cw, ch, g => { g.fillStyle = '#000'; g.fillRect(0, 0, cw, ch); for (const l of W.lamps) { const x = (l[0] - WB.x0) * S, y = (l[1] - WB.z0) * S, r = (l[3] || 5) * S * 1.1;
+        const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(255,255,255,.95)'); gr.addColorStop(.4, 'rgba(255,255,255,.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); } });
+      lm.flipY = false; R.wetU = { lampMap: { value: lm }, uNight: { value: 0 } };            // (rows run with z, as drawn)
+    }
     R.matStatic.defines = { WALLTEX: '', CLOUDSH: '' };   // both removed in Low graphics
     R.matStatic.onBeforeCompile = sh => {
-      sh.uniforms.wallTex = { value: tex };
-      // (Lambert materials are not given cameraPosition in r128, so the view distance comes from the vertex shader)
+      fogUniforms(sh);
+      sh.uniforms.wallTex = { value: tex }; Object.assign(sh.uniforms, R.wetU);
+      // (Lambert materials are not given cameraPosition in r128, so the view distance and direction come from the vertex shader)
       sh.vertexShader = 'varying vec3 vWP; varying vec3 vWN; varying float vVD;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vWP = (modelMatrix * vec4(transformed, 1.0)).xyz; vWN = normal;')
         .replace('#include <project_vertex>', '#include <project_vertex>\n vVD = length(mvPosition.xyz);');
-      sh.fragmentShader = 'uniform sampler2D wallTex; varying vec3 vWP; varying vec3 vWN; varying float vVD;\nfloat h12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }\n' + ASHLAR_GLSL + '\n'
-        + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      sh.fragmentShader = 'uniform sampler2D wallTex; uniform sampler2D lampMap; uniform float uNight; varying vec3 vWP; varying vec3 vWN; varying float vVD;\nfloat h12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }\n' + ASHLAR_GLSL + '\n'
+        + sh.fragmentShader.replace('#include <fog_pars_fragment>', '#include <fog_pars_fragment>\n#ifdef USE_FOG\n' + MIRROR_GLSL + '\n#endif').replace('#include <fog_fragment>', `
+        #if defined(WALLTEX) && defined(USE_FOG)
+        if (vWet.a > 0.) gl_FragColor.rgb = mix(gl_FragColor.rgb, vWet.rgb, vWet.a);
+        #endif
+        #include <fog_fragment>`).replace('#include <color_fragment>', `#include <color_fragment>
+        vec4 vWet = vec4(0.);                                  // a reflection laid over the lit colour (wet gutters, glass)
         #ifdef WALLTEX
         {
         float tag = length(vWN);                             // 1: ordinary, 2: clay tiles, 3: slates (see Batch.tag)
@@ -2059,7 +2213,19 @@ function initRender() {
         vec2 uv = an.y > .7 ? vWP.xz : vec2(an.x > an.z ? vWP.z : vWP.x, vWP.y);
         float t = texture2D(wallTex, uv * .16).r;
         float k = mix(.7, 1.28, t);
-        if (tag > 3.5) {                                     // 4: dressed stone (the cathedral), see ASHLAR_GLSL
+        if (tag > 4.5) {                                     // 5: a wet gutter, 6: window glass (see MIRROR_GLSL)
+          #ifdef USE_FOG
+          vec3 V = normalize(vFogRel); bool gl = tag > 5.5; vec3 N = gl ? wn : vec3(0., 1., 0.);
+          float fr = pow(1. - max(dot(-V, N), 0.), 4.);
+          vWet.rgb = mirrorSky(V, N, gl ? 300. : 60.);
+          if (!gl) {                                         // after dark the lanterns shine in the wet
+            vec2 lu = (vWP.xz - vec2(${WB.x0.toFixed(1)}, ${WB.z0.toFixed(1)})) / vec2(${(WB.x1 - WB.x0).toFixed(1)}, ${(WB.z1 - WB.z0).toFixed(1)});
+            vWet.rgb += vec3(1., .66, .3) * texture2D(lampMap, lu).r * uNight * (.6 + 1.6 * fr);
+          }
+          vWet.a = gl ? mix(.12, .7, fr) : mix(.07, .55, fr);
+          #endif
+          k = 1.;
+        } else if (tag > 3.5) {                                     // 4: dressed stone (the cathedral), see ASHLAR_GLSL
           k = mix(1., k, .55);
           vec3 dc = diffuseColor.rgb; float lum = dot(dc, vec3(.3, .59, .11)), sat = max(dc.r, max(dc.g, dc.b)) - min(dc.r, min(dc.g, dc.b));
           if (an.y < .7 && lum > .4 && sat < .25) k *= ashlar(vWP, wn, vVD, 0.)   // only on the stone itself, not its windows or glass
@@ -2089,17 +2255,43 @@ function initRender() {
     R.matStatic.customProgramCacheKey = () => 'static'; R.cloudMats.push(R.matStatic);
   }
   R.matLit = new THREE.MeshBasicMaterial({ vertexColors: true });
+  R.matLit.onBeforeCompile = sh => {                       // by day a window that will be lit tonight is glass like the rest, mirroring the sky
+    fogUniforms(sh); Object.assign(sh.uniforms, R.wetU);
+    sh.vertexShader = 'varying vec3 vLN;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vLN = normalize(mat3(modelMatrix) * normal);');
+    sh.fragmentShader = 'uniform float uNight; varying vec3 vLN;\n' + sh.fragmentShader.replace('#include <fog_pars_fragment>', '#include <fog_pars_fragment>\n#ifdef USE_FOG\n' + MIRROR_GLSL + '\n#endif')
+      .replace('#include <fog_fragment>', `#ifdef USE_FOG
+      if (fogLite < .5) { vec3 V = normalize(vFogRel), N = normalize(vLN); float fr = pow(1. - max(dot(-V, N), 0.), 4.);
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, mirrorSky(V, N, 300.), mix(.12, .7, fr) * (1. - min(uNight * 1.25, 1.))); }
+      #endif
+      #include <fog_fragment>`);
+  };
+  R.matLit.customProgramCacheKey = () => 'litGlass';
   R.tris = SB.tris + LITB.tris + DB.tris;
   for (const m of SB.build(R.matStatic, scene)) { m.castShadow = m.receiveShadow = true; } LITB.build(R.matLit, scene); SIGNS.build(scene);
   R.detail = DB.build(R.matStatic, scene); for (const m of R.detail) { m.receiveShadow = true; m.geometry.computeBoundingBox(); }   // window frames and bands: too fine to cast a shadow
   { // trees
     const tg = new THREE.CylinderGeometry(.2, .32, 2.6, 5); tg.translate(0, 1.3, 0);
-    const kg = new THREE.IcosahedronGeometry(1.75, 0); kg.scale(1, 1.2, 1); kg.translate(0, 4, 0);
-    const n = W.trees.length, tm = new THREE.InstancedMesh(tg, new THREE.MeshLambertMaterial({ color: 0x5a4632 }), n), km = new THREE.InstancedMesh(kg, new THREE.MeshLambertMaterial(), n);
+    // the crown: five flat-faced lumps rather than one, so it has a broken, leafy outline (and casts one)
+    const pos = [], nor = [];
+    for (const l of [[1.45, 0, 4, 0], [1.05, .95, 4.35, .3], [1, -.85, 4.45, -.45], [.95, .1, 5.15, -.15], [.9, -.3, 3.65, .9]]) {
+      const g = new THREE.IcosahedronGeometry(l[0], 0); g.translate(l[1], l[2], l[3]); pos.push(...g.attributes.position.array); nor.push(...g.attributes.normal.array); g.dispose();
+    }
+    const kg = new THREE.BufferGeometry(); kg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); kg.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+    // and it stirs in the breeze: the higher the leaves, the more they move; every tree a little out of step with its neighbours
+    R.windU = { value: 0 };
+    const SWAY = `{ float hb = max(transformed.y - 2.4, 0.); vec3 ip = instanceMatrix[3].xyz; float ph = dot(ip.xz, vec2(.31, .17));
+      float w = sin(uWind * 1.3 + ph) * .65 + sin(uWind * 2.3 + ph * 1.9) * .35 + sin(uWind * 7. + ph * 3. + transformed.x * 3. + transformed.z * 2.) * .22;
+      mat3 im = mat3(instanceMatrix); transformed += (vec3(.7, 0., .4) * w * .045 * hb * im) / dot(im[0], im[0]); }`;
+    const sway = sh => { sh.uniforms.uWind = R.windU; sh.vertexShader = 'uniform float uWind;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + SWAY); };
+    const kmat = cloudy(new THREE.MeshLambertMaterial());
+    kmat.onBeforeCompile = sh => { cloudPatch(sh); sway(sh); }; kmat.customProgramCacheKey = () => 'cloudTree';
+    const n = W.trees.length, tm = new THREE.InstancedMesh(tg, new THREE.MeshLambertMaterial({ color: 0x5a4632 }), n), km = new THREE.InstancedMesh(kg, kmat, n);
+    km.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+    km.customDepthMaterial.onBeforeCompile = sway; km.customDepthMaterial.customProgramCacheKey = () => 'treeDepth';
     const M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3(), col = new THREE.Color(), tr = mulberry32(99);
     const greens = [0x5f8a3e, 0x6c9646, 0x557d39, 0x7a9c4c, 0x4f7436];
     W.trees.forEach((t, i) => { e.set(0, tr() * TAU, 0); q.setFromEuler(e); v.set(t[0], 0, t[1]); const s = t[2] * (.9 + tr() * .25); sc.set(s, s * (.9 + tr() * .3), s); M.compose(v, q, sc); tm.setMatrixAt(i, M); km.setMatrixAt(i, M); km.setColorAt(i, col.setHex(greens[Math.floor(tr() * greens.length)])); });
-    tm.castShadow = km.castShadow = true; km.receiveShadow = true; cloudy(tm.material); cloudy(km.material); tm.frustumCulled = km.frustumCulled = false; tm.matrixAutoUpdate = km.matrixAutoUpdate = false; scene.add(tm, km);
+    tm.castShadow = km.castShadow = true; km.receiveShadow = true; cloudy(tm.material); tm.frustumCulled = km.frustumCulled = false; tm.matrixAutoUpdate = km.matrixAutoUpdate = false; scene.add(tm, km);
   }
   { // lantern glows and the pools of light beneath them
     const n = W.lamps.length, p = new Float32Array(n * 3), P = [], U = [];
@@ -2222,13 +2414,17 @@ function setSky(hour, overcast) {
   if (day) R.sunDir.set(Math.cos(ang), Math.sin(ang) * 1.15 + .04, Math.sin(ang) * .55 + .16).normalize(); else R.sunDir.set(-.35, .8, .45).normalize();
   R.sunSpr.material.color.setHex(day ? 0xfff0c0 : 0xcfd8ff); R.sunSpr.material.opacity = (day ? 1 : .8) * (1 - oc * .7); R.sunSpr.scale.setScalar(day ? 82 : 34);
   R.stars.material.opacity = clamp(night * 1.3 - .3, 0, 1) * (1 - oc * .6);
-  R.matLit.color.setHex(0x2b2f38).lerp(_cb.setHex(0xffc35a), clamp(night * 1.25, 0, 1));
+  R.matLit.color.setHex(0x2b2f38).lerp(_cb.setHex(0xffc35a), clamp(night * 1.25, 0, 1)); if (R.wetU) R.wetU.uNight.value = night;
   R.lampGlow.material.opacity = clamp(night * 1.4 - .1, 0, 1); R.lampPool.material.opacity = clamp(night * 1.2 - .15, 0, 1) * .34;
   // clouds: more of the sky as the day turns grey; white and sunlit on top, grey beneath, dim at night
   R.cloudU.cloudP.value.z = lerp(.6, .3, clamp(oc, 0, 1));
   R.skyU.cLit.value.setRGB(1, .985, .96).lerp(R.sun.color, .4).multiplyScalar(1 - oc * .22).lerp(_cn.setRGB(.13, .15, .2), night);
   R.skyU.cDark.value.setRGB(.6, .63, .7).lerp(R.skyU.bot.value, .25).multiplyScalar(1 - oc * .2).lerp(_cn.setRGB(.07, .08, .11), night);
   R.scene.fog.near = lerp(90, 60, Math.max(night, oc * .6)); R.scene.fog.far = lerp(350, 250, Math.max(night, oc * .5));
+  { // the haze: a morning mist that lies on the river and burns off by eleven, comes back a little in the evening
+    const mist = hour < 5 ? .6 : hour < 9 ? 1 : hour < 11 ? lerp(1, 0, (hour - 9) / 2) : hour > 19 ? clamp((hour - 19) / 2, 0, .7) : 0;
+    FOG_U.fogHaze.value.set((.0028 + .0014 * mist + .0012 * oc) * (1 - night * .3), lerp(1 / 20, 1 / 10, mist), .0015 + .0065 * mist, R.hazeK === undefined ? 1 : R.hazeK);
+  }
   R.skyU.sunD.value.copy(R.sunDir); R.skyU.sunC.value.copy(R.sun.color).multiplyScalar((day ? .75 : .18) * (1 - oc * .8));   // a soft glow around the sun (or moon)
   const sy = Math.max(R.sunDir.y, .2); R.cloudU.cloudS.value.set(R.sunDir.x / sy, R.sunDir.z / sy, 0, day ? .55 * (1 - night) : 0);
   R.sunOp = R.sunSpr.material.opacity;                    // the render loop dims it while a cloud crosses the sun
@@ -2930,7 +3126,7 @@ function updatePlayer(dt) {
       if (sprint) { P.st = Math.max(0, P.st - (rid ? 6 : 15) * dt); P.stWait = .7; }
       const k = Math.max(.2, Math.cos(angDiff(P.h, want))), stp = sp * dt * k;
       P.x += Math.sin(P.h) * stp; P.z += Math.cos(P.h) * stp; P.speed = sp * k; moving = true;
-      const before = Math.floor(P.ph / Math.PI); P.ph += stp * 2.4; if (Math.floor(P.ph / Math.PI) !== before) { if (rid) SFX.hoof(); else SFX.step(sprint); }
+      const before = Math.floor(P.ph / Math.PI); P.ph += stp * 2.4; if (Math.floor(P.ph / Math.PI) !== before) { const gr = groundAt(P.x, P.z); if (rid) SFX.hoof(gr); else SFX.step(sprint, gr, P.wet > 0 || inGutter(P.x, P.z)); }
       P.amp = lerp(P.amp, sprint ? 1 : .75, .25);
     } else { P.amp *= .8; P.speed = 0; }
     if (P.atk > 0) { P.atk += dt / .34; if (!P.atkHit && P.atk > .4) { P.atkHit = true; playerStrike(); } if (P.atk >= 1) P.atk = 0; }
@@ -4163,9 +4359,11 @@ function wallTex(on) {
 }
 function applyGfx(m) {
   R.gfx = m; store.set('liberte-city-gfx', m);
+  FOG_U.fogLite.value = m === 'low' ? 1 : 0;
   if (m === 'low') { R.maxPR = Math.min(window.devicePixelRatio || 1, .75); if (R.pr > R.maxPR) { R.pr = R.maxPR; R.resize(); } wallTex(false); }
   else { R.maxPR = Math.min(window.devicePixelRatio || 1, 1.6); wallTex(true); R.shadowVeto = false; setShadowRes(2048); }
-  // Low also drops the fine facade detail (see render), the cloud shadows and the glints on the river
+  // Low also drops the fine facade detail (see render), the cloud shadows, the glints on the river, and the river mist,
+  // the sun's colour in the haze and the sky in lit windows' glass (FOG_U.fogLite)
   for (const mt of R.cloudMats) { const on = m !== 'low'; if (on !== ('CLOUDSH' in mt.defines)) { if (on) mt.defines.CLOUDSH = ''; else delete mt.defines.CLOUDSH; mt.needsUpdate = true; } }
   R.water.material = m === 'low' ? R.waterLam : R.waterPhong;
   setShadows(m === 'high' || (m === 'auto' && R.pr >= .75));
@@ -5545,7 +5743,7 @@ function startDrive(w) {
 function stopDrive(silent) {
   const w = P.drive; P.drive = null; P.bench = false; P.benchY = 0; if (!w) return; w.driven = false; w.amp = 0;
   const c = Math.cos(P.h), s = Math.sin(P.h), q = NAV.nearestFree(P.x + c * 1.7, P.z - s * 1.7) || NAV.nearestFree(P.x - c * 1.7, P.z + s * 1.7) || NAV.nearestFree(P.x, P.z);
-  if (q) { P.x = q[0]; P.z = q[1]; } if (!silent) SFX.step(false);
+  if (q) { P.x = q[0]; P.z = q[1]; } if (!silent) SFX.step(false, 'wood');
 }
 function cartClear(x, z, h) {                     // horse's head, the box and the tail of the cart all in the open
   const s = Math.sin(h), c = Math.cos(h);
@@ -5565,7 +5763,7 @@ function driveControl(dt) {
   P.speed += (want - P.speed) * Math.min(1, dt * (want > P.speed ? 1.6 : 3.5));
   const s = Math.sin(P.h), c = Math.cos(P.h), st = P.speed * dt;
   if (st > 0) { if (cartClear(P.x + s * st, P.z + c * st, P.h)) { P.x += s * st; P.z += c * st; } else P.speed *= .3; }
-  const before = Math.floor(w.ph / Math.PI); w.ph += st * 1.5; if (Math.floor(w.ph / Math.PI) !== before && P.speed > .8) SFX.hoof();
+  const before = Math.floor(w.ph / Math.PI); w.ph += st * 1.5; if (Math.floor(w.ph / Math.PI) !== before && P.speed > .8) SFX.hoof(groundAt(P.x, P.z));
   w.x = P.x + s * .3; w.z = P.z + c * .3; w.h = P.h; w.amp = Math.min(1, P.speed / 4); w.dp = .3;
   P.bench = true; P.benchY = 1; P.amp = 0;
 }
@@ -5879,6 +6077,7 @@ function buildNave() {
   const ashMat = (hex, drum) => {                                    // the walls and piers: big blocks, sketched in with T and L joints (ASHLAR_GLSL)
     const m = new THREE.MeshLambertMaterial({ color: hex, side: THREE.DoubleSide });
     m.onBeforeCompile = sh => {
+      fogUniforms(sh);
       sh.vertexShader = 'varying vec3 vAP; varying vec3 vAN; varying float vAD;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vAP = (modelMatrix * vec4(transformed, 1.0)).xyz; vAN = mat3(modelMatrix) * objectNormal;')
         .replace('#include <project_vertex>', '#include <project_vertex>\n vAD = length(mvPosition.xyz);');
       sh.fragmentShader = 'varying vec3 vAP; varying vec3 vAN; varying float vAD;\n' + ASHLAR_GLSL + '\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= ashlar(vAP, normalize(vAN), vAD, ' + (drum || 0).toFixed(2) + ');');
@@ -6234,6 +6433,38 @@ function updCite(dt) {
     const w = NAVE.wounded.map(f => f.a).find(a => a && !a.dead && a.dp < 9);
     if (w) say(w, pick(['Water…', 'My leg… my leg…', 'Did we take it? Tell me we took it.']), 3);
   }
+}
+/* ---- the soundscape ----
+   Footsteps that know what they are on, the river lapping at the quays, the fountains, the talk of the people around
+   you, and under it all the rest of Paris, louder each day of the week as the city works itself up to the 14th. */
+function groundAt(x, z) {
+  if (RT.attic) return 'wood';
+  if (RT.nave) return 'flag';
+  let t = null, ty = -1;
+  for (const g of W.ground) if (x >= g[0] && x <= g[2] && z >= g[1] && z <= g[3] && g[4] > ty) { ty = g[4]; t = g[5]; }
+  return t || (insideWalls(x, z) ? 'cobble' : 'dirt');
+}
+function waterNear(x, z) {                                   // metres to open water; nought afloat or on a bridge
+  if (P.boat) return 0;
+  if (onCite(x, z)) return (1 - Math.sqrt(citeK(x, z))) * CITE.b;
+  return Math.max(0, Math.abs(z - rivZ(x)) - rivHW(x));
+}
+const SND = { t: 0, lap: 1, roar: 10 };
+const CITY_DAY = [.22, .34, .62, .78, .92];                  // the far-off murmur, Friday the 10th to Tuesday the 14th
+function updSound(dt) {
+  if ((SND.t -= dt) > 0) return; SND.t = .25;
+  const h = hour(), inside = !!(RT.attic || RT.nave);
+  const awake = h < 5 || h >= 23 ? .3 : h < 7 ? lerp(.3, 1, (h - 5) / 2) : h > 21.5 ? lerp(1, .3, (h - 21.5) / 1.5) : 1;
+  let n = 0; if (!RT.attic) for (const a of AG) if (a.dp < 26 && a.kind === 'civ') n++;
+  const crowd = Math.min(1, n / 16) * (h > 21.5 ? .5 : 1) * (RT.nave ? .35 : 1);
+  const city = CITY_DAY[G.day] * awake * (inside ? (RT.attic ? .35 : .25) : 1);
+  const water = inside ? 0 : Math.pow(clamp(1 - waterNear(P.x, P.z) / 24, 0, 1), 2);
+  let df = 99; if (!inside) for (const f of W.fountains) df = Math.min(df, hyp(P.x - f[0], P.z - f[1]) - f[2]);
+  const fount = Math.pow(clamp(1 - df / 16, 0, 1), 2);
+  SFX.bed({ crowd, city, water, fount, muffle: inside, echo: !!RT.nave });
+  if (water > .25 && (SND.lap -= .25) <= 0) { SND.lap = rnd(.5, 2.2); SFX.lap(water * rnd(.5, 1)); }   // now and then a slap against the stones
+  // from Sunday the 12th, a roar goes up somewhere across the city now and then, more often each day
+  if (G.day >= 2 && h > 8 && h < 22.5 && (SND.roar -= .25) <= 0) { SND.roar = rnd(14, 32) / (1 + (G.day - 2) * .6); SFX.roar((inside ? .3 : 1) * rnd(.5, 1) * (G.day > 2 ? 1 : .7)); }
 }
 /* ============================ 10 · MISSIONS ============================ */
 // A mission is a list of steps: { obj, mark, enter(m), tick(m, dt) -> true when finished, exit(m) }.
@@ -7198,12 +7429,11 @@ function update(dt) {
     if (nf) NAV.flood(NAV.field, P.x, P.z, false, 150); if (nw) NAV.flood(NAV.fieldW, P.x, P.z, true, 190);
   }
   updateAgents(dt); POP.update(dt); updateHeat(dt); updateMission(dt); if (RT.mode !== 'play') return; if (!RT.attic && !RT.nave) { updateStory(dt); updChoices(dt); }   /* news and invitations wait at the foot of the stairs */ crowdSmash(dt); updBarks(dt); updRats(dt); updStreet(dt); updPigeons(dt); updLittle(dt); updTalk(dt); updFish(dt); updBoat(dt); updSavant(dt); updWayfind(dt); updHome(dt); updCite(dt); updatePrompt();
-  _slow -= dt;
+  updSound(dt); _slow -= dt;
   if (_slow <= 0) {
     _slow = .5; updFixtures(); if (RT.attic) setSky(15.5, .55); else if (RT.nave) naveSky(); else setSky(hour(), DAYS[G.day].oc);
     const d = RT.attic || RT.nave ? RT.lastDistrict : districtAt(P.x, P.z);
     if (d !== RT.lastDistrict) { RT.lastDistrict = d; setText('hDistrict', d); if (!G.seen[d]) { G.seen[d] = 1; if (UI.bannerT <= 0) banner(d, DISTRICT_SUB[d] || ''); } }
-    let n = 0; for (const a of AG) if (a.dp < 26 && a.kind === 'civ') n++; SFX.amb(Math.min(1, n / 16) * (hour() > 21.5 ? .5 : 1));
   }
   _save -= dt; if (_save <= 0) { _save = 20; if (!RT.mission) save(); }
 }
@@ -7213,6 +7443,8 @@ function render(dt) {
   if (m === 'view') towerCamera(dt); else if (m === 'play' || m === 'title' || m === 'debrief') updateCamera(dt); else if (CAM.mode === 'shot' || CAM.mode === 'room' || CAM.mode === 'nave') updateCamera(dt); else { R.cam.position.set(CAM.x, CAM.y, CAM.z); }
   const cam = R.cam; cam.getWorldDirection(_fw);
   R.sky.position.copy(cam.position); R.stars.position.copy(cam.position); R.sunSpr.position.copy(cam.position).addScaledVector(R.sunDir, 400);
+  if (R.windU) R.windU.value = RT.time;                                   // the trees stir
+  { const h = FOG_U.fogHaze.value; FOG_U.fogCam.value.set(cam.position.x, cam.position.y, cam.position.z, h.x * Math.exp(-Math.max(cam.position.y, 0) * h.y)); }   // the haze is summed from the eye
   { // the wind carries the clouds and their shadows; the sun's disc dims while one passes in front of it
     const cp = R.cloudU.cloudP.value; cp.x += dt * .0024; cp.y += dt * .0008; if (cp.x > 10) cp.x -= 10; if (cp.y > 10) cp.y -= 10;   // whole periods of both octaves
     const sd = R.sunDir; let c = 0;

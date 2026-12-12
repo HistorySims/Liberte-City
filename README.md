@@ -25,7 +25,7 @@ When the computer catches up, it puts them back.
 - **Pause → Graphics** cycles through three levels, and the choice is remembered on that computer:
   - **Auto**, as above;
   - **High**, with sharp shadows always on;
-  - **Low**, which removes the shadows, wall and roof texture, window frames, cloud shadows, glints on the river and chimney smoke, caps resolution at ¾, and puts a quarter fewer people in the street.
+  - **Low**, which removes the shadows, wall and roof texture, window frames, reflections in glass and wet gutters, the mist on the river, cloud shadows, glints on the river and chimney smoke, caps resolution at ¾, and puts a quarter fewer people in the street.
 - **Press `F`** (or Pause → Performance readout) for a live line in the corner showing:
   - frames per second;
   - the graphics level and resolution;
@@ -122,6 +122,14 @@ Between jobs there is a whole city to poke at:
 
   Paris shut its theatres on July 12 in mourning for Necker, and the puppet booths close too.
 
+## Sounds and weather
+
+- Footsteps change with the ground underfoot: cobbles, flagstones, the gravel walks of the Tuileries, grass, dirt, the boards of the attic. In the nave of Notre-Dame they echo; in the gutter they splash.
+- Near the Seine you hear the water lapping at the quays, and fountains splash as you pass.
+- The crowd murmurs around you, and the hum of the city grows from a quiet Friday to the uproar of July 14. From July 12, roars carry from crowds elsewhere in the city.
+- Morning mist lies on the river and its quays. Haze softens the distance and takes the colour of the sky behind it, gold toward a low sun.
+- Trees stir in the breeze. Wet gutters and window glass mirror the sky, and after dark the gutters catch the lantern light.
+
 ## The five days
 
 1. **Friday, July 10: An Ordinary Day.** Nothing happens except the price of bread. This is the baseline.
@@ -147,4 +155,6 @@ Side activities (14 in all): the cabinetmaker's shift, unloading the flour barge
 ## Technical notes
 
 - One file, `index.html`: HTML, CSS and JavaScript, with procedural geometry, textures (canvas) and Web Audio sound effects. The only external request is Three.js r128 from cdnjs.
+- Sound is synthesised: footsteps, water, fountains and the crowd are filtered noise, and a convolution reverb gives the nave its echo.
+- The haze and river mist replace Three.js's fog shader chunks. The haze is summed along each line of sight through air that thins with height, and coloured like the sky dome.
 - Save key: `liberte-city-save-v1`. Mute preference: `liberte-city-mute`. Graphics level: `liberte-city-gfx`.
