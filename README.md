@@ -25,7 +25,7 @@ When the computer catches up, it puts them back.
 - **Pause → Graphics** cycles through three levels, and the choice is remembered on that computer:
   - **Auto**, as above;
   - **High**, with sharp shadows always on;
-  - **Low**, which removes the shadows, wall and roof texture, window frames, reflections in glass and wet gutters, the mist on the river, cloud shadows, glints on the river and chimney smoke, caps resolution at ¾, and puts a quarter fewer people in the street.
+  - **Low**, which removes the shadows, wall and roof texture, window frames, the reflections in glass, wet gutters and the river (and the glints on it), the mist on the river, the mud and puddles in the streets, the wear on the lawns, the streaks of weather on the walls, the colour grade, cloud shadows and chimney smoke, caps resolution at ¾, and puts a quarter fewer people in the street.
 - **Press `F`** (or Pause → Performance readout) for a live line in the corner showing:
   - frames per second;
   - the graphics level and resolution;
@@ -79,6 +79,7 @@ The Île de la Cité sits in the middle of the Seine, reached from the Place de 
 - **The cathedral:**
   - Walk in through the west door (6 am to 9 pm; the suisse puts you out at closing time).
   - The nave has its rows of chairs, the flags taken in Louis XIV's wars hanging high up, the organ over the door, and the marble choir of the Vow of Louis XIII.
+  - The windows are clear glass. In the 1700s the canons had most of the medieval stained glass taken out to light the church, and only the three great roses kept their colour. The sun falls through the windows onto the floor and the chairs at the hour it is outside, in shafts from the high windows, and around midday the south rose throws its reds and blues into the transept.
   - Light a candle at the Virgin's altar for a sou, or sit an hour in the cool.
   - A small door at the foot of the north tower leads up to the lookout over Paris.
 - **The Abbé Vallée** (an invented character) is one of the poor chaplains who say Mass at the side altars. He stands by the Virgin's altar at the crossing, July 10–13, and is a patriot. Ask him why a priest takes the people's side and he explains the tithe, and the parish priests who joined the Third Estate on June 22. He has errands for Aura:
@@ -122,13 +123,19 @@ Between jobs there is a whole city to poke at:
 
   Paris shut its theatres on July 12 in mourning for Necker, and the puppet booths close too.
 
-## Sounds and weather
+## Sights, sounds and weather
 
 - Footsteps change with the ground underfoot: cobbles, flagstones, the gravel walks of the Tuileries, grass, dirt, the boards of the attic. In the nave of Notre-Dame they echo; in the gutter they splash.
 - Near the Seine you hear the water lapping at the quays, and fountains splash as you pass.
 - The crowd murmurs around you, and the hum of the city grows from a quiet Friday to the uproar of July 14. From July 12, roars carry from crowds elsewhere in the city.
 - Morning mist lies on the river and its quays. Haze softens the distance and takes the colour of the sky behind it, gold toward a low sun.
 - Trees stir in the breeze. Wet gutters and window glass mirror the sky, and after dark the gutters catch the lantern light.
+- The streets are muddy where the traffic churns them: at the market stalls, round the fountains, outside the livery stables. Puddles lie in the low places and mirror the sky, or the lanterns after dark, and you splash through them.
+- The lawns of the Palais-Royal, the Tuileries and the Invalides are worn bare along their edges and greener in the shade of the trees, and up close the gravel walks show their stones.
+- Rain has streaked the walls below the sills and cornices, chimneys are black with soot, and the damp climbs the walls near the river.
+- After dark, lit windows spill their glow onto the walls and the street, and the candlelight in them flickers.
+- The houses along the quays stand upside down in the Seine, broken up by the ripples, and at night their lit windows shimmer on the water.
+- The colours are graded the way a painter of the time saw the city (Hubert Robert painted Paris in these years): warm sunlight, cooler shadows, quieter greens.
 
 ## The five days
 
@@ -157,4 +164,7 @@ Side activities (14 in all): the cabinetmaker's shift, unloading the flour barge
 - One file, `index.html`: HTML, CSS and JavaScript, with procedural geometry, textures (canvas) and Web Audio sound effects. The only external request is Three.js r128 from cdnjs.
 - Sound is synthesised: footsteps, water, fountains and the crowd are filtered noise, and a convolution reverb gives the nave its echo.
 - The haze and river mist replace Three.js's fog shader chunks. The haze is summed along each line of sight through air that thins with height, and coloured like the sky dome.
+- The colour grade is applied in the same chunk, after the haze, and in the sky shader, so the haze and the sky still meet at the horizon. Low compiles it out of the shaders altogether, since a switch inside them would still cost the work.
+- The river's reflections follow each reflected ray to the fronts of the houses on the bank it is heading for. Each bank's skyline (how far back the fronts stand, and how tall they are) is read once from the city's collision boxes.
+- In the nave, the windows' light is an atlas of the glass, drawn as the light it lets through. Each surface traces the sun's ray back to the wall it came through.
 - Save key: `liberte-city-save-v1`. Mute preference: `liberte-city-mute`. Graphics level: `liberte-city-gfx`.
