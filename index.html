@@ -584,6 +584,7 @@ const SFX = (() => {
       g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v, t + .025); g.gain.setValueAtTime(v, t + d * .75); g.gain.exponentialRampToValueAtTime(.0001, t + d);
       os.connect(fl); fl.connect(g); g.connect(out); os.start(t); lf.start(t); os.stop(t + d + .05); lf.stop(t + d + .05);
     },
+    squelch() { noise(.2, { f: 520, to: 200, type: 'bandpass', q: 1.1, v: .09 }); tone(110, .14, { to: 60, v: .035 }); noise(.06, { f: 2200, type: 'bandpass', q: 2, v: .03, at: .09 }); },
     plop() { tone(330, .08, { to: 150, v: .06 }); noise(.07, { f: 1400, type: 'bandpass', q: 1.5, v: .05 }); },
     laugh() { for (let i = 0; i < 5; i++) tone(rnd(230, 300), .09, { to: rnd(180, 220), type: 'sawtooth', v: .03, at: i * .13 }); },
     tocsin(n) { for (let i = 0; i < (n || 4); i++) setTimeout(() => S.bell(262, .2), i * 420); }
@@ -3540,7 +3541,7 @@ function updatePlayer(dt) {
       if (sprint) { P.st = Math.max(0, P.st - (rid ? 6 : 15) * dt); P.stWait = .7; }
       const k = Math.max(.2, Math.cos(angDiff(P.h, want))), stp = sp * dt * k;
       P.x += Math.sin(P.h) * stp; P.z += Math.cos(P.h) * stp; P.speed = sp * k; moving = true;
-      const before = Math.floor(P.ph / Math.PI); P.ph += stp * 2.4; if (Math.floor(P.ph / Math.PI) !== before) { const gr = groundAt(P.x, P.z); if (rid) SFX.hoof(gr); else SFX.step(sprint, gr, P.wet > 0 || inGutter(P.x, P.z)); }
+      const before = Math.floor(P.ph / Math.PI); P.ph += stp * 2.4; if (Math.floor(P.ph / Math.PI) !== before) { const gr = groundAt(P.x, P.z); if (rid) SFX.hoof(gr); else { SFX.step(sprint, gr, P.wet > 0 || P.muck > 0 || inGutter(P.x, P.z)); if (P.muck > 12) dungPrint(); } }
       P.amp = lerp(P.amp, sprint ? 1 : .75, .25);
     } else { P.amp *= .8; P.speed = 0; }
     if (P.atk > 0) { P.atk += dt / .34; if (!P.atkHit && P.atk > .4) { P.atkHit = true; playerStrike(); } if (P.atk >= 1) P.atk = 0; }
@@ -4837,7 +4838,7 @@ const PRODUCE = [[.1, K(0xb0302a)], [.17, K(0x7aa04a)], [.1, K(0xc8a070)], [.11,
 const lday = () => { const h = hour(); return h > 5.6 && h < 20.6; };
 const dPl = (x, z) => hyp(x - P.x, z - P.z);
 const LT = { hen: 2, dog: 3, cat: 2, duck: 2, ball: 14, slop: 40, splash: 0, sw: 2, drip: 0 };
-let BALL = null, SLOP = null, WINGRID = null, GUT = null;
+let BALL = null, SLOP = null, WINGRID = null, GUT = null, DUNG = null;
 
 // anything that sends small creatures running: a man running at them, a horse, a blow, a shot (called with the pigeons)
 function scareLittle(x, z, r) {
@@ -5340,6 +5341,64 @@ function updSlop(dt) {
   if (S.stage === 3 && S.t - S.p0 > S.tf + .6) SLOP = null;
 }
 
+/* ---- a rare one (about one game in seven, once): a horse at the Faubourg's or Saint-Honoré's livery post relieves itself as
+   you pass. Step in it and your shoes squelch and leave prints for a while, the street laughs, and a décrotteur turns up: the
+   boot-cleaners, Savoyard boys for the most part, who worked the corners of a city deep in mud and dung, a sou a pair ---- */
+const PRINTS = [], cDung = [K(0x4a3a24), K(0x5c4a2e), K(0x3a2e1c)], cPrint = [K(0x3e3020), K(0x5a4a34), K(0x6e6250)];
+function updDung(dt) {
+  if (G.flags.dung === undefined) G.flags.dung = rnd() < .15 ? 1 : -1;          // decided once per game (G.flags.dung = 1 forces it)
+  if (P.muck > 0) P.muck -= dt;
+  for (let i = PRINTS.length - 1; i >= 0; i--) if ((PRINTS[i].t -= dt) <= 0) PRINTS.splice(i, 1);
+  if (!DUNG) {
+    if (G.flags.dung !== 1 || RT.mission || P.mount || P.drive || P.boat || RT.attic || RT.nave || hour() < 7 || hour() > 20) return;
+    for (let i = 0; i < 2 && i < LIVERY.length; i++) {
+      const a = LIVERY[i].fix.a; if (!a || a.dead) continue; const d = dPl(a.x, a.z); if (d > 9 || d < 2.5) continue;
+      const s = Math.sin(a.h), c = Math.cos(a.h);
+      DUNG = { x: a.x - s * 1.55, z: a.z - c * 1.55, t: 0, stepped: false, dec: null, decT: 0 }; DUNG.y = groundY(DUNG.x, DUNG.z); G.flags.dung = 2;
+      SFX.plop(); setTimeout(() => SFX.plop(), 160);
+      const w = AG.find(b => !b.dead && b.kind === 'civ' && b.dp < 14); if (w) say(w, pick(['Mind your feet, joiner!', 'Ha! Fresh delivery!', 'Look out, there — the horse has spoken!']));
+      return;
+    }
+    return;
+  }
+  const D = DUNG; D.t += dt;
+  if (D.t < 40 && rnd() < dt * 3) FX.spawn(D.x + rnd(-.1, .1), D.y + .15, D.z + rnd(-.1, .1), rnd(-.05, .05), .35, rnd(-.05, .05), 1.4, .07, .12, .85, .85, .82, .28, false, 0);   // steaming
+  if (!D.stepped && !P.mount && dPl(D.x, D.z) < .5) {
+    D.stepped = true; D.sh = P.h; P.muck = 30; D.decT = 2.5; SFX.squelch(); SFX.laugh();
+    let n = 0; for (const a of AG) if (!a.dead && a.kind === 'civ' && a.dp < 14 && n < 2) { n++; say(a, pick(['Ha ha! Right in it!', 'Now you smell like a coachman!', 'Still warm, was it?', 'That is good luck, that is — for the décrotteur!'])); }
+  }
+  if (D.decT > 0 && (D.decT -= dt) <= 0 && !RT.mission && P.muck > 0) {               // the boot-cleaner, with his box and brushes
+    const q = NAV.randomNear(P.x, P.z, 3, 6);
+    if (q) { D.dec = mkNpc('A décrotteur', q[0], q[1], Math.atan2(P.x - q[0], P.z - q[1]), outfit('child')); D.dec.o.prop = 0; D.decGone = 0;
+      say(D.dec, 'Décrotter, monsieur? One sou!', 3.5); SFX.callout();
+      if (!D.poi) D.poi = poi({ x: 0, z: 0, r: 2.6, label: () => DUNG && DUNG.dec && !DUNG.dec.dead && !RT.mission ? 'Have your shoes cleaned' : null, use: decrotteur }); }
+  }
+  if (D.dec && !D.dec.dead) {
+    D.poi.x = D.dec.x; D.poi.z = D.dec.z;
+    if (dPl(D.dec.x, D.dec.z) > 25 || (D.decGone += dt) > 90) D.dec.dead = true;   // off to another corner
+  }
+}
+function decrotteur() {
+  const a = DUNG && DUNG.dec; if (!a) return;
+  talk([['The décrotteur', 'One sou, monsieur, and I scrape off whatever Paris has given you. And Paris gives generously.', [
+    { t: 'Pay a sou', sub: G.sous < 1 ? 'You have not got a sou.' : 'Clean shoes.', off: G.sous < 1, fn: () => {
+      addSous(-1, 'other'); P.muck = 0; SFX.scrape ? SFX.scrape() : SFX.plop();
+      talk([['The décrotteur', 'There. I came down from Savoy with a box and two brushes. In this mud a boy with a brush never goes hungry.']], () => { a.dead = true; });
+      if (!G.flags.decTip) { G.flags.decTip = 1; toast('Décrotteurs, mostly boys from Savoy, cleaned shoes on the street corners of Paris: the streets were deep in mud and horse dung.', '', 'dec'); } } },
+    { t: 'Not today', fn: () => { say(a, 'Suit yourself. Your mother will smell you on the stairs.', 3.5); a.dead = true; } }]]]);
+}
+function dungPrint() { const s = PRINTS.length % 2 ? 1 : -1; PRINTS.push({ x: P.x + Math.cos(P.h) * .12 * s, z: P.z - Math.sin(P.h) * .12 * s, h: P.h, y: groundY(P.x, P.z), t: 9, k: P.muck > 24 ? 0 : P.muck > 18 ? 1 : 2 }); }
+function drawDung() {
+  const D = DUNG;
+  if (D && dPl(D.x, D.z) < 60) { const H = R.Hs, y = D.y, f = D.stepped ? .4 : 1;                       // (trodden flat, once trodden in)
+    H.w(D.x, y + .07 * f, D.z, .4, 0, .42, .15 * f, .36, cDung[0]); H.w(D.x + .09, y + .16 * f, D.z - .04, 1.1, 0, .28, .13 * f, .25, cDung[1]); H.w(D.x - .08, y + .14 * f, D.z + .07, 2, 0, .24, .11 * f, .22, cDung[2]);
+    H.w(D.x + .07, y + .25 * f, D.z + .02, 0, 0, .17, .1 * f, .16, cDung[0]); H.w(D.x + .28, y + .05 * f, D.z + .14, 0, 0, .16, .09 * f, .15, cDung[1]); H.w(D.x - .22, y + .05 * f, D.z - .19, 0, 0, .15, .08 * f, .14, cDung[0]);
+    if (D.stepped) R.B.w(D.x, y + .012, D.z, D.sh, 0, .26, .012, .5, cDung[2]); }
+  for (const p of PRINTS) R.B.w(p.x, p.y + .006, p.z, p.h, 0, .11, .004, .26, cPrint[p.k]);
+  if (D && D.dec && !D.dec.dead) { const a = D.dec, s = Math.sin(a.h), c = Math.cos(a.h), bx = a.x + c * .45 + s * .2, bz = a.z - s * .45 + c * .2;   // his box, with a footrest and two brushes
+    R.B.w(bx, .2, bz, a.h, 0, .34, .26, .3, cCrate); R.B.w(bx, .38, bz, a.h, 0, .12, .1, .3, cBarrel); R.B.w(bx + s * .05, .36, bz + c * .05, a.h + .3, 0, .07, .04, .16, cDung[2]); R.B.w(bx - s * .07, .36, bz - c * .07, a.h - .2, 0, .07, .04, .16, cHoop); }
+}
+
 /* ---- splashing through the gutter; dripping after a soaking ---- */
 function inGutter(x, z) { return (GUT && GUT.has((Math.floor(x) + 2048) * 4096 + Math.floor(z) + 2048)) || inPuddle(x, z); }   // (or a puddle)
 function updSplash(dt) {
@@ -5383,11 +5442,11 @@ function setupLittle() {
   for (const g of W.gutters) for (let x = Math.floor(g[0] - .3); x <= Math.floor(g[2] + .3); x++) for (let z = Math.floor(g[1] - .3); z <= Math.floor(g[3] + .3); z++) GUT.add((x + 2048) * 4096 + z + 2048);
 }
 function resetLittle() {
-  HENS.length = DOGS.length = CATS.length = DUCKS.length = SWIFTS.length = KICKS.length = SPILLS.length = 0; BALL = null; SLOP = null; P.wet = 0;
+  HENS.length = DOGS.length = CATS.length = DUCKS.length = SWIFTS.length = KICKS.length = SPILLS.length = 0; BALL = null; SLOP = null; P.wet = 0; if (DUNG && DUNG.dec) DUNG.dec.dead = true; DUNG = null; P.muck = 0; PRINTS.length = 0;
   for (const i of BROKEN_LAMPS) lampLight(i, true); BROKEN_LAMPS.clear();
 }
 function updLittle(dt) {
-  updHens(dt); updDogs(dt); updCats(dt); updDucks(dt); updSwifts(dt); updKicks(dt); updBallGame(dt); updSpills(dt); updSlop(dt); updSplash(dt); bumpStall();
+  updHens(dt); updDogs(dt); updCats(dt); updDucks(dt); updSwifts(dt); updKicks(dt); updBallGame(dt); updSpills(dt); updSlop(dt); updSplash(dt); updDung(dt); bumpStall();
 }
 function drawLittle() {
   const cx = R.cam.position.x, cz = R.cam.position.z, far = (x, z) => d2(x, z, cx, cz) > 3600;
@@ -5395,7 +5454,7 @@ function drawLittle() {
   for (const d of DOGS) if (!far(d.x, d.z)) drawDog(d);
   for (const c of CATS) if (!far(c.x, c.z)) drawCat(c);
   for (const g of DUCKS) if (!far(g.x, g.z)) for (const d of g.ducks) drawDuck(d);
-  drawSwifts(); drawKicks();
+  drawSwifts(); drawKicks(); drawDung();
 }
 /* ============ OVERHEARD, AND THE SHOWS IN THE STREET ============
    Neighbours who have stopped to talk trade the day's news as you pass; old folk on their doorsteps remember worse

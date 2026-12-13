@@ -104,6 +104,7 @@ Between jobs there is a whole city to poke at:
   - splash through the gutter;
   - take a swing at a lamp post and the lantern breaks (the Watch won't like it).
 - **Mind your head:** a shout of *"Gare l'eau !"* means a pail is about to be emptied from an upper window.
+- **Mind your feet:** in about one game in seven, a horse at a livery post leaves you something to step in. If you do, a *décrotteur* will clean your shoes for a sou. These boot-cleaners, mostly boys from Savoy, worked the corners of a city deep in mud and dung.
 - **Carts:** a wagon you have taken (the hoarder's flour, the grain of Saint-Lazare) can be driven from the box instead of led: walk up to it and press `E`. At the Halle the porters unload it and the neighbourhood goes home with flour.
 - **Fishing:**
   - Old Mathurin on the quay by the Port Saint-Paul sells a line for 2 sous.
