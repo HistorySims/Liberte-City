@@ -4205,9 +4205,10 @@ function knockout() {
 const CLOCK_RATE = 1.5;                  // game minutes per real second: 6 am to midnight is twelve minutes of play
 function updateClock(dt) {
   if (RT.clockStop) return;
-  const h0 = G.clock / 60, h1 = advanceClock(dt * CLOCK_RATE, Infinity);     // the hour's warnings and the cast's clock are in there
+  const h0 = G.clock / 60, h1 = advanceClock(dt * CLOCK_RATE, Infinity, true);     // the cast's clock runs in there; the hour's warnings stay below, in their old order
   if (h0 < 12 && h1 >= 12) { scarePigeons(W.noonGun[0], W.noonGun[2], 45); if (d2(P.x, P.z, W.noonGun[0], W.noonGun[2]) < 70 * 70) { SFX.musket(true); FX.flash(W.noonGun[0], 1.6, W.noonGun[2] - .6); if (d2(P.x, P.z, W.noonGun[0], W.noonGun[2]) < 30 * 30) toast('Noon: the little sun-cannon of the Palais-Royal goes off.'); } else SFX.bell(196, .08); }
   if (h0 < 18 && h1 >= 18) SFX.bell(165, .1);
+  timeWarnings(h0, h1);
   if (h0 < 21 && h1 >= 21 && !G.loaves && !G.flour) toast('Nine o’clock. Still no bread for the household.', 'bad');
   if (h0 < 22.5 && h1 >= 22.5) toast('Half past ten. The Watch clears the streets at midnight — get home.', '');
   if (h0 < 23.6 && h1 >= 23.6) toast('Nearly midnight.', 'bad');
@@ -8118,7 +8119,7 @@ function castLabel(id) {
   const b = castReadyBeat(id); return b ? b.label(castS(id)) : (CAST[id].talkLabel ? CAST[id].talkLabel(castS(id)) : 'Talk to ' + CAST[id].name);
 }
 function castReadyBeat(id) {
-  if (RT.mission || RT.invite || RT.castPlaying) return null;
+  if (RT.mission || RT.invite || RT.castPlaying || castStoryDue(.25)) return null;
   const C = castInit(), d = G.day, h = hour();
   for (const b of CAST_BEATS) if (b.who === id && !C.done[b.id] && beatOpen(b, d, h) && (!b.ready || b.ready(C.st[id]))) return b;
   return null;
@@ -8140,6 +8141,24 @@ function castUse(id) {
   talk(cl ? [cl].concat(L) : L);
 }
 function castPlay(b) { if (RT.mission) return; RT.castPlaying = b.id; try { b.play(castS(b.who)); } catch (e) { RT.castPlaying = null; throw e; } }
+// The story comes first. Toinot's news, an invitation that is due and the march on the Bastille wait for no neighbour:
+// no scene starts within a quarter of an hour of one, and a scene under way gives way the moment one falls due.
+// (Each test here is the one updChoices uses to start that event.)
+function castStoryDue(ahead) {
+  const d = G.day, h0 = hour(), h = h0 + (ahead || 0); kidInit();
+  if (d === 2 && !G.flags.necker && h >= 12.75) return true;
+  if (d === 4 && !G.flags.atBastille && ((!G.flags.bastilleDone && h >= 16.5) || (!G.flags.armed && h >= 12 && !G.inv.bastille))) return true;
+  if (!RT.kid) for (const v of INVITES) if (v.day === d && h >= v.from && h0 < v.to && G.inv[v.id] === undefined && v.ok()) return true;
+  return false;
+}
+// A neighbour's scene runs as an ordinary mission, never a story one. When it gives way, onYield may say a word,
+// and its onFail settles the beat the way the character would have managed without him.
+function castMission(id, def) { if (!startMission(def)) return false; RT.mission.cast = id; RT.mission.onYield = def.onYield; return true; }
+function castYield() {
+  const m = RT.mission; if (!m || !m.cast) return;
+  if (m.onYield) { try { m.onYield(m); } catch (e) { console.error(e); } }
+  failMission(null, true);
+}
 function setupCast() {
   for (const id in CAST) {
     const c = CAST[id], rt = CASTRT[id] = { fx: [], clu: [], taken: false, takenA: null, owner: null, near: false, born: 0 };
@@ -8158,6 +8177,7 @@ function updCast(dt) {
   if ((_castT -= dt) > 0) return; _castT = .3;
   const C = castInit(); if (!C || RT.mode !== 'play') return;
   if (RT.castPlaying && !RT.mission && !UI.dlg) RT.castPlaying = null;          // the beat's talk or scene is over, finished or not
+  if (RT.mission && RT.mission.cast && castStoryDue(0)) castYield();
   for (const id in CASTRT) {
     const rt = CASTRT[id], c = CAST[id];
     if (rt.taken && (!rt.takenA || rt.takenA.dead || !RT.mission)) { if (rt.takenA && !rt.takenA.dead) { rt.takenA.scene = false; if (!rt.takenA.fix) rt.takenA.dead = true; } rt.taken = false; rt.takenA = null; }
@@ -8219,12 +8239,17 @@ function stChase(o) {
     tick: (m, dt) => {
       const a = m.th; m.ct -= dt;
       showMeter(o.meter || 'Catch him!', Math.ceil(Math.max(0, m.ct)) + ' s', 'bar', Math.max(0, m.ct) / T, '#a8263b');
-      if (a && !a.dead && (m.caught || a.dp < 1.6)) { m.result = 'caught'; a.culprit = false; a.onStruck = null; if (o.onCatch) o.onCatch(m, a); return true; }
-      if (!a || a.dead || m.ct <= 0 || a.dp > (o.far || 60)) { m.result = 'lost'; if (a && !a.dead) { a.culprit = false; a.onStruck = null; } if (o.onLose) o.onLose(m, a); return true; }
+      if (a && !a.dead && (m.caught || a.dp < 1.6)) { m.result = 'caught'; a.culprit = false; a.onStruck = null; if (o.onCatch) o.onCatch(m, a); if (!o.keepThief) chaseRelease(a); return true; }
+      if (!a || a.dead || m.ct <= 0 || a.dp > (o.far || 60)) { m.result = 'lost'; if (a && !a.dead) { a.culprit = false; a.onStruck = null; if (o.onLose) o.onLose(m, a); if (!o.keepThief) chaseRelease(a); } else if (o.onLose) o.onLose(m, a); return true; }
       if (a.down <= 0) thiefRun(a, m, dt, o.speed || 8.6, o.route);
       return false;
     },
     exit: m => { hideMeter(); const a = m.th; if (a && !a.dead) { a.culprit = false; a.onStruck = null; a.scene = false; } } };
+}
+// caught or clear, he is nobody's business any more: he drops what he has and makes off (once he is up again)
+function chaseRelease(a) {
+  Object.assign(a, { mis: false, keep: false, scripted: false, amb: true, scene: false, noFace: false, culprit: false, onStruck: null, carry: null, path: null, want: null });
+  if (a.down <= 0) fleeFrom(a, P.x, P.z, 6);
 }
 function thiefRun(a, m, dt, spd, route) {
   m.leg -= dt;
