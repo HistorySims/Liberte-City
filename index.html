@@ -3023,6 +3023,7 @@ function drawPerson(a) {
     case 'papers': P_(B, 0, 1.12, .36, 0, 0, .36, .2, .26, COLS.white); break;
     case 'stone': P_(B, 0, 1.08, .4, 0, 0, .36, .22, .3, cStoneCarry); break;
     case 'loaf': P_(B, 0, 1.1, .36, 0, 0, .56, .2, .26, COLS.canvas, .8); break;
+    case 'basket': P_(R.Cy, 0, 1.02, .42, 0, 0, .52, .32, .52, cWicker); break;
   }
 }
 function drawWagon(a) {
@@ -3486,12 +3487,13 @@ function playerStrike() {
   let grace = RT.graceT > RT.time; if (!grace) for (const b of BRK) if (b.alive && d2(b.x, b.z, P.x, P.z) < 49) { grace = true; break; }
   let tgt = null; bd = 1e9;
   for (const a of AG) {
-    if (a.dead || a.down > 0 || a.nohit || a.kind === 'wagon' || a.follow || a.scripted) continue;
-    const foe = a.kind === 'sol' && a.hostile; if (grace && !foe) continue;
+    if (a.dead || a.down > 0 || (a.nohit && !a.culprit) || a.kind === 'wagon' || a.follow || (a.scripted && !a.culprit)) continue;
+    const foe = (a.kind === 'sol' && a.hostile) || (a.culprit && a.kind !== 'sol'); if (grace && !foe) continue;
     const dx = a.x - P.x, dz = a.z - P.z, d = hyp(dx, dz); if (d > (foe ? reach + (a.mount ? .8 : 0) : Math.min(reach, 2.1)) || (dx * fx + dz * fz) / (d || 1) < (foe ? .35 : .62)) continue;
-    const pri = d + (a.kind === 'sol' && a.hostile ? -3 : a.kind === 'sol' ? 0 : 1.5); if (pri < bd) { bd = pri; tgt = a; }
+    const pri = d + (a.kind === 'sol' && a.hostile ? -3 : a.culprit ? -2.5 : a.kind === 'sol' ? 0 : 1.5); if (pri < bd) { bd = pri; tgt = a; }
   }
   if (!tgt) return;
+  if (tgt.culprit && tgt.kind !== 'sol') { strikeCulprit(tgt); return; }     // caught in the act: no cost to the striker
   if (tgt.kind === 'sol' && !tgt.militia) hitSoldier(tgt, G.weapon ? 2.5 : 1.2); else hitCivilian(tgt);
 }
 function playerShoot() {            // only once the Gardes have shared their cartridges
@@ -3614,7 +3616,7 @@ const AURA_TIERS = [[0, 'A face in the crowd'], [15, 'Known on your street'], [3
 function newGame() {
   return {
     v: 1, day: 0, clock: 360, sous: 12, loaves: 0, flour: 0, family: 3, fed: false, aura: 10, hp: 100, x: 231, z: -40, h: 0,
-    cock: 0, weapon: 0, ammo: 0, pamphlet: 0, heat: 0, flags: {}, done: {}, gigs: {}, seen: {}, choice: {}, ended: false, inv: {}, kid: { k: 0, with: [] }, part: {},
+    cock: 0, weapon: 0, ammo: 0, pamphlet: 0, heat: 0, flags: {}, done: {}, gigs: {}, seen: {}, choice: {}, ended: false, inv: {}, kid: { k: 0, with: [] }, part: {}, cast: castNew(),
     st: { earn: { honest: 0, shadow: 0, street: 0 }, spentBread: 0, spentOther: 0, bought: 0, seized: 0, shared: 0, civHits: 0, solHits: 0, solDown: 0, defect: 0, lost: 0, peakCrowd: 0, peakAura: 10, rallied: [], arrests: 0, hides: 0, hungry: 0, acts: [], days: [], gigCount: 0 },
     snap: { honest: 0, shadow: 0, street: 0, spent: 0, aura: 10 }
   };
@@ -3645,7 +3647,7 @@ function clockLabel() {
   const m = Math.floor(G.clock), h = Math.floor(m / 60) % 24, mm = m % 60, part = h < 5 ? 'Night' : h < 12 ? 'Morning' : h < 17 ? 'Afternoon' : h < 21 ? 'Evening' : 'Night';
   return part + ' · ' + ((h + 11) % 12 + 1) + ':' + (mm < 10 ? '0' : '') + mm + (h < 12 ? ' am' : ' pm');
 }
-function passTime(min) { G.clock = Math.min(1439.5, G.clock + min); }
+function passTime(min) { advanceClock(min, 1439.5); }               // a jump still sounds the hour's warnings and lets the neighbours live through it
 function districtAt(x, z) {
   if (!insideWalls(x, z)) return 'Outside the Walls';
   if (onCite(x, z, .5)) return 'Île de la Cité';
@@ -3911,7 +3913,7 @@ function ledgerHTML() {
   h += '<h4>Purse &amp; household</h4><div class="lrow"><span>Purse</span><b>' + G.sous + ' sous</b></div><div class="lrow"><span>Bread today (a 4-lb loaf)</span><b>' + D.price + ' sous</b></div><div class="lrow"><span>Sold out by</span><b>Lebrun ' + hm(D.sold[0]) + ' · Raffin ' + hm(D.sold[1]) + '</b></div><div class="lrow"><span>Bread in hand</span><b>' + (lf ? lf + (lf > 1 ? ' loaves' : ' loaf') : 'none yet') + '</b></div><div class="lrow"><span>Household strength</span><b>' + '●'.repeat(G.family) + '○'.repeat(3 - G.family) + '</b></div>';
   h += '<h4>Today so far</h4><div class="lrow"><span>Honest wages</span><b>' + (e.honest - s.honest) + ' s</b></div><div class="lrow"><span>Smuggling</span><b>' + (e.shadow - s.shadow) + ' s</b></div><div class="lrow"><span>Street action</span><b>' + (e.street - s.street) + ' s</b></div>';
   h += '<h4>Standing</h4><div class="lrow"><span>Aura</span><b>' + Math.round(G.aura) + ' / 100 — ' + auraTier() + '</b></div><div class="lrow"><span>Crowd with you</span><b>' + RT.followers.length + ' (can hold ' + crowdCap() + ')</b></div><div style="font-size:12px;color:var(--soft);line-height:1.35;margin-top:3px">Aura is how far the street trusts you. It grows when you work beside your neighbours, share bread, carry news and stand up for them. It collapses if you strike them.</div>';
-  h += '<h4>What you can do</h4>' + taskListHTML();
+  h += castLedgerHTML() + '<h4>What you can do</h4>' + taskListHTML();
   h += '<div class="btns" style="justify-content:flex-start"><button class="btn sm pri" id="mapClose">Close (' + keyName('map') + ')</button><button class="btn sm" id="mapHelp">Controls</button>' + (RT.mission && !RT.mission.story ? '<button class="btn sm" id="abandonBtn">Abandon task</button>' : '') + '</div>';
   return h;
 }
@@ -4086,7 +4088,7 @@ function updBarks(dt) {
   if (a.follow) { if (G.day >= 2 && rnd() < .7) { say(a, pick(G.day === 2 ? ['Aux armes!', 'Vive Necker!', 'Du pain!'] : G.day === 3 ? ['Des armes!', 'Vive la Nation!', 'Du pain!'] : G.flags.fallen ? BARKS_WON : ['À la Bastille!', 'Vive la Nation!', 'Nous voulons la Bastille!'])); } return; }
   if (a.o.type === 'water') { say(a, 'À l’eau! À l’eau!'); return; }
   if (a.o.type === 'child') { if (rnd() < .5) say(a, pick(['Maman says there is no bread.', 'Are you a soldier, monsieur?', 'I saw the horses!'])); return; }
-  if (rnd() < .75) say(a, pick(G.flags.fallen ? BARKS_WON : BARKS[G.day]));
+  if (rnd() < .75) say(a, castBark(a) || pick(G.flags.fallen ? BARKS_WON : BARKS[G.day]));
 }
 
 /* ---- the garrison's response ---- */
@@ -4131,12 +4133,13 @@ function startDay(d, resume) {
     applyDay(); resetStreet(); placeAt(G.x, G.z, G.h); CAM.mode = 'follow'; setSky(hour(), D.oc); updFixtures(); POP.fill(); UI.dirty = true; RT.lastDistrict = null; RT.warned = {};
     if (!resume) { save(); store.set(SAVE_KEY + '-day', JSON.stringify(G)); }
     if (d === 3) SFX.tocsin(5); else if (d === 4) SFX.roll();
-    return () => { if (!resume && !G.flags['morn' + d]) { G.flags['morn' + d] = 1; const L = MORNING[d].slice(); CAM.mode = 'shot'; CAM.shot = [LOC.spawn[0] - 9.5, 4.4, LOC.spawn[1] - 1, LOC.spawn[0] - .5, 1.3, LOC.spawn[1]]; CAM.shotTall = [LOC.spawn[0] + .4, 4.6, LOC.spawn[1] - 12.5, LOC.spawn[0] - .8, 1, LOC.spawn[1] + .5]; if (d === 2 && !G.flags.rent) { G.flags.rent = 1; const r = Math.min(10, Math.max(0, G.sous - 4)); if (r) { addSous(-r, 'other'); deed('Paid ' + r + ' sous towards the overdue rent'); } L.splice(1, 0, ['Marguerite', r >= 10 ? 'And the landlord’s man came last night. The July quarter is overdue. I gave him ten sous from your purse, and he went away grumbling.' : r ? 'And the landlord’s man came last night. The July quarter is overdue. I gave him ' + r + ' sous from your purse, all we could spare, and he swore he would be back.' : 'And the landlord’s man came last night. The July quarter is overdue, and there was nothing in your purse to give him. He says he will be back with the bailiff.']); } if (G.family < 3) L.splice(1, 0, ['Lucie', G.family === 1 ? 'I am so tired, Jean-Baptiste. I only want to sleep.' : 'I am not hungry. Truly. Let Maman have mine.']); talk(L, () => { banner(D.title, D.dow + ', ' + D.date); if (d === 0 && !G.flags.howto) { G.flags.howto = 1; showQuickStart(); } }); } else banner(D.title, D.dow + ', ' + D.date); };
+    return () => { if (!resume && !G.flags['morn' + d]) { G.flags['morn' + d] = 1; const L = MORNING[d].slice(); CAM.mode = 'shot'; CAM.shot = [LOC.spawn[0] - 9.5, 4.4, LOC.spawn[1] - 1, LOC.spawn[0] - .5, 1.3, LOC.spawn[1]]; CAM.shotTall = [LOC.spawn[0] + .4, 4.6, LOC.spawn[1] - 12.5, LOC.spawn[0] - .8, 1, LOC.spawn[1] + .5]; if (d === 2 && !G.flags.rent) { G.flags.rent = 1; const r = Math.min(10, Math.max(0, G.sous - 4)); if (r) { addSous(-r, 'other'); deed('Paid ' + r + ' sous towards the overdue rent'); } L.splice(1, 0, ['Marguerite', r >= 10 ? 'And the landlord’s man came last night. The July quarter is overdue. I gave him ten sous from your purse, and he went away grumbling.' : r ? 'And the landlord’s man came last night. The July quarter is overdue. I gave him ' + r + ' sous from your purse, all we could spare, and he swore he would be back.' : 'And the landlord’s man came last night. The July quarter is overdue, and there was nothing in your purse to give him. He says he will be back with the bailiff.']); } if (G.family < 3) L.splice(1, 0, ['Lucie', G.family === 1 ? 'I am so tired, Jean-Baptiste. I only want to sleep.' : 'I am not hungry. Truly. Let Maman have mine.']); { const cm = castMorning(d); if (cm) L.splice(L.length - 1, 0, cm); }   /* a word about a neighbour, before the day's last instruction */ talk(L, () => { banner(D.title, D.dow + ', ' + D.date); if (d === 0 && !G.flags.howto) { G.flags.howto = 1; showQuickStart(); } }); } else banner(D.title, D.dow + ', ' + D.date); };
   });
 }
 function endDay(forced) {
   if (RT.mode === 'fade') return;
   const d = G.day, D = DAYS[d];
+  castDayEnd(d);                                       // the neighbours settle their day first
   let fed = false, second = false;
   if (G.loaves > 0) { G.loaves--; fed = true; } else if (G.flour > 0) { G.flour--; fed = true; }
   if (fed && G.family < 3 && (G.loaves > 0 || G.flour > 0)) { if (G.loaves > 0) G.loaves--; else G.flour--; G.family++; second = true; }
@@ -4155,6 +4158,7 @@ function nightCard(rec, second) {
   h += rec.fed ? '<p class="big good">The household ate tonight.' + (second ? ' With a second loaf on the table, they are stronger for it.' : '') + '</p>' : '<p class="big bad">No bread. The household went to bed hungry.</p>' + (rec.sous >= D.price ? '<p class="bad">You had ' + rec.sous + ' sous, enough for a loaf, but Lebrun sold out at ' + hm(D.sold[0]) + ' and Raffin at ' + hm(D.sold[1]) + '. That summer, money was not always enough: the bread itself ran out.</p>' : '');
   h += '<p>' + (rec.fed ? NIGHT_FED[d] : NIGHT_HUNGRY[Math.min(2, 3 - rec.family - 1 < 0 ? 0 : 3 - rec.family - 1)]) + '</p>';
   if (acts) h += '<p style="margin-bottom:0"><b>Your day:</b></p><ul>' + acts + '</ul>';
+  { const hs = castNightLine(d); if (hs) h += '<p style="margin-bottom:0"><b>Heard on the stair:</b></p><p style="font-style:italic">' + esc(hs) + '</p>'; }
   h += '<div class="hist"><b>Meanwhile · ' + D.date + '</b>' + nightHistory(d) + '</div>';
   const over = G.family <= 0 && d < 4;
   card({ kick: D.dow + ' night · ' + D.date, title: 'The Day’s Reckoning', html: h, buttons: [{ label: over ? 'Morning comes' : d === 4 ? 'The morning after' : 'Sleep', pri: true, fn: () => { if (over) gameOver(); else if (d === 4) epilogue(); else startDay(d + 1); } }] });
@@ -4201,10 +4205,9 @@ function knockout() {
 const CLOCK_RATE = 1.5;                  // game minutes per real second: 6 am to midnight is twelve minutes of play
 function updateClock(dt) {
   if (RT.clockStop) return;
-  const b = G.clock; G.clock += dt * CLOCK_RATE; const h0 = b / 60, h1 = G.clock / 60;
+  const h0 = G.clock / 60, h1 = advanceClock(dt * CLOCK_RATE, Infinity);     // the hour's warnings and the cast's clock are in there
   if (h0 < 12 && h1 >= 12) { scarePigeons(W.noonGun[0], W.noonGun[2], 45); if (d2(P.x, P.z, W.noonGun[0], W.noonGun[2]) < 70 * 70) { SFX.musket(true); FX.flash(W.noonGun[0], 1.6, W.noonGun[2] - .6); if (d2(P.x, P.z, W.noonGun[0], W.noonGun[2]) < 30 * 30) toast('Noon: the little sun-cannon of the Palais-Royal goes off.'); } else SFX.bell(196, .08); }
   if (h0 < 18 && h1 >= 18) SFX.bell(165, .1);
-  timeWarnings(h0, h1);
   if (h0 < 21 && h1 >= 21 && !G.loaves && !G.flour) toast('Nine o’clock. Still no bread for the household.', 'bad');
   if (h0 < 22.5 && h1 >= 22.5) toast('Half past ten. The Watch clears the streets at midnight — get home.', '');
   if (h0 < 23.6 && h1 >= 23.6) toast('Nearly midnight.', 'bad');
@@ -4288,6 +4291,7 @@ function drawDynamic(dt) {
       case 'bill': B.w(p.x, 2, p.z, p.h || 0, 0, .9, 1.2, .05, K(0xf2ecdc)); B.w(p.x, 2.35, p.z + (p.nz || 0) * .03 + .0, p.h || 0, 0, .6, .12, .07, K(0x1f1b16)); break;
       case 'ring': R.Ring.flatAt(p.x, .2, p.z, p.r || 1.6, p.col || cGold, .8 + Math.sin(t * 5) * .2); break;
       case 'flag': B.w(p.x, 4, p.z, 0, 0, .12, 8, .12, cWoodD); B.w(p.x, 7.2, p.z + .9, 0, 0, .05, 1.2, 1.8, K(0xf2ecdc)); break;
+      case 'basket': if (p.held) break; R.Cy.w(p.x, .17, p.z, 0, 0, .56, .34, .56, cWicker); if (p.fill) B.w(p.x, .35, p.z, p.h || 0, 0, .42, .05, .42, p.fill); break;
     }
   }
   // fires
@@ -4603,8 +4607,8 @@ const LETTERS = [   // plain / soft: [what they say, what you notice]; note: the
     plain: ['No work here either… I will write and tell Jacques to stay. Thank you for not sparing me.'],
     soft: ['They are eating, then. Thank God. I will write to them on Sunday.', 'You left out the bran bread, and the tithe.'],
     note: 'On 13 July 1788 a hailstorm flattened the harvest across northern France. The hunger of 1789 began in those fields.' },
-  { ask: 'My son Antoine wrote to me. He is a soldier now, in one of the regiments camped outside the city. Read me his words, please.',
-    text: '“Dear mother. We are under canvas on the Champ de Mars, and they say we are here to keep order in Paris. The men in my company say they will not fire on their own people, whatever the officers say. Do not worry for me. Kiss my sisters. Your son, Antoine.”',
+  { ask: 'My son Joseph wrote to me. He is a soldier now, in one of the regiments camped outside the city. Read me his words, please.',
+    text: '“Dear mother. We are under canvas on the Champ de Mars, and they say we are here to keep order in Paris. The men in my company say they will not fire on their own people, whatever the officers say. Do not worry for me. Kiss my sisters. Your son, Joseph.”',
     plain: ['Will not fire on their own people… God grant it.'],
     soft: ['He is well, then, and warm. That is all I need to know.', 'You did not read her the part about the officers.'],
     note: 'That July the King massed some 20,000 troops around Paris, many of them Swiss and German regiments. Many French soldiers sympathised with the crowds.' },
@@ -5517,7 +5521,10 @@ function updGossip(dt) {
     const b = a.chat; if (b.dead || b.chat !== a || b.gossiped || b.state !== 'idle') continue;
     const opts = []; GOSSIP.forEach((g, i) => { if (g.d === G.day && !HEARD.has(i) && (!g.w || g.w())) opts.push(i); });
     if (!opts.length) return;
-    const i = pick(opts), L = GOSSIP[i].l; HEARD.add(i); a.gossiped = b.gossiped = true;
+    const cr = castGossip(a);                          // now and then, talk of the neighbours instead (never crowding out the news)
+    noteGossip(cr); a.gossiped = b.gossiped = true;
+    if (cr) { cr.l.forEach((t, k) => speakLater(k % 2 ? b : a, t, k * 3.3)); RT.gosBusy = RT.time + cr.l.length * 3.3 + 4; return; }
+    const i = pick(opts), L = GOSSIP[i].l; HEARD.add(i);
     L.forEach((t, k) => speakLater(k % 2 ? b : a, t, k * 3.3));
     RT.gosBusy = RT.time + L.length * 3.3 + 4;
     return;
@@ -6089,6 +6096,7 @@ function jumpDay(d) {
   if (d >= 3) { G.cock = 1; G.flags.necker = 1; G.flags.charged = 1; }
   if (d >= 4) { G.cock = 2; G.weapon = 1; G.flags.militia = 1; G.flags.pikes = 1; }
   G.inv = G.inv || {}; for (const iv of INVITES) if (iv.day < d) G.inv[iv.id] = 'missed';
+  castInit(); for (let k = 0; k < d; k++) castSkipDay(k);        // the neighbours lived those days without you
   G.startDay = d; noteCode('###day' + (d + 1)); startDay(d);
 }
 function applyCheat(t) {
@@ -6130,7 +6138,7 @@ async function useCode(fromTitle) {
   if (fromTitle) { beginGame(g); return; }
   if (RT.mission) failMission(null, true);
   G = g; if (G.day === 4 && !G.flags.bastilleDone) { G.flags.chains = G.flags.fallen = G.flags.atBastille = 0; G.ammo = 0; }
-  startDay(G.day, true);
+  castInit(); startDay(G.day, true);
 }
 /* ---- a man in a white coat, in a lane in the faubourg, at his experiments. Not mentioned anywhere. ---- */
 const SAVANT = { a: null, fix: null, h: 0, sayT: 3, k: 0, t: 0, slide: 0, atk: 0 };
@@ -7146,8 +7154,8 @@ function shift(full) { return Math.round(clamp(18 * 60 - G.clock, 240, full)); }
 function workedToday() { return G.gigs.atelier || G.gigs.barge || G.gigs.press; }
 function openJobs() { return ['atelier', 'barge', 'press'].filter(id => sideSt(id) === 'open').sort((a, b) => HIRE[a] - HIRE[b]); }
 function timeWarnings(h0, h1) {
-  if (!workedToday() && !(RT.mission && HIRE[RT.mission.id])) for (const id of openJobs()) if (h0 < HIRE[id] - 1 && h1 >= HIRE[id] - 1) toast('An hour left to find a day’s work: ' + HIRE_WHO[id] + ' takes on hands until ' + hmN(HIRE[id]) + '.', '', 'hire');
-  if (!G.loaves && !G.flour) for (const b of BAKERS) { const s = DAYS[G.day].sold[b.id]; if (s < 22 && h0 < s - 1 && h1 >= s - 1) toast(b.name + ' will be sold out by ' + hm(s) + '. You still have no bread.', 'bad', 'sold' + b.id); }
+  if (!workedToday() && !(RT.mission && HIRE[RT.mission.id])) for (const id of openJobs()) if (h0 < HIRE[id] - 1 && h1 >= HIRE[id] - 1 && h1 < HIRE[id]) toast('An hour left to find a day’s work: ' + HIRE_WHO[id] + ' takes on hands until ' + hmN(HIRE[id]) + '.', '', 'hire');
+  if (!G.loaves && !G.flour) for (const b of BAKERS) { const s = DAYS[G.day].sold[b.id]; if (s < 22 && h0 < s - 1 && h1 >= s - 1 && h1 < s) toast(b.name + ' will be sold out by ' + hm(s) + '. You still have no bread.', 'bad', 'sold' + b.id); }
 }
 /* the one deadline that matters next, shown under the clock */
 function nextDeadline() {
@@ -7366,7 +7374,7 @@ function neckerScene() {
       ['', 'He tears a leaf from the tree above him and fixes it to his hat. Green: the colour of hope. A thousand hands reach for the branches.']], () => {
       crowd.forEach(a => { a.cheer = true; a.cock = 1; }); SFX.cheer(1.2); G.flags.necker = 1; RT.neckerCrowd = crowd; banner('Aux armes!', 'Sunday, July 12 — the news reaches Paris', 'pass'); deed('Was at the Palais-Royal when Desmoulins called Paris to arms'); save();
     }); };
-  if (hour() < 12) fadeDo('<b>The Palais-Royal · Sunday</b>You wait among the strollers and the lemonade-sellers. A little after noon, a horseman forces his way into the garden.', () => { G.clock = 12 * 60 + 20; setSky(hour(), 0); return go; }); else go();
+  if (hour() < 12) fadeDo('<b>The Palais-Royal · Sunday</b>You wait among the strollers and the lemonade-sellers. A little after noon, a horseman forces his way into the garden.', () => { clockTo(12 * 60 + 20); setSky(hour(), 0); return go; }); else go();
 }
 function alleyNear(x, z) {
   for (let r = 0; r < 44; r += 2) for (let k = 0; k < 14; k++) { const a = k / 14 * TAU, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r; if (pz < 4 && NAV.free(px, pz) && !NAV.isWide(px, pz)) return [px, pz]; }
@@ -7446,12 +7454,12 @@ function bastilleMission() {
     if (bigEvery) { m.bt = (m.bt || 4) - dt; if (m.bt <= 0) { m.bt = bigEvery * rnd(.8, 1.3); hazard(P.x + rnd(-5, 5), clamp(P.z + rnd(-5, 5), -12, 30), 3, 1.7, 32, true); } }
   };
   startMission({ id: 'bastille', title: 'Powder and Stone', story: true, steps: [
-    ST_.run(m => { kidAtBastille(); RT.clockStop = true; G.clock = Math.max(G.clock, 13.4 * 60); G.flags.atBastille = 1; RT.popK = .25; RT.noHeat = true; G.heat = 0; RT.towerFire = true; m.fallen0 = RT.fallen = 0;
+    ST_.run(m => { kidAtBastille(); RT.clockStop = true; clockTo(13.4 * 60); G.flags.atBastille = 1; RT.popK = .25; RT.noHeat = true; G.heat = 0; RT.towerFire = true; m.fallen0 = RT.fallen = 0;
       m.list = spawnCrowd(34, 158, 24, 22, { fx: 158, fz: -20, cock: 2, arm: [PROP.pike, PROP.musket, PROP.club, PROP.none] }); m.list.forEach(mis); RT.hazardCrowd = m.list;
       RT.koHook = () => { P.hp = 60; P.inv = 4; placeAt(158 + rnd(-10, 10), 31); G.st.wounds = (G.st.wounds || 0) + 1; toast('Hands drag you back out of the line of fire. Breathe. Go again.', 'bad'); return true; }; }),
     ST_.say([['', 'The Bastille. Eight towers, walls thirty paces high, cannon on the battlements trained on your own street. Inside: the Governor, the Marquis de Launay, with eighty-two old pensioners and thirty-two Swiss — and the powder.'], ['', 'Since ten this morning delegations from the Hôtel de Ville have gone in to ask for it. The crowd has waited three hours. “They are playing for time!” Two men are already on the roof of the perfumer’s shop, hacking at the chains of the outer drawbridge.']]),
     ST_.smash('Cut the chains of the drawbridge (strike the two winches) — watch the ground for fire from the towers', () => [addBreakable({ x: LOC.chainL[0], z: LOC.chainL[1], r: .9, hp: 7, kind: 'winch', metal: true, label: 'Cut the chain' }), addBreakable({ x: LOC.chainR[0], z: LOC.chainR[1], r: .9, hp: 7, kind: 'winch', metal: true, label: 'Cut the chain' })]),
-    ST_.run(m => { kidAtChains(); G.flags.chains = 1; W.dyn.outerGate.off = true; NAV.rebuild(150, 6, 166, 14); m.drop = .7; SFX.crash(); CAM.shake = .6; FX.dust(158, 14, 14); G.clock = Math.max(G.clock, 15 * 60); moveCrowd(m.list.slice(0, 22), 158, 1, 11, 158, -20); banner('The bridge is down!', 'About half past one — the crowd pours into the outer court'); SFX.cheer(1.2); }),
+    ST_.run(m => { kidAtChains(); G.flags.chains = 1; W.dyn.outerGate.off = true; NAV.rebuild(150, 6, 166, 14); m.drop = .7; SFX.crash(); CAM.shake = .6; FX.dust(158, 14, 14); clockTo(15 * 60); moveCrowd(m.list.slice(0, 22), 158, 1, 11, 158, -20); banner('The bridge is down!', 'About half past one — the crowd pours into the outer court'); SFX.cheer(1.2); }),
     { obj: 'Into the Cour du Gouvernement — and keep moving: they are firing from the towers', mark: [LOC.court[0], LOC.court[1], 5], tick: (m, dt) => { if (m.drop > 0) { m.drop -= dt; R.outerBridge.rotation.x = -Math.PI / 2 * Math.max(0, m.drop / .7); } fire(m, dt, 1.25); return near(LOC.court, 5.5); } },
     ST_.say([['', 'The inner drawbridge is up. The crowd believes it was lured into the court to be shot; nobody will ever know who fired first. For two hours men with fowling pieces and pikes fight a fortress. Nearly a hundred of them will die here.'], ['', 'Half past three. Drums in the rue Saint-Antoine: the Gardes Françaises, with cannon dragged from the Invalides — led by a former sergeant, Pierre-Augustin Hulin, who this morning ran a laundry.']]),
     ST_.run(m => { m.h = mis(mkNpc(HULIN, 132, 20, 1.57, OUTF.hulin)); m.h.route = true; goTo(m.h, 152, 5); m.gd = [0, 1, 2, 3].map(i => mis(mkSol('garde', 128 - i * 1.6, 17 + (i % 2) * 4, { ally: true, cock: 2, state: 'post' }))); m.gd.forEach((g, i) => { g.kind = 'civ'; g.state = 'gather'; g.gx = 146 + i * 7; g.gz = 4 + (i % 2) * 2; g.fx = 158; g.fz = -22; g.scripted = true; g.aim = false; });
@@ -7477,7 +7485,7 @@ function bastilleMission() {
     ST_.use('Cross the plank over the moat and take the Governor’s note', LOC.plank, 'Step out onto the plank', null, 3.4),
     ST_.mini('Keep your balance over the moat', 'Balance', 4, { speed: 1.5, width: .2 }),
     ST_.info({ kick: 'The Governor’s note', title: '“We Have Twenty Thousand Pounds of Powder”', html: '<p class="quote">“We have twenty thousand pounds of powder. We shall blow up the garrison and the whole neighbourhood unless you accept our capitulation.”<br>— De Launay, from the Bastille, five in the evening</p><p>You read it out. The answer comes from a thousand throats: <b>“No capitulation! Down with the bridges!”</b></p><p>Hulin’s gunners run the cannon forward to the edge of the moat. Inside, the old pensioners of the garrison have had enough of firing on Parisians; they will not let the Governor near the powder magazine.</p><p>In history, it was a man named Stanislas Maillard who walked that plank.</p>' }),
-    ST_.run(m => { G.flags.fallen = 1; W.dyn.moatGate.off = true; NAV.rebuild(150, -24, 166, -12); m.drop = .9; RT.towerFire = false; RT.hazards.length = 0; G.clock = Math.max(G.clock, 17 * 60 + 20); SFX.crash(); CAM.shake = .8; SFX.cheer(1.5); SFX.tocsin(5); banner('The Bastille is taken', 'Tuesday, July 14, 1789 — about half past five', 'pass'); m.list.forEach(a => { if (!a.dead && a.down <= 0) a.cheer = true; }); moveCrowd(m.list, 158, -6, 9, 158, -22); for (const a of RT.followers) a.cheer = true; G.ammo = 0; RT.shotHook = null; deed('Stormed the Bastille'); addAura(15, 'a conqueror of the Bastille'); }),
+    ST_.run(m => { G.flags.fallen = 1; W.dyn.moatGate.off = true; NAV.rebuild(150, -24, 166, -12); m.drop = .9; RT.towerFire = false; RT.hazards.length = 0; clockTo(17 * 60 + 20); SFX.crash(); CAM.shake = .8; SFX.cheer(1.5); SFX.tocsin(5); banner('The Bastille is taken', 'Tuesday, July 14, 1789 — about half past five', 'pass'); m.list.forEach(a => { if (!a.dead && a.down <= 0) a.cheer = true; }); moveCrowd(m.list, 158, -6, 9, 158, -22); for (const a of RT.followers) a.cheer = true; G.ammo = 0; RT.shotHook = null; deed('Stormed the Bastille'); addAura(15, 'a conqueror of the Bastille'); }),
     { obj: 'Cross the great drawbridge', mark: [LOC.bastGate[0], LOC.bastGate[1], 3], tick: (m, dt) => { if (m.drop > 0) { m.drop -= dt; R.mainBridge.rotation.x = -Math.PI / 2 * Math.max(0, m.drop / .9); } return near(LOC.bastGate, 3.2); } },
     ST_.info(m => ({ kick: 'Inside the Bastille', title: 'Seven Prisoners', html: '<p>The crowd came for powder and found it: two hundred and fifty barrels. They came also to free the victims of royal tyranny — and found <b>seven prisoners</b>: four forgers, two men who had lost their minds, and a count locked up at his own family’s request.</p><p>It does not matter. For four hundred years this fortress has stood over the Faubourg Saint-Antoine with its guns pointing inward. Tonight it has no garrison.</p><p>Around you in the court lie the dead: <b>ninety-eight of the attackers</b> were killed, most of them working men of this quarter' + (G.st.lost ? ' — ' + G.st.lost + ' of them people who followed you' : '') + '. One defender died in the fighting. More are about to.</p>' + kidBastilleNote() + '<p style="font-size:.9em;opacity:.85"><i>Next: what happened to Governor de Launay. The scene describes his killing in words, as the historical record does.</i></p>' })),
     ST_.run(m => { for (const a of m.list) a.cheer = false; for (const a of RT.followers) a.cheer = false; m.dl = mis(mkNpc('Governor de Launay', 158, -13.5, 0, OUTF.launay)); m.h.route = null; m.h.path = null; m.h.x = 156.4; m.h.z = -12.6; m.h.h = 0; moveCrowd(m.list, 158, -3, 8, 158, -13); }),
@@ -7505,7 +7513,7 @@ function bastilleMission() {
       if (res === 'tried') { deed('Tried, and failed, to save Governor de Launay from the crowd'); return { kick: 'The rue Saint-Antoine', title: 'Torn Away', html: '<p>You shout until your voice breaks. It is not enough. Hands reach past you from every side; Hulin goes down under the weight of them; and the Governor is gone into the crowd. You do not see the end. You hear it.</p>' + hist + '<p>You tried what Hulin and Élie tried, and failed as they failed.</p>' }; }
       deed('Stood aside as the crowd took Governor de Launay'); return { kick: 'The rue Saint-Antoine', title: 'The People’s Justice', html: '<p>You step back. Hulin looks at you once, and then the crowd closes over the two of them. By the time the procession reaches the Place de Grève, the Governor’s head is on a pike.</p>' + hist + '<p>A fortress fell today, and so did a man who had surrendered. Both belong to the fourteenth of July.</p>' };
     }),
-    ST_.run(m => { if (m.dl) m.dl.dead = true; if (m.h) m.h.dead = true; G.clock = Math.max(G.clock, 19 * 60 + 10); })
+    ST_.run(m => { if (m.dl) m.dl.dead = true; if (m.h) m.h.dead = true; clockTo(19 * 60 + 10); })
   ], onDone: () => { RT.clockStop = false; RT.noHeat = false; setSky(hour(), .7); toast('It is evening. Go home.', ''); save(); },
   onFail: () => { RT.clockStop = false; RT.noHeat = false; } });
 }
@@ -7864,6 +7872,446 @@ function toinotText() {
   if (!G.flags.fallen) return G.kid.k ? 'taken along ' + n + '; the household was turned out before the Bastille' : 'never taken along; the household was turned out before the Bastille';
   return G.kid.wounded ? 'wounded at the Bastille, after being taken along ' + n + ' before' : 'came through unhurt (taken along ' + n + ' before the Bastille)';
 }
+/* ============ CAST · PEOPLE OF THE QUARTER ============
+   Neighbours with a week of their own. Each one lives Friday to Tuesday whether or not Jean-Baptiste turns up:
+   a table of characters (CAST), a list of beats (CAST_BEATS) and timed decisions (CAST_TIMED) carry them all, and
+   five small hooks run the lot: the clock (castTick), the night (castDayEnd), standing (castRel), presence
+   (updCast) and rumour (castRumor). Standing is never shown as a number: it shows in how people stand, greet,
+   gossip and follow. Everything here is saved in G.cast as short ids; the words live in the tables below, so
+   any line can be rewritten without breaking an old save.
+
+   A character:  id: { name, home: district, net, allies: [ids], init: () => state, slots: [{ at: [x, z], h, when: (s, d, h) => bool }],
+                       outfit, gravity: s => n, warm: [lines], cold: [lines], perk, talk: (s, d) => lines,
+                       coldEntry: { day: line or s => line }, morning: (s, d) => [who, text], night: (s, d) => text,
+                       overnight: (s, d) => {}, outcome: s => key }
+   A beat:       { id, who, day, last?, from, to, open?: (s, d) => bool, ready?: s => bool, label: s => text,
+                   play: s => {}, offstage: (s, d) => {}, cold?, promise?: s => text }
+                 play() ends with castDone(id, 'player'); offstage() is the character's own decision when the window
+                 closes unplayed. Both must be deterministic given the state and castRand(beat id).
+   A decision:   { id, who, day: n | [n] | d => bool, at: hour, when?: (s, d) => bool, fn: (s, d) => {} }
+   Offstage code only changes state and starts rumours: it can run inside a fade, or for a day the player skipped. */
+
+const CAST = {};
+const CAST_BEATS = [];
+const CAST_TIMED = [];
+const CAST_TEXT = {};          // log code -> what a neighbour would say about it (string, or a function of state)
+const CAST_RUMORS = {};        // rumour id -> { l: [one line] or [two lines] (or a function of state returning them), from: district, about, tone }
+const CASTRT = {};             // per character, this session only: fixtures, prompt, cluster, live agent
+
+/* ---- state ---- */
+function castNew() {
+  return { v: 1, seed: (Math.random() * 2 ** 31) | 0, rel: {}, st: {}, done: {}, out: {}, met: {}, heard: {},
+    rumors: [], promises: [], log: [], greeted: {}, day0: null, dayEnd: -1, mline: null };
+}
+let _castG = null;
+// Old saves only carry what fixSave fills at the top level, so the cast is filled out key by key here, and the days
+// a save from before the cast existed has already lived are settled offstage, as if the player had stayed at home.
+function castInit() {
+  if (!G) return null;
+  if (_castG === G && G.cast) return G.cast;
+  const obj = v => !!v && typeof v === 'object' && !Array.isArray(v), b = castNew();
+  if (!obj(G.cast)) G.cast = b;
+  const C = G.cast;
+  for (const k in b) { const want = b[k], have = C[k];
+    if (have === undefined || (obj(want) && !obj(have)) || Array.isArray(want) !== Array.isArray(have) || (typeof want === 'number' && !Number.isFinite(have))) C[k] = want; }
+  for (const k of ['rel', 'st', 'done', 'out', 'met', 'heard', 'greeted']) if (!obj(C[k])) C[k] = {};
+  C.rumors = C.rumors.filter(r => obj(r) && typeof r.id === 'string' && Number.isFinite(r.born));
+  C.log = C.log.filter(e => Array.isArray(e) && Number.isFinite(e[0]) && typeof e[1] === 'string');
+  C.promises = C.promises.filter(p => typeof p === 'string');
+  for (const id in CAST) {
+    if (!obj(C.st[id])) C.st[id] = {}; const s = C.st[id], init = CAST[id].init();
+    for (const k in init) if (s[k] === undefined) s[k] = init[k];
+    if (C.rel[id] !== undefined && !Number.isFinite(C.rel[id])) delete C.rel[id];
+  }
+  _castG = G;
+  if (C.day0 === null) { C.day0 = G.day; for (let k = 0; k < G.day; k++) castSkipDay(k); }
+  return C;
+}
+function hashStr(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; }
+const castRand = key => mulberry32((castInit().seed ^ hashStr(key)) | 0)();        // the same key gives the same answer on every reload
+const castS = id => castInit().st[id];
+const castR = id => castInit().rel[id] || 0;
+const castWarm = id => castR(id) >= 3, castCold = id => castR(id) <= -2;
+const castMet = id => castInit().met[id] !== undefined;
+function castMeet(id) { const C = castInit(); if (C.met[id] === undefined) C.met[id] = G.day; }
+function castLog(code) { castInit().log.push([G.day, code]); }
+
+/* ---- the clock: every minute that passes, by the second or in a jump, goes through here ---- */
+let _castNow = null;
+const castNow = () => _castNow !== null ? _castNow : G.day * 1440 + G.clock;
+let _castTickAt = -1;
+function advanceClock(min, cap, quiet) {
+  const b = G.clock; G.clock = Math.min(cap === undefined ? 1439.5 : cap, G.clock + min);
+  const h0 = b / 60, h1 = G.clock / 60;
+  if (h1 > h0) {
+    if (!quiet) timeWarnings(h0, h1);
+    // the running clock (cap Infinity) settles the cast about four times a second, not every frame; a jump settles it at once
+    if (cap !== Infinity || G.clock - _castTickAt >= .4 || G.clock < _castTickAt) { _castTickAt = G.clock; castTick(h0, h1); }
+  }
+  return h1;
+}
+function clockTo(min) { if (min > G.clock) advanceClock(min - G.clock, 1439.5, true); }     // a story scene that skips ahead: no warnings, but the cast still lives through it
+const castDayIs = (day, d) => typeof day === 'function' ? day(d) : Array.isArray(day) ? day.includes(d) : day === d;
+const beatLast = b => b.last === undefined ? b.day : b.last;
+function beatOpen(b, d, h) {
+  if (d < b.day || d > beatLast(b)) return false;
+  if (d === b.day && h < (b.from || 0)) return false;
+  if (d === beatLast(b) && h >= (b.to === undefined ? 24 : b.to)) return false;
+  return !b.open || b.open(castS(b.who), d);
+}
+// Everything due by hour h1 today and not yet settled, in time order: windows that have closed resolve offstage,
+// and the characters' own timed decisions fire. Settled things are marked, so a jump, a reload or a scene that
+// stopped the clock can never make anything happen twice or not at all.
+function castTick(h0, h1, day) {
+  const C = castInit(); if (!C) return; const d = day === undefined ? G.day : day, ev = [];
+  for (const b of CAST_BEATS) if (!C.done[b.id] && beatLast(b) === d && (b.to === undefined ? 24 : b.to) <= h1 && RT.castPlaying !== b.id) ev.push([b.to === undefined ? 24 : b.to, 0, b]);
+  for (const t of CAST_TIMED) if (castDayIs(t.day, d) && t.at <= h1 && !C.done['t:' + t.id + ':' + d]) ev.push([t.at, 1, t]);
+  if (!ev.length) return;
+  ev.sort((p, q) => p[0] - q[0] || p[1] - q[1]);
+  for (const e of ev) {
+    _castNow = d * 1440 + Math.min(e[0], 23.99) * 60;
+    try {
+      if (e[1] === 0) castClose(e[2], d);
+      else { const t = e[2]; C.done['t:' + t.id + ':' + d] = 1; const s = C.st[t.who]; if (!t.when || t.when(s, d)) t.fn(s, d); }
+    } catch (err) { console.error(err); }
+  }
+  _castNow = null;
+}
+function castClose(b, d) {
+  const C = castInit(); if (C.done[b.id]) return;
+  const promised = C.promises.indexOf(b.id);
+  C.done[b.id] = promised >= 0 ? 'missed' : 'offstage';
+  if (b.offstage) b.offstage(C.st[b.who], d);
+  if (promised >= 0) { C.promises.splice(promised, 1); castRel(b.who, -1, 'broke'); castRumor('broke:' + b.who, CAST[b.who] && CAST[b.who].home); }
+}
+function castDone(id, how) { const C = castInit(); C.done[id] = how || 'player'; const i = C.promises.indexOf(id); if (i >= 0) C.promises.splice(i, 1); if (RT.castPlaying === id) RT.castPlaying = null; }
+function castPromise(id) { const C = castInit(); if (!C.done[id] && !C.promises.includes(id)) C.promises.push(id); }
+// the night: what is still open today closes, the characters make their overnight decisions, and tomorrow's
+// morning line is chosen. A day the player skipped with a day code is lived the same way, with the player absent.
+function castDayEnd(d) {
+  const C = castInit(); if (!C || C.dayEnd >= d) return; C.dayEnd = d;
+  castTick(0, 24, d);
+  for (const id in CAST) if (CAST[id].overnight) { _castNow = d * 1440 + 1439; try { CAST[id].overnight(C.st[id], d); } catch (e) { console.error(e); } _castNow = null; }
+  const end = (d + 1) * 1440; C.rumors = C.rumors.filter(r => end - r.born <= 2880);
+  C.mline = null;
+  for (const id in CAST) if (C.met[id] !== undefined && CAST[id].morning && CAST[id].morning(C.st[id], d + 1)) { C.mline = id; break; }
+}
+function castSkipDay(k) {
+  const d0 = G.day, c0 = G.clock; G.day = k; G.clock = 360;
+  try { castTick(6, 24, k); castDayEnd(k); } finally { G.day = d0; G.clock = c0; }
+}
+
+/* ---- standing: a hidden number from -5 to +5 that only ever shows as behaviour ---- */
+// A big turn (two or more) reaches the character's own people at half strength, one step only.
+function castRel(id, delta, why, hop) {
+  const C = castInit(); if (!CAST[id] || !delta) return;
+  C.rel[id] = clamp((C.rel[id] || 0) + delta, -5, 5);
+  if (why) castLog(id + '.' + why);
+  if (!hop && Math.abs(delta) >= 2) for (const b of CAST[id].allies || []) castRel(b, Math.sign(delta) * Math.round(Math.abs(delta) / 2), null, true);   // half, rounded away from zero both ways
+}
+
+/* ---- rumour: what the market says travels a district at a time ---- */
+// two-way: a district lists where its talk goes next, and hears back from the same places
+const DIST_NEXT = {
+  'Faubourg Saint-Antoine': ['The Bastille', 'Outside the Walls'],
+  'The Bastille': ['Faubourg Saint-Antoine', 'The Marais', 'The Boulevards', 'The Quays'],
+  'The Marais': ['The Bastille', 'Place de Grève', 'Old Paris', 'The Boulevards', 'Northern Faubourgs'],
+  'Place de Grève': ['The Marais', 'Île de la Cité', 'The Quays', 'Old Paris'],
+  'Les Halles': ['Old Paris', 'Palais-Royal', 'The Louvre', 'The Boulevards'],
+  'Old Paris': ['Les Halles', 'The Marais', 'Place de Grève', 'The Quays', 'The Boulevards'],
+  'Palais-Royal': ['Les Halles', 'Saint-Honoré', 'The Louvre', 'The Tuileries'],
+  'Saint-Honoré': ['Palais-Royal', 'Place Louis XV', 'The Tuileries', 'The Boulevards'],
+  'The Louvre': ['Palais-Royal', 'Les Halles', 'The Quays', 'The Tuileries'],
+  'The Tuileries': ['The Louvre', 'Place Louis XV', 'Palais-Royal', 'Saint-Honoré', 'Faubourg Saint-Germain'],
+  'Place Louis XV': ['The Tuileries', 'Champs-Élysées', 'Saint-Honoré'],
+  'Champs-Élysées': ['Place Louis XV', 'Outside the Walls'],
+  'The Quays': ['Place de Grève', 'The Louvre', 'Old Paris', 'Île de la Cité', 'The Bastille', 'Faubourg Saint-Germain'],
+  'Île de la Cité': ['The Quays', 'Place de Grève', 'Faubourg Saint-Germain'],
+  'Faubourg Saint-Germain': ['Île de la Cité', 'Les Invalides', 'The Tuileries', 'The Quays'],
+  'Les Invalides': ['Faubourg Saint-Germain', 'Outside the Walls'],
+  'The Boulevards': ['Northern Faubourgs', 'The Marais', 'Old Paris', 'Saint-Honoré', 'The Bastille', 'Les Halles'],
+  'Northern Faubourgs': ['The Boulevards', 'The Marais', 'Outside the Walls'],
+  'Outside the Walls': ['Faubourg Saint-Antoine', 'Northern Faubourgs', 'Champs-Élysées', 'Les Invalides']
+};
+for (const a in DIST_NEXT) for (const b of DIST_NEXT[a]) if (DIST_NEXT[b] && !DIST_NEXT[b].includes(a)) DIST_NEXT[b].push(a);
+const FAUBOURG = 'Faubourg Saint-Antoine';
+// Rumours about the player can start in the Faubourg as well, if a neighbour there with the 'rumorAmp' perk
+// warms to him (the good ones) or has turned cold (the bad ones).
+function castRumor(id, from) {
+  const C = castInit(), R0 = CAST_RUMORS[id] || (id.indexOf('broke:') === 0 ? CAST_RUMORS['broke:'] : null); if (!C || !R0) return;
+  if (C.rumors.some(r => r.id === id) || C.heard[id]) return;
+  const r = { id, from: from || R0.from || districtAt(P.x, P.z), born: Math.floor(castNow()) };
+  if (R0.about === 'player') for (const k in CAST) if (CAST[k].perk === 'rumorAmp' && C.met[k] !== undefined && ((R0.tone === 'good' && castWarm(k)) || (R0.tone === 'bad' && castCold(k)))) { r.also = FAUBOURG; break; }
+  C.rumors.push(r);
+}
+function rumorReaches(r, dist) {
+  const age = castNow() - r.born; if (age < 0 || age > 2880) return false;
+  if (r.from === dist || r.also === dist) return true;
+  if (Math.floor(r.born / 1440) < G.day) return true;                           // the whole city by the next morning
+  return age >= 180 && ((DIST_NEXT[r.from] || []).includes(dist) || (!!r.also && (DIST_NEXT[r.also] || []).includes(dist)));
+}
+function rumorLines(id) { const R0 = CAST_RUMORS[id] || (id.indexOf('broke:') === 0 ? CAST_RUMORS['broke:'] : null); if (!R0) return null; const l = typeof R0.l === 'function' ? R0.l(id) : R0.l; return Array.isArray(l) && l.length ? l : null; }
+function castRumorFor(x, z, n) {                 // an unheard rumour of n lines that has reached this spot
+  const C = castInit(); if (!C || !C.rumors.length) return null; const dist = districtAt(x, z);
+  for (const r of C.rumors) { if (C.heard[r.id] || !rumorReaches(r, dist)) continue; const l = rumorLines(r.id); if (l && l.length === n) return { id: r.id, l }; }
+  return null;
+}
+// the street's history comes first: a cast rumour is never two exchanges running, and never more than one in four
+const _gosHist = [];
+function castGossip(a) {
+  if (_gosHist.slice(-3).some(Boolean)) return null;
+  const r = castRumorFor(a.x, a.z, 2); return r && rnd() < .6 ? r : null;
+}
+function noteGossip(r) { _gosHist.push(!!r); if (_gosHist.length > 8) _gosHist.shift(); if (r) castInit().heard[r.id] = 1; }
+let _barkCast = false;
+function castBark(a) {                            // a one-line rumour in place of a street bark, now and then
+  if (_barkCast || rnd() >= .15) { _barkCast = false; return null; }
+  const r = castRumorFor(a.x, a.z, 1); if (!r) return null; castInit().heard[r.id] = 1; _barkCast = true; return r.l[0];
+}
+CAST_RUMORS['broke:'] = { l: id => { const c = CAST[id.slice(6)]; return [(c ? c.name : 'Somebody') + ' waited and waited. “He said he’d come.”']; }, about: 'player', tone: 'bad' };
+
+/* ---- the morning, the night and the ledger ---- */
+function castMorning(d) {
+  const C = castInit(); if (!C || !C.mline || !CAST[C.mline] || C.met[C.mline] === undefined) return null;
+  const L = CAST[C.mline].morning(C.st[C.mline], d); return L && L[1] ? L : null;
+}
+function castNightLine(d) {
+  const C = castInit(); if (!C) return null; let best = null, bn = -1;
+  for (const id in CAST) { if (C.met[id] === undefined || !CAST[id].night) continue; const t = CAST[id].night(C.st[id], d); if (!t) continue; const n = C.log.filter(e => e[0] === d && e[1].indexOf(id + '.') === 0).length; if (n > bn) { bn = n; best = t; } }
+  return best;
+}
+function castLedgerHTML() {
+  const C = castInit(); if (!C || !C.promises.length) return '';
+  const items = C.promises.map(id => CAST_BEATS.find(b => b.id === id)).filter(Boolean).map(b => { const t = b.promise ? (typeof b.promise === 'function' ? b.promise(C.st[b.who]) : b.promise) : b.label(C.st[b.who]); return '<li>' + esc(t) + '</li>'; });
+  return items.length ? '<h4>You said you would…</h4><ul style="margin:2px 0 0 18px;padding:0;font-size:14px;line-height:1.4">' + items.join('') + '</ul>' : '';
+}
+
+/* ---- presence: each character is a fixture per place in the day, a prompt that follows them, and the
+   neighbours who stand with them ---- */
+function castSlot(id) {
+  const c = CAST[id], rt = CASTRT[id]; if (!c || !c.slots || (rt && rt.taken)) return -1;
+  const s = castS(id), d = G.day, h = hour();
+  for (let i = 0; i < c.slots.length; i++) if (c.slots[i].when(s, d, h)) return i;
+  return -1;
+}
+function castAgent(id) { const rt = CASTRT[id]; if (!rt) return null; if (rt.taken && rt.takenA && !rt.takenA.dead) return rt.takenA; for (const f of rt.fx) if (f.a && !f.a.dead) return f.a; return null; }
+// a scene borrows the character: off the fixture, so no second copy appears, until the mission is over
+function castTake(id) { const rt = CASTRT[id], a = castAgent(id); if (!rt || !a) return null; if (a.fix) { a.fix.a = null; a.fix = null; } rt.taken = true; rt.takenA = a; a.scene = true; return a; }
+function castClusterCap() { return R.gfx === 'low' ? 2 : 4; }
+function castCluster(id, a, n) {
+  const rt = CASTRT[id], c = CAST[id], out = rt.clu.filter(x => !x.dead);
+  for (let i = out.length, k = 0; i < n && k < 12; k++) {
+    const an = (i * 2.4 + k * .7) + (a.h || 0) + 1, rr = 1.6 + (k % 3) * .4, px = a.x + Math.sin(an) * rr, pz = a.z + Math.cos(an) * rr;
+    if (!NAV.free(px, pz)) continue;
+    const far = rt.born && RT.time - rt.born > 1, sx = far ? px + Math.sin(an) * 7 : px, sz = far ? pz + Math.cos(an) * 7 : pz;
+    const b = mkCiv(typeof c.crowd === 'function' ? c.crowd(i) : (c.crowd || 'woman'), NAV.free(sx, sz) ? sx : px, NAV.free(sx, sz) ? sz : pz, { state: 'gather', gx: px, gz: pz, fx: a.x, fz: a.z, scripted: true, keep: true, castOf: id, gspd: 2.2 });
+    b.h = Math.atan2(a.x - b.x, a.z - b.z); out.push(b); i++;
+  }
+  while (out.length > n) { const b = out.pop(); b.keep = false; b.scripted = false; b.amb = true; b.gx = undefined; b.fx = undefined; b.state = 'idle'; b.t = rnd(.5, 2); b.castOf = null; }
+  rt.clu = out;
+}
+function castClusterEnd(rt) { for (const b of rt.clu) if (!b.dead) b.dead = true; rt.clu = []; }
+function castBusy(a) { return !a || a.dead || a.scene || a.escort || a.mis || a.down > 0; }
+function castLabel(id) {
+  if (RT.mission || RT.mode !== 'play') return null;
+  const a = castAgent(id); if (!a || castBusy(a) || a.dp > 3.2) return null;
+  const b = castReadyBeat(id); return b ? b.label(castS(id)) : (CAST[id].talkLabel ? CAST[id].talkLabel(castS(id)) : 'Talk to ' + CAST[id].name);
+}
+function castReadyBeat(id) {
+  if (RT.mission || RT.invite || RT.castPlaying) return null;
+  const C = castInit(), d = G.day, h = hour();
+  for (const b of CAST_BEATS) if (b.who === id && !C.done[b.id] && beatOpen(b, d, h) && (!b.ready || b.ready(C.st[id]))) return b;
+  return null;
+}
+// the first talk of a day after a character's story has begun opens with one line that says where things stand,
+// so somebody met cold on Tuesday explains herself
+function castColdLine(id, b) {
+  const C = castInit(), c = CAST[id], d = G.day, first = CAST_BEATS.reduce((m, x) => x.who === id ? Math.min(m, x.day) : m, 9);
+  if (d <= first || C.greeted[id + '@'] === d) return null; C.greeted[id + '@'] = d;
+  let t = b && b.cold; if (!t && c.coldEntry) t = c.coldEntry[d];
+  if (typeof t === 'function') t = t(C.st[id], d);
+  return t ? [c.name, t] : null;
+}
+function castUse(id) {
+  const a = castAgent(id); castMeet(id); const b = castReadyBeat(id), s = castS(id), cl = castColdLine(id, b);
+  if (a) { a.fx = P.x; a.fz = P.z; }
+  if (b) { if (cl) talk([cl], () => castPlay(b)); else castPlay(b); return; }
+  const L = CAST[id].talk ? CAST[id].talk(s, G.day) : [[CAST[id].name, '…']];
+  talk(cl ? [cl].concat(L) : L);
+}
+function castPlay(b) { if (RT.mission) return; RT.castPlaying = b.id; try { b.play(castS(b.who)); } catch (e) { RT.castPlaying = null; throw e; } }
+function setupCast() {
+  for (const id in CAST) {
+    const c = CAST[id], rt = CASTRT[id] = { fx: [], clu: [], taken: false, takenA: null, owner: null, near: false, born: 0 };
+    (c.slots || []).forEach((sl, i) => {
+      rt.fx.push(fixture(sl.at[0], sl.at[1], sl.h || 0, f => {
+        const o = typeof c.outfit === 'function' ? c.outfit() : Object.assign({}, c.outfit || outfit('woman'));
+        const a = mkNpc(c.name, f.x, f.z, f.h, o, Object.assign({ cast: id }, sl.extra || {})); return a;
+      }, () => castSlot(id) === i));
+    });
+    const p0 = (c.slots && c.slots[0]) ? c.slots[0].at : [0, 0];
+    rt.poi = poi({ x: p0[0], z: p0[1], r: 2.6, label: () => castLabel(id), use: () => castUse(id) });
+  }
+}
+let _castT = 0;
+function updCast(dt) {
+  if ((_castT -= dt) > 0) return; _castT = .3;
+  const C = castInit(); if (!C || RT.mode !== 'play') return;
+  if (RT.castPlaying && !RT.mission && !UI.dlg) RT.castPlaying = null;          // the beat's talk or scene is over, finished or not
+  for (const id in CASTRT) {
+    const rt = CASTRT[id], c = CAST[id];
+    if (rt.taken && (!rt.takenA || rt.takenA.dead || !RT.mission)) { if (rt.takenA && !rt.takenA.dead) { rt.takenA.scene = false; if (!rt.takenA.fix) rt.takenA.dead = true; } rt.taken = false; rt.takenA = null; }
+    const a = castAgent(id);
+    if (a) { rt.poi.x = a.x; rt.poi.z = a.z; }
+    // the people who stand with them: spawned with the character, gone with the character
+    if (!a || a !== rt.owner) { castClusterEnd(rt); rt.owner = a; rt.born = RT.time; rt.near = false; if (a) a.h0 = a.home ? a.home[2] : a.h; }
+    if (a && !a.scene && c.gravity) castCluster(id, a, Math.min(castClusterCap(), Math.max(0, c.gravity(C.st[id]) | 0)));
+    if (!a || castBusy(a)) continue;
+    // warm and cold: a wave and a word once a day, or a turned back until he has gone
+    const r = C.rel[id] || 0;
+    if (a.dp < 8 && !rt.near) {
+      rt.near = true;
+      if (r >= 3) { a.wave = 1; if (C.greeted[id + '+'] !== G.day && c.warm) { C.greeted[id + '+'] = G.day; say(a, pick(c.warm)); } }
+      else if (r <= -2) { a.noFace = true; if (C.greeted[id + '-'] !== G.day && c.cold) { C.greeted[id + '-'] = G.day; say(a, pick(c.cold)); } }
+    }
+    if (rt.near && r <= -2 && a.home) a.home[2] = Math.atan2(a.x - P.x, a.z - P.z);
+    if (rt.near && a.dp > 12) { rt.near = false; a.noFace = false; if (a.home && a.h0 !== undefined) a.home[2] = a.h0; }
+  }
+}
+
+/* ---- action: three kinds of step any character's scene can use ---- */
+const cWicker = K(0xa8844e);
+function coneSees(c, x, z) { const a = c.a, dx = x - a.x, dz = z - a.z, d = hyp(dx, dz); return d < c.range && Math.abs(angDiff(a.h, Math.atan2(dx, dz))) < .6 && NAV.los(a.x, a.z, x, z); }
+// The player and whoever he is leading must reach a spot past lantern-cones (at most four). Being seen is never the
+// end: onSeen decides (usually a shout and a chase). An escort counts as seen too.
+function stSneak(o) {
+  return { obj: o.obj, mark: [o.to[0], o.to[1], o.r || 2.6],
+    enter: m => {
+      m.seen = null; if (o.enter) o.enter(m);
+      const g = typeof o.patrols === 'function' ? o.patrols(m) : (o.patrols || []);
+      RT.cones = g.slice(0, 4).map(c => c.a ? c : { a: c, range: 11 });
+      const e = typeof o.escort === 'function' ? o.escort(m) : o.escort;
+      if (e) { m.esc = e; mis(e); if (e.fix) { e.fix.a = null; e.fix = null; } e.escort = true; e.espd = o.espd || 4.4; e.fixed = false; e.noFace = false; e.route = null; e.scene = true; }
+    },
+    tick: (m, dt) => {
+      let s = updCones(dt);
+      const e = m.esc;
+      if (!s && e && !e.dead && e.escort) for (const c of RT.cones) { if (!c || c.a.dead || c.a.down > 0 || c.a.hostile) continue; c.seeE = coneSees(c, e.x, e.z) ? (c.seeE || 0) + dt : 0; if (c.seeE > .6) { s = c.a; break; } }
+      if (s && !m.seen) { m.seen = s; if (o.onSeen) o.onSeen(m, s); if (RT.mission !== m) return false; }
+      if (o.tick && o.tick(m, dt)) return true;
+      const eOk = !e || e.dead || !e.escort || d2(e.x, e.z, o.to[0], o.to[1]) < 36;
+      return near(o.to, o.r || 2.6) && eOk;
+    },
+    exit: m => { RT.cones = []; if (R.cones) R.cones.forEach(c => { c.visible = false; }); if (o.exit) o.exit(m); } };
+}
+// Somebody runs off with something. He is a little slower than a sprint (8.6 against 9.4) and never tires; the
+// player's breath runs out, so cutting corners matters. Within 1.6 m, or one blow, and he is caught.
+function stChase(o) {
+  const T = o.time || 30;
+  return { obj: o.obj, mark: m => m.th && !m.th.dead ? [m.th.x, m.th.z, 1.3] : null,
+    enter: m => {
+      const a = typeof o.who === 'function' ? o.who(m) : o.who; m.th = a; m.ct = T; m.caught = null; m.leg = 0; m.wp = 0;
+      if (!a) return; mis(a); if (a.fix) { a.fix.a = null; a.fix = null; }
+      Object.assign(a, { culprit: true, scripted: true, nohit: false, fixed: false, noFace: true, state: 'thief', path: null, want: null, escort: false, route: null, follow: false, scene: true });
+      a.onStruck = () => { m.caught = 'struck'; };
+      if (o.shout) say(a, o.shout);
+    },
+    tick: (m, dt) => {
+      const a = m.th; m.ct -= dt;
+      showMeter(o.meter || 'Catch him!', Math.ceil(Math.max(0, m.ct)) + ' s', 'bar', Math.max(0, m.ct) / T, '#a8263b');
+      if (a && !a.dead && (m.caught || a.dp < 1.6)) { m.result = 'caught'; a.culprit = false; a.onStruck = null; if (o.onCatch) o.onCatch(m, a); return true; }
+      if (!a || a.dead || m.ct <= 0 || a.dp > (o.far || 60)) { m.result = 'lost'; if (a && !a.dead) { a.culprit = false; a.onStruck = null; } if (o.onLose) o.onLose(m, a); return true; }
+      if (a.down <= 0) thiefRun(a, m, dt, o.speed || 8.6, o.route);
+      return false;
+    },
+    exit: m => { hideMeter(); const a = m.th; if (a && !a.dead) { a.culprit = false; a.onStruck = null; a.scene = false; } } };
+}
+function thiefRun(a, m, dt, spd, route) {
+  m.leg -= dt;
+  if (route && m.wp < route.length) {               // a set line of flight, then wherever is furthest from the player
+    const w = route[m.wp]; if (d2(a.x, a.z, w[0], w[1]) < 4) { m.wp++; a.path = null; }
+    else if (!a.path && !a.want) goTo(a, w[0], w[1]);
+  } else if ((!a.path && !a.want) || m.leg <= 0) {
+    m.leg = 2.2; const ax = a.x - P.x, az = a.z - P.z, ad = hyp(ax, az) || 1, cand = [];
+    for (let k = 0; k < 8; k++) { const q = NAV.randomNear(a.x, a.z, 10, 24); if (!q || noGo(q[0], q[1])) continue; cand.push([hyp(q[0] - P.x, q[1] - P.z) + ((q[0] - a.x) * ax + (q[1] - a.z) * az) / ad * .6, q]); }
+    cand.sort((p, q) => q[0] - p[0]); let got = false;
+    for (let k = 0; k < Math.min(3, cand.length) && !got; k++) {      // never a way out that runs him past the player
+      const q = cand[k][1], path = NAV.path(a.x, a.z, q[0], q[1]); if (!path) continue;
+      let clear = true, run = 0, px = a.x, pz = a.z; for (const w of path) { if (d2(w[0], w[1], P.x, P.z) < 9 && hyp(w[0] - a.x, w[1] - a.z) > 1) { clear = false; break; } run += hyp(w[0] - px, w[1] - pz); px = w[0]; pz = w[1]; if (run > 14) break; }
+      if (clear || k === Math.min(3, cand.length) - 1) { a.path = path; a.pi = 0; a.want = null; got = true; }
+    }
+    if (!got) { fleeFrom(a, P.x, P.z, 1); a.state = 'thief'; }
+  }
+  followPath(a, spd, dt);
+}
+// Hold a spot: grabbers come for the things laid out there and run off with them. A grabber with something in his
+// hands is a culprit: one blow and he drops it and runs. Rally (the step's rally()) brings help or calms the crowd.
+// With o.fury, a meter climbs instead of the clock running down, as at de Launay's, and at 100 everything is lost.
+function stHold(o) {
+  const T = o.time || 45, N = o.items || 3;
+  return { obj: o.obj, mark: [o.at[0], o.at[1], 3],
+    enter: m => {
+      m.items = []; m.gr = []; m.ht = T; m.next = o.first === undefined ? 3 : o.first; m.spawned = 0; m.fury = 0; m.calms = 0; m.helpers = [];
+      for (let i = 0; i < N; i++) { const p = o.itemAt ? o.itemAt(i) : [o.at[0] + (i - (N - 1) / 2) * .8, o.at[1]]; const it = { kind: 'basket', x: p[0], z: p[1], hx: p[0], hz: p[1], held: null, lost: false, back: 0, fill: o.fill }; m.items.push(it); RT.props.push(it); }
+      RT.rallyHook = () => {
+        if (d2(P.x, P.z, o.at[0], o.at[1]) > 18 * 18) { toast('Too far from the stall to be heard.', '', 'hold'); return true; }
+        if (RT.time - (m.lastCalm || -9) < 2.5) { toast('Catch your breath: they will not hear the same shout twice in a row.', '', 'calm'); return true; }
+        m.lastCalm = RT.time; SFX.murmur();
+        if (o.fury) { const k = o.fury.calm * Math.pow(.95, m.calms++); m.fury = Math.max(0, m.fury - k); }
+        if (o.rally) o.rally(m);
+        return true;
+      };
+      if (o.enter) o.enter(m);
+    },
+    tick: (m, dt) => {
+      m.ht -= dt;
+      if (o.fury) { m.fury = Math.min(100, m.fury + o.fury.rate * dt); showMeter(o.meter || 'Temper of the crowd', Math.round(m.fury) + '%', 'bar', m.fury / 100, '#b0402a'); }
+      else showMeter(o.meter || 'Hold on', Math.ceil(Math.max(0, m.ht)) + ' s', 'bar', 1 - m.ht / T);
+      if (o.fury && m.fury >= 100) { for (const it of m.items) if (!it.lost) holdLose(it); if (o.onLooted) o.onLooted(m); return true; }
+      // grabbers come one after another
+      m.next -= dt;
+      if (m.next <= 0 && m.spawned < (o.grabbers || 3) && m.items.some(it => !it.held && !it.lost)) { m.next = o.every || 7; m.spawned++; const g = o.spawn ? o.spawn(m) : holdGrabber(o.at); if (g) { g.phase = 'go'; m.gr.push(g); } }
+      for (const g of m.gr) holdGrab(g, m, o, dt);
+      for (const it of m.items) if (!it.held && !it.lost && it.back > 0) { it.back -= dt; if (it.back <= 0) { it.x = it.hx; it.z = it.hz; } }
+      if (o.tick) o.tick(m, dt);
+      return m.ht <= 0 || m.items.every(it => it.lost);
+    },
+    exit: m => { hideMeter(); RT.rallyHook = null; m.saved = m.items.filter(it => !it.lost).length; for (const g of m.gr) if (!g.dead && g.phase !== 'gone') holdLeave(g); for (const it of m.items) { const i = RT.props.indexOf(it); if (i >= 0) RT.props.splice(i, 1); } if (o.exit) o.exit(m); } };
+}
+function holdGrabber(at) {
+  const p = NAV.randomNear(at[0], at[1], 14, 22); if (!p) return null;
+  return mis(mkCiv('artisan', p[0], p[1], { scripted: true, state: 'grab', keep: true, gspd: 4.4, scene: true }));
+}
+function holdGrab(g, m, o, dt) {
+  if (g.dead || g.phase === 'gone') { g.phase = 'gone'; return; }
+  if (g.down > 0) return;
+  if (g.phase === 'go') {
+    let it = g.item; if (!it || it.held || it.lost) { it = null; let bd = 1e9; for (const x of m.items) { if (x.held || x.lost) continue; const d = d2(x.x, x.z, g.x, g.z); if (d < bd) { bd = d; it = x; } } g.item = it; g.path = null; }
+    if (!it) { holdLeave(g); return; }
+    const d = hyp(it.x - g.x, it.z - g.z);
+    if (d > 1.1) { if (d < 8 && NAV.walkLine(g.x, g.z, it.x, it.z)) { g.path = null; step(g, it.x, it.z, g.gspd || 4.4, dt); } else { if (!g.path && !g.want) goTo(g, it.x, it.z); followPath(g, g.gspd || 4.4, dt); } }
+    else {                                                     // caught in the act: from now on a blow costs nothing
+      it.held = g; g.carry = 'basket'; g.culprit = true; g.phase = 'run'; say(g, pick(o.grabLines || ['Mine now!', 'The people’s price!', 'Out of the way!']));
+      g.onStruck = () => holdDrop(g); const ax = g.x - o.at[0], az = g.z - o.at[1], ad = hyp(ax, az) || 1;
+      const q = NAV.nearestFree(o.at[0] + ax / ad * 30, o.at[1] + az / ad * 30) || NAV.randomNear(o.at[0], o.at[1], 26, 34); g.path = null; if (q) goTo(g, q[0], q[1]);
+    }
+  } else if (g.phase === 'run') {
+    const it = g.item; if (it) { it.x = g.x; it.z = g.z; }
+    for (const h of m.helpers) if (!h.dead && d2(h.x, h.z, g.x, g.z) < 1.5) { say(h, pick(['Put it down!', 'Not from this stall!', 'Drop it, you!'])); holdDrop(g); fleeFrom(g, h.x, h.z, 6); g.state = 'flee'; return; }
+    const arrived = followPath(g, 6, dt);
+    if (d2(g.x, g.z, o.at[0], o.at[1]) > 24 * 24 || (arrived && !g.path)) { if (it) holdLose(it); g.carry = null; g.culprit = false; g.onStruck = null; g.phase = 'gone'; g.keep = false; g.scripted = false; g.amb = true; g.state = 'idle'; g.t = 1; if (o.onLost) o.onLost(m, g); if (o.fury) m.fury = Math.min(100, m.fury + (o.fury.bump || 18)); }
+  }
+}
+function holdDrop(g) { const it = g.item; g.carry = null; g.culprit = false; g.onStruck = null; g.phase = 'gone'; g.item = null; g.scripted = false; if (it) { it.held = null; it.x = g.x + rnd(-.4, .4); it.z = g.z + rnd(-.4, .4); it.back = 1.6; } }
+function holdLose(it) { it.lost = true; it.held = null; const i = RT.props.indexOf(it); if (i >= 0) RT.props.splice(i, 1); }
+function holdLeave(g) { g.culprit = false; g.onStruck = null; g.phase = 'gone'; g.scripted = false; g.keep = false; g.amb = true; if (g.down <= 0) fleeFrom(g, P.x, P.z, 4); }
+Object.assign(ST_, { sneak: stSneak, chase: stChase, hold: stHold });
+// The culprit rule: a man caught in the act (holding stolen goods, or with his hands on someone) goes down to one
+// blow at no cost to the striker: no Aura lost, no crime, the crowd stays. He drops what he holds, gets up and runs.
+function strikeCulprit(a) {
+  a.down = 2.2; a.fall = .01; a.culprit = false; a.path = null; a.want = null; SFX.thud(); FX.dust(a.x, a.z, 3);
+  const f = a.onStruck; a.onStruck = null; if (f) f(a); a.carry = null;
+}
 /* ============================ 11 · DEBRIEF ============================ */
 const QUESTIONS = [
   'For two days in this game nothing “happens” except the price of bread. Using your own ledger as evidence, explain why a Parisian worker might have been ready to revolt before Necker was dismissed. What actually changed on July 12 — people’s conditions, or something else?',
@@ -8035,7 +8483,7 @@ function update(dt) {
     for (const a of AG) { if (a.dead) continue; if (a.kind === 'sol' && a.hostile) { if (a.mount) nw = true; else nf = true; } else if (a.escort || a.lead) nf = true; }
     if (nf) NAV.flood(NAV.field, P.x, P.z, false, 150); if (nw) NAV.flood(NAV.fieldW, P.x, P.z, true, 190);
   }
-  updateAgents(dt); POP.update(dt); updateHeat(dt); updateMission(dt); if (RT.mode !== 'play') return; if (!RT.attic && !RT.nave) { updateStory(dt); updChoices(dt); }   /* news and invitations wait at the foot of the stairs */ crowdSmash(dt); updBarks(dt); updRats(dt); updPapers(dt); updStreet(dt); updPigeons(dt); updLittle(dt); updTalk(dt); updFish(dt); updBoat(dt); updSavant(dt); updWayfind(dt); updHome(dt); updCite(dt); updatePrompt();
+  updateAgents(dt); POP.update(dt); updateHeat(dt); updateMission(dt); if (RT.mode !== 'play') return; if (!RT.attic && !RT.nave) { updateStory(dt); updChoices(dt); updCast(dt); }   /* news and invitations wait at the foot of the stairs */ crowdSmash(dt); updBarks(dt); updRats(dt); updPapers(dt); updStreet(dt); updPigeons(dt); updLittle(dt); updTalk(dt); updFish(dt); updBoat(dt); updSavant(dt); updWayfind(dt); updHome(dt); updCite(dt); updatePrompt();
   updSound(dt); _slow -= dt;
   if (_slow <= 0) {
     _slow = .5; updFixtures(); if (RT.attic) setSky(15.5, .55); else if (RT.nave) naveSky(); else setSky(hour(), DAYS[G.day].oc);
@@ -8092,9 +8540,9 @@ function frame(now) {
 }
 function beginGame(resume) {
   $('title').classList.add('hide'); SFX.init(); CAM.mode = 'follow';
-  if (resume) { G = resume; if (G.day === 4 && !G.flags.bastilleDone) { G.flags.chains = G.flags.fallen = G.flags.atBastille = 0; G.ammo = 0; } setMode('play'); startDay(G.day, true); }
+  if (resume) { G = resume; if (G.day === 4 && !G.flags.bastilleDone) { G.flags.chains = G.flags.fallen = G.flags.atBastille = 0; G.ammo = 0; } castInit(); setMode('play'); startDay(G.day, true); }
   else {
-    G = newGame(); store.del(SAVE_KEY); setMode('play');
+    G = newGame(); castInit(); store.del(SAVE_KEY); setMode('play');
     card({ kick: 'Paris · summer 1789', title: 'Jean-Baptiste Moreau', html:
       '<p>You are <b>Jean-Baptiste Moreau</b>, twenty-six, a joiner in the Faubourg Saint-Antoine, under the walls of the Bastille. You share one attic room with your widowed mother, Marguerite, and your sister Lucie.</p>' +
       '<p>Last summer hail flattened the wheat; then came the hardest winter anyone remembers. A four-pound loaf now costs <b>14 sous</b>, more than a day at the bench pays.</p>' +
@@ -8103,7 +8551,7 @@ function beginGame(resume) {
   }
 }
 function init() {
-  try { buildWorld(); buildBarricades(); NAV.build(); initRender(); buildMapImage(); setupFixtures(); setupPOIs(); setupStreet(); setupChoices(); setupLife(); setupLittle(); setupShows(); setupFish(); setupBoat(); setupSavant(); setupHome(); setupErrands(); setupCite(); applyGfx(store.get('liberte-city-gfx') || 'auto'); }
+  try { buildWorld(); buildBarricades(); NAV.build(); initRender(); buildMapImage(); setupFixtures(); setupPOIs(); setupStreet(); setupChoices(); setupLife(); setupLittle(); setupShows(); setupFish(); setupBoat(); setupSavant(); setupHome(); setupErrands(); setupCite(); setupCast(); applyGfx(store.get('liberte-city-gfx') || 'auto'); }
   catch (e) { console.error(e); $('loadMsg').textContent = 'Paris could not be built on this device: ' + e.message; return; }
   G = newGame(); RT.props = [];
   CAM.mode = 'orbit'; CAM.otx = 168; CAM.otz = -22; CAM.oty = 9; CAM.oy = 56; CAM.odist = 138; CAM.yaw = 2.3; P.x = 168; P.z = -22;
