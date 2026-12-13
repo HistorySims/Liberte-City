@@ -133,7 +133,9 @@ Between jobs there is a whole city to poke at:
 - The streets are muddy where the traffic churns them: at the market stalls, round the fountains, outside the livery stables. Puddles lie in the low places and mirror the sky, or the lanterns after dark, and you splash through them.
 - The lawns of the Palais-Royal, the Tuileries and the Invalides are worn bare along their edges and greener in the shade of the trees, and up close the gravel walks show their stones.
 - Rain has streaked the walls below the sills and cornices, chimneys are black with soot, and the damp climbs the walls near the river.
-- After dark, lit windows spill their glow onto the walls and the street, and the candlelight in them flickers.
+- After dark the windows are lit by tallow candles or oil lamps: a dim amber, brightest near the flame, flickering, and their glow falls on the walls and the street. Light cost money, so most households are in bed by midnight and their windows (and those windows' reflections in the Seine) go dark.
+- The streets are paved with sandstone setts laid in uneven courses. Straw and horse dung lie by the gutters, peelings round the market stalls, ash and broken crockery at the doorsteps, shavings in the joiners' yard; the gardens and the grand squares are swept. Loose handbills blow along the street, more each day and most of all round the Palais-Royal, and fly up when you run past them.
+- Shops have small-paned windows over a board for their wares, and canvas awnings with a hanging flap, some of them striped.
 - The houses along the quays stand upside down in the Seine, broken up by the ripples, and at night their lit windows shimmer on the water.
 - The colours are graded the way a painter of the time saw the city (Hubert Robert painted Paris in these years): warm sunlight, cooler shadows, quieter greens.
 
@@ -166,5 +168,7 @@ Side activities (14 in all): the cabinetmaker's shift, unloading the flour barge
 - The haze and river mist replace Three.js's fog shader chunks. The haze is summed along each line of sight through air that thins with height, and coloured like the sky dome.
 - The colour grade is applied in the same chunk, after the haze, and in the sky shader, so the haze and the sky still meet at the horizon. Low compiles it out of the shaders altogether, since a switch inside them would still cost the work.
 - The river's reflections follow each reflected ray to the fronts of the houses on the bank it is heading for. Each bank's skyline (how far back the fronts stand, and how tall they are) is read once from the city's collision boxes.
+- A lit window is one quad whose four corners carry the candle's light. Its green-to-red ratio is the same at every corner, so the shader can read it as the window's own number to flicker the flame and put it out later in the night; the glow on the wall reads the same number.
+- The litter is one mesh of decals from an eight-tile canvas atlas (one draw call), laid from its own random stream so the city's layout never changes.
 - In the nave, the windows' light is an atlas of the glass, drawn as the light it lets through. Each surface traces the sun's ray back to the wall it came through.
 - Save key: `liberte-city-save-v1`. Mute preference: `liberte-city-mute`. Graphics level: `liberte-city-gfx`.

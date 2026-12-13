@@ -1058,6 +1058,15 @@ Batch.prototype.awn = function (x, y, z, w, out, drop, nx, nz, hex) {
   const rx = nz * w / 2, rz = -nx * w / 2;
   this.quad(x - rx, y, z - rz, x + rx, y, z + rz, x + rx + nx * out, y - drop, z + rz + nz * out, x - rx + nx * out, y - drop, z - rz + nz * out, nx * .4, 1, nz * .4, colOf(hex), 1, 1, .9, .9);
 };
+// a shop's canvas awning: the sloped cloth and a flap hanging from its front edge; about one in three is striped on a cream ground
+Batch.prototype.awnc = function (x, y, z, w, out, drop, nx, nz, hex) {
+  const col = colOf(hex), cream = [.84, .8, .7], striped = hpos(x, z, 81) < .34, n = striped ? Math.max(3, Math.round(w / .5)) : 1, sw = w / n, fl = .22, ox = nx * out, oz = nz * out, yb = y - drop;
+  for (let i = 0; i < n; i++) {
+    const a = -w / 2 + i * sw, b = a + sw, c = striped && i % 2 ? cream : col, ax = x + nz * a, az = z - nx * a, bx = x + nz * b, bz = z - nx * b;
+    this.quad(ax, y, az, bx, y, bz, bx + ox, yb, bz + oz, ax + ox, yb, az + oz, nx * .4, 1, nz * .4, colOf(c), 1, 1, .9, .9);
+    this.quad(ax + ox, yb, az + oz, bx + ox, yb, bz + oz, bx + ox, yb - fl, bz + oz, ax + ox, yb - fl, az + oz, nx, 0, nz, colOf(c), .84, .84, .76, .76);
+  }
+};
 Batch.prototype.build = function (mat, scene, order) {
   const meshes = [];
   this.ch.forEach(c => {
@@ -1158,6 +1167,16 @@ function streetSign(text, x, z, nx, nz) { SB.box(x, 0, z, .24, 3.5, .24, C.woodD
 const GLASS = C3(C.glass);
 const SHUT = [0x4f6a4a, 0x5c7656, 0x6a2a24, 0x7a3a30, 0x4a5a6e, 0x56667a], SILL = C3(0xcfc4aa);
 const REVEAL = C3(0x1b1d22), FRAME = C3(0xdcd3bf), BARW = C3(0xe6e1d4), FLOWERS = [0xc0303a, 0xd85a8a, 0xb8203a, 0xe8e0e0, 0xd89a30];
+// A window lit by a tallow candle or an oil lamp: by night a dim, deep amber, brightest low down on the side where the flame
+// stands and falling off across the room. One quad whose four corners carry that light; its colour lies between a candle's and
+// a lamp's, and its green-to-red ratio, the same at every corner, is the window's own number (R.matLit flickers it and puts it
+// out later in the night by that number; R.winGlow reads it too). Drawn from hpos, so the world's streams are untouched.
+function candleHue(x, y, z) { return .5 + .17 * hpos(x, z + y, 71); }
+function candleWin(x, y, z, w, h, nx, nz) {
+  const g = candleHue(x, y, z), m = .5 + .3 * hpos(x + y, z, 72), c = [m, m * g, m * g * .38], rx = nz * w / 2, rz = -nx * w / 2;
+  const s = hpos(z, x + y, 73) < .5 ? [1, .55, .34, .6] : [.55, 1, .6, .34];      // bottom left, bottom right, top right, top left
+  LITB.quad(x - rx, y - h / 2, z - rz, x + rx, y - h / 2, z + rz, x + rx, y + h / 2, z + rz, x - rx, y + h / 2, z - rz, nx, 0, nz, c, s[0], s[1], s[2], s[3]);
+}
 function facade(ax, az, bx, bz, nx, nz, y0, stories, sh, lit, deco, sty) {
   const L = hyp(bx - ax, bz - az), bays = Math.max(1, Math.floor(L / 2.9)), ux = (bx - ax) / L, uz = (bz - az) / L, step = L / bays;
   const shut = deco && DR() < .75 ? dtint(dpick(SHUT), .06) : null, pShut = .87, sill = !!deco;
@@ -1168,7 +1187,7 @@ function facade(ax, az, bx, bz, nx, nz, y0, stories, sh, lit, deco, sty) {
   for (let s = 0; s < stories; s++) for (let b = 0; b < bays; b++) {
     const t = (b + .5) * step, x = ax + ux * t + nx * .05, z = az + uz * t + nz * .05, y = y0 + s * sh + sh * .5;
     const bal = balc && s === 0, wh = bal ? 2.15 : 1.55, wy = bal ? y - .3 : y;   // French windows reach down to the balcony
-    if (WR() < (lit === undefined ? .3 : lit)) { const k = .75 + WR() * .25; LITB.vq(x, wy, z, 1.05, wh, nx, nz, [k, k * .95, k * .8]); W.litWins.push(x, wy, z, nx, nz, s); }   // (its light, see R.winGlow)
+    if (WR() < (lit === undefined ? .3 : lit)) { WR(); candleWin(x, wy, z, 1.05, wh, nx, nz); W.litWins.push(x, wy, z, nx, nz, s); }   // (a draw kept for the stream; its light, see R.winGlow)
     else { const k = .85 + WR() * .3, t0 = SB.tag; SB.tag = 6; SB.vqg(x, wy, z, 1.05, wh, nx, nz, GLASS, k * .72, k * 1.5); SB.tag = t0; }   // glass: it mirrors the sky (tag 6)
     // the frame, the meeting stiles of the two casements, and the glazing bars
     DB.vq(x - nx * .02, wy, z - nz * .02, 1.29, wh + .24, nx, nz, fr, .97);
@@ -1464,13 +1483,13 @@ function buildWorld() {
   /* ---------- Faubourg Saint-Antoine ---------- */
   bld(213, -46, 227, -34, 12.6, 0xc9b38d, C.tile, { lit: .5 }); RESV(211, -48, 229, -32);
   doorAt(227, -40, 1, 0, 1.3, 2.4, 0x2f4a6b); SB.box(227.5, 0, -40, 1, .18, 2.2, SD, 0, 1); SB.awn(227, 3.3, -40, 2.6, 1.1, .45, 1, 0, 0x7b6a4c);
-  SB.box(222, 12.6, -37.5, 2.2, 3.4, 2.4, 0xc9b38d, 0, 1); SB.gable(222, 16, -37.5, 2.6, 1.2, 2.8, C.tile, 0xc9b38d, false); LITB.vq(223.12, 14.6, -37.5, 1.1, 1.3, 1, 0, [1, .92, .7]);
+  SB.box(222, 12.6, -37.5, 2.2, 3.4, 2.4, 0xc9b38d, 0, 1); SB.gable(222, 16, -37.5, 2.6, 1.2, 2.8, C.tile, 0xc9b38d, false); candleWin(223.12, 14.6, -37.5, 1.1, 1.3, 1, 0);
   lamp(228.3, -37.6);
   RESV(212, -4, 228, 13); SB.flat(213, -3, 227, 12, .09, C.pave); fountain(220, 5, 2.3);
   bld(240, -2, 254, 10, 9.6, 0xd8c9a8, C.tile); RESV(238, -4, 256, 12);
   doorAt(245, 10, 0, 1, 1.3, 2.4); SB.vq(249.5, 1.9, 10.06, 3.4, 1.9, 0, 1, 0x4a3a2a); SB.box(249.5, .9, 10.5, 3.4, .12, .8, C.woodL, 0, 1);
   for (let i = 0; i < 4; i++) SB.box(248.3 + i * .8, 1.02, 10.5, .55, .28, .5, 0xc98a3c, 0, 1);
-  SB.awn(247.5, 3.4, 10, 8, 1.7, .6, 0, 1, 0xa8563b); SIGNS.add('BOULANGERIE LEBRUN', 247, 4.3, 10.1, 0, 1, 6.4, 'shop');
+  SB.awnc(247.5, 3.4, 10, 8, 1.7, .6, 0, 1, 0xa8563b); SIGNS.add('BOULANGERIE LEBRUN', 247, 4.3, 10.1, 0, 1, 6.4, 'shop');
   bld(296, -2, 310, 10, 8.8, 0xbfa37a, C.tile); RESV(294, -4, 312, 12);
   doorAt(303, 10, 0, 1, 1.4, 2.4, 0x5a2a22); SIGNS.add('AU TAMBOUR · VINS', 303, 4.2, 10.1, 0, 1, 6, 'shop'); barrel(299.5, 11, 1); barrel(306.8, 11.1, 1); lamp(300.6, 10.8);
   bld(250, 34, 268, 50, 7, 0xb7a184, C.tile, { stories: 1, ridgeZ: true }); RESV(248, 30, 298, 60);
@@ -1548,7 +1567,7 @@ function buildWorld() {
   SB.box(-10, 6, -22, 5, .8, 5, SL, 0, 1); SB.dome(-10, 6.8, -22, 2.4, 0x6f8f7a, 8, 2, .7); SB.cyl(-10, 1, -22, .5, .5, 2.2, 0x6aa3a8, 6);
   streetSign('Marché des Halles', 1, 12.2, 0, 1); streetSign('Pilori des Halles', -34.5, -18, 0, 1);
   bld(-44, -68, -28, -56, 11, 0xd6c4a8, C.tile); RESV(-46, -70, -26, -54);
-  doorAt(-38, -56, 0, 1, 1.3, 2.4); SB.vq(-33, 1.9, -55.94, 3.4, 1.9, 0, 1, 0x4a3a2a); SB.awn(-36, 3.4, -56, 9, 1.7, .6, 0, 1, 0xb98a3a); SIGNS.add('BOULANGERIE RAFFIN', -36, 4.3, -55.9, 0, 1, 6.4, 'shop');
+  doorAt(-38, -56, 0, 1, 1.3, 2.4); SB.vq(-33, 1.9, -55.94, 3.4, 1.9, 0, 1, 0x4a3a2a); SB.awnc(-36, 3.4, -56, 9, 1.7, .6, 0, 1, 0xb98a3a); SIGNS.add('BOULANGERIE RAFFIN', -36, 4.3, -55.9, 0, 1, 6.4, 'shop');
   RESV(-93, -45, -63, -15); SB.cyl(-78, 0, -30, 13, 13, 9, SL, 18); SB.dome(-78, 9, -30, 12.6, C.slate, 18, 3, .55); SB.cyl(-78, 15.6, -30, 2, 2, 1.6, SL, 8); COL.circ(-78, -30, 13, 14); W.mapCircs.push([-78, -30, 13, 1]);
   for (let i = 0; i < 18; i++) { const a = (i + .5) / 18 * TAU; SB.vq(-78 + Math.cos(a) * 12.95, 2.3, -30 + Math.sin(a) * 12.95, 2.2, 4, Math.cos(a), Math.sin(a), 0x2a221b); }
   SIGNS.add('HALLE AU BLÉ', -78, 6.5, -16.9, 0, 1, 7, 'royal');
@@ -1567,7 +1586,7 @@ function buildWorld() {
   SB.cyl(-127, 0, -23, .7, .6, 1.1, S, 8); SB.box(-127, 1.1, -23, .22, .22, .9, 0xb98410, 0, 1); COL.circ(-127, -23, .7, 1.2, true); W.noonGun = [-127, 1.4, -23];
   for (const p of [[-142.5, -39], [-142.5, -30], [-139.5, -34.5], [-142, -45]]) { const r = p[0] === -139.5 ? .95 : .6; SB.cyl(p[0], 0, p[1], .12, .12, .78, C.woodD, 5); SB.cyl(p[0], .78, p[1], r, r, .08, C.woodL, 8); if (r < .9) COL.circ(p[0], p[1], .55, 1, true); }
   COL.circ(-139.5, -34.5, .9, 1, true);
-  SB.awn(-146, 4, -35, 16, 2.4, .7, 1, 0, 0x6f8a5a); SIGNS.add('CAFÉ DE FOY', -145.9, 4.9, -35, 1, 0, 5.4, 'shop');
+  SB.awnc(-146, 4, -35, 16, 2.4, .7, 1, 0, 0x6f8a5a); SIGNS.add('CAFÉ DE FOY', -145.9, 4.9, -35, 1, 0, 5.4, 'shop');
   doorAt(-108, -46, -1, 0, 1.4, 2.5, 0x3a2a1c); SIGNS.add('IMPRIMERIE · LIBRAIRIE', -108.1, 4.5, -46, -1, 0, 6, 'shop');
   for (let z = -62; z <= -16; z += 5.6) { tree(-143.6, z, .8); tree(-110.4, z, .8); if (z < -45.5 || z > -34.5) { tree(-131.6, z, .75); tree(-122.4, z, .75); } }
   streetSign('Palais-Royal', -99.5, 12.3, 0, 1);
@@ -1736,7 +1755,7 @@ function buildWorld() {
         SB.box(x, by, z, ax ? dw : dd, dh, ax ? dd : dw, wall, 0, .9);
         SB.gable(x, by + dh, z, (ax ? dw : dd) + .2, .55, (ax ? dd : dw) + .2, roof, wall, !ax);
         const fx = x + nx * (dd / 2 + .02), fz = z + nz * (dd / 2 + .02);
-        if (DR() < .3) { LITB.vq(fx, by + dh * .5, fz, .55, .75, nx, nz, [.9, .85, .7]); W.litWins.push(fx, by + dh * .5, fz, nx, nz, -1); } else { SB.tag = 6; SB.vq(fx, by + dh * .5, fz, .55, .75, nx, nz, GLASS); SB.tag = 1; }
+        if (DR() < .3) { candleWin(fx, by + dh * .5, fz, .55, .75, nx, nz); W.litWins.push(fx, by + dh * .5, fz, nx, nz, -1); } else { SB.tag = 6; SB.vq(fx, by + dh * .5, fz, .55, .75, nx, nz, GLASS); SB.tag = 1; }
       }
     }
     SB.roofTag = 0;
@@ -1775,10 +1794,18 @@ function buildWorld() {
       }
       const t = .25 + WR() * .5, px = f[0] + (f[2] - f[0]) * t, pz = f[1] + (f[3] - f[1]) * t;
       if (WR() < .42 && L > 5) {            // a shopfront, sometimes under an awning
-        SB.vq(px + f[4] * .09, 1.5, pz + f[5] * .09, Math.min(L - 1.4, 3.6), 2.7, f[4], f[5], wpick([0x4a3a2a, 0x3d4a3a, 0x5a3a30, 0x3a4250, 0x54452c]));
-        SB.vq(px + f[4] * .12, 1.7, pz + f[5] * .12, Math.min(L - 2.2, 2.6), 1.5, f[4], f[5], 0x8a8a78, .9);
+        const trim = wpick([0x4a3a2a, 0x3d4a3a, 0x5a3a30, 0x3a4250, 0x54452c]), gw = Math.min(L - 2.2, 2.6), ux = (f[2] - f[0]) / L, uz = (f[3] - f[1]) / L;
+        SB.vq(px + f[4] * .09, 1.5, pz + f[5] * .09, Math.min(L - 1.4, 3.6), 2.7, f[4], f[5], trim);
+        // the shop window: glass like the houses' (it mirrors the sky and the street; dark within), small panes in a wooden grid,
+        // and under it the board the goods are set out on by day
+        { const t0 = SB.tag; SB.tag = 6; SB.vqg(px + f[4] * .12, 1.7, pz + f[5] * .12, gw, 1.5, f[4], f[5], GLASS, .5, 1.15); SB.tag = t0; }
+        const gx = px + f[4] * .135, gz = pz + f[5] * .135, nb = Math.max(2, Math.round(gw / .55));
+        for (let i = 1; i < nb; i++) { const o = -gw / 2 + i * gw / nb; DB.vq(gx + ux * o, 1.7, gz + uz * o, .05, 1.5, f[4], f[5], trim, 1.2); }
+        for (const yb of [1.2, 1.7, 2.2]) DB.vq(gx, yb, gz, gw, .045, f[4], f[5], trim, 1.2);
+        DB.vq(px + f[4] * .11, 1.7, pz + f[5] * .11, gw + .12, 1.62, f[4], f[5], trim, .85);   // (the frame round it, just behind the glass)
+        SB.box(px + f[4] * .21, .87, pz + f[5] * .21, f[4] ? .24 : gw + .24, .07, f[4] ? gw + .24 : .24, trim, 0, 1);
         if (hpos(px, pz, 39) < .16) grime(px, 3.5, pz, Math.min(L - 1.4, 3.6) * .9, 1.3, f[4], f[5], 3, .7);     // a cookshop's smoke has blackened the wall over it
-        if (WR() < .4) SB.awn(px + f[4] * .09, 3.2, pz + f[5] * .09, Math.min(L - 1, 4.2), 1.3, .5, f[4], f[5], wpick(AWN));
+        if (WR() < .4) SB.awnc(px + f[4] * .09, 3.2, pz + f[5] * .09, Math.min(L - 1, 4.2), 1.3, .5, f[4], f[5], wpick(AWN));
         if (DR() < .55) {                                                     // a painted sign on an iron bracket, hung across the pavement
           const ux = (f[2] - f[0]) / L, uz = (f[3] - f[1]) / L, at = t * L;
           let e = (Math.min(L - 1.4, 3.6) / 2 + .25) * (DR() < .5 ? -1 : 1);
@@ -1941,7 +1968,7 @@ float ashlar(vec3 wp, vec3 wn, float vd, float drum) {
 // coloured like the sky behind it, warm toward the sun. Every material with fog picks this up through Three's shared
 // fog chunks; its few extra uniforms are handed to each material as it compiles (fogUniforms).
 // (fogLite: the Low graphics setting keeps the haze but drops the river mist, the sun's colour in it and the sky in lit windows' glass)
-const FOG_U = { fogTop: { value: null }, fogSunDir: { value: null }, fogSunCol: { value: null }, fogHaze: { value: null }, fogLite: { value: 0 }, fogCam: { value: null }, fogGrade: { value: new THREE.Vector4() },
+const FOG_U = { fogLate: { value: 0 }, fogTop: { value: null }, fogSunDir: { value: null }, fogSunCol: { value: null }, fogHaze: { value: null }, fogLite: { value: 0 }, fogCam: { value: null }, fogGrade: { value: new THREE.Vector4() },
   fogGradeL: { value: new THREE.Vector3() }, fogGradeS: { value: new THREE.Vector3() }, fogGradeH: { value: new THREE.Vector3() } };
 function fogUniforms(sh) { Object.assign(sh.uniforms, FOG_U); if (R.noGrade && /lcGrade|<fog_fragment>/.test(sh.fragmentShader)) sh.fragmentShader = '#define NOGRADE\n' + sh.fragmentShader; }
 // a material's program cache key, marked when Low leaves the grade out (R.noGrade), so that three compiles it again
@@ -1979,7 +2006,7 @@ const FOG_CHUNKS = {
   // vFogRel: from the eye to the vertex, in world axes (from the view matrix alone: Lambert materials are not sent cameraPosition).
   // fogCam: the eye in the world, and in w the haze density at its height (set each frame in render())
   fog_vertex: '#ifdef USE_FOG\n fogDepth = - mvPosition.z; vFogRel = mvPosition.xyz * mat3( viewMatrix );\n#endif',
-  fog_pars_fragment: '#ifdef USE_FOG\n uniform vec3 fogColor; varying float fogDepth; varying vec3 vFogRel;\n uniform vec3 fogTop; uniform vec3 fogSunDir; uniform vec3 fogSunCol; uniform vec4 fogHaze; uniform float fogLite; uniform vec4 fogCam;\n' +
+  fog_pars_fragment: '#ifdef USE_FOG\n uniform vec3 fogColor; varying float fogDepth; varying vec3 vFogRel;\n uniform float fogLate; uniform vec3 fogTop; uniform vec3 fogSunDir; uniform vec3 fogSunCol; uniform vec4 fogHaze; uniform float fogLite; uniform vec4 fogCam;\n' +
     ' #ifdef FOG_EXP2\n uniform float fogDensity;\n #else\n uniform float fogNear; uniform float fogFar;\n #endif\n' + FOG_RIVZ + GRADE_GLSL + '#endif',
   fog_fragment: `#ifdef USE_FOG
  #ifdef FOG_EXP2
@@ -2056,6 +2083,8 @@ Inst.prototype.end = function () {          // upload only the instances written
   this.m.instanceColor.updateRange.count = n * 3; this.m.instanceColor.needsUpdate = true; this.n = 0;
 };
 
+// the height of the ground underfoot: the streets, the Cité's paving, the gardens' and squares' flats
+function groundY(x, z) { let y = onCite(x, z, 0) ? .15 : .03; for (const q of W.ground) if (x > q[0] && x < q[2] && z > q[1] && z < q[3]) y = Math.max(y, q[4]); return y; }
 function canvasTex(w, h, draw, repeat) {
   const cv = document.createElement('canvas'); cv.width = w; cv.height = h; draw(cv.getContext('2d'), w, h);
   const t = new THREE.CanvasTexture(cv); if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; } return t;
@@ -2145,6 +2174,13 @@ function cloudy(m, phong) {
 // mirror the sky (and the lanterns after dark) as the wet gutters do. Where exactly a puddle lies is two lookups of the
 // cloud noise brought down to the street's scale, against a threshold the street map lowers. (Low graphics keeps the
 // mud and drops the puddles.)
+// candlelight: g2r is a lit window's own number (see candleWin). A candle's flame flickers more than a lamp's; the household
+// puts it out when it goes to bed, the fraction uLate of the windows by then (see setSky)
+const CANDLE_GLSL = `
+float candleFl(float g2r, float t) { float ph = fract(g2r * 917.3) * 40.;
+  return 1. + (sin(t * 9.1 + ph) * .5 + sin(t * 15.7 + ph * 2.3) * .3 + sin(t * 4.3 + ph * .7) * .2) * (g2r > .6 ? .05 : .15); }
+float candleOn(float g2r, float late) { return smoothstep(late - .03, late + .03, fract(g2r * 531.7)); }
+`;
 const SMAP_S = 1.25, SMAP_W = Math.round((WB.x1 - WB.x0) * SMAP_S), SMAP_H = Math.round((WB.z1 - WB.z0) * SMAP_S), PUD_K = [.04, .09];
 // (for the paving and for the squares' flagstones in R.matStatic: lampMap is the street map, cloudTex the cloud noise)
 const MUD_GLSL = `
@@ -2257,7 +2293,8 @@ vec4 bankRefl(vec3 V, vec3 N, vec3 P) {
     vec2 wc = vec2(h.x / 3.3 + k * 9., (h.y - .6) / 2.9);
     float win = step(.56, fract(wc.x)) * step(.42, fract(wc.y)) * step(3.6, h.y) * (1. - rf);
     c = mix(wall * (1. - .55 * win), roof, rf) * (fogColor * .5 + fogSunCol * .9 * max(-sd * fogSunDir.z, 0.) + .03);
-    c += vec3(1., .6, .24) * 2.4 * win * step(.72, fract(sin(dot(floor(wc), vec2(12.99, 78.23))) * 43758.5)) * (1. - smoothstep(.08, .3, dot(fogColor, vec3(.33))));   // after dark, the lit windows
+    float wh = fract(sin(dot(floor(wc), vec2(12.99, 78.23))) * 43758.5);        // after dark, the candlelit windows, fewer as the night goes on
+    c += vec3(1., .55, .2) * (.7 + .8 * fract(wh * 13.7)) * win * step(.72, wh) * step(fogLate, fract(wh * 7.31)) * (1. - smoothstep(.08, .3, dot(fogColor, vec3(.33))));
 
   }
   return vec4(c, min(fr * 1.1, .72));
@@ -2358,12 +2395,19 @@ function initRender() {
     g.strokeStyle = 'rgba(60,80,40,.45)'; g.lineWidth = 2; for (let i = 0; i <= 8; i++) { g.beginPath(); g.moveTo(i * 32, 0); g.lineTo(i * 32, 256); g.moveTo(0, i * 32); g.lineTo(256, i * 32); g.stroke(); } }, true);
   fields.repeat.set(11, 11);
   const base = new THREE.Mesh(new THREE.PlaneGeometry(2600, 2600, 20, 20), new THREE.MeshLambertMaterial({ map: fields, polygonOffset: true, polygonOffsetFactor: 3, polygonOffsetUnits: 40 })); base.rotation.x = -Math.PI / 2; base.receiveShadow = true; cloudy(base.material); base.updateMatrix(); base.matrixAutoUpdate = false; scene.add(base);
-  const cobble = canvasTex(256, 256, (g) => { const r = mulberry32(11); g.fillStyle = '#7d7768'; g.fillRect(0, 0, 256, 256);
-    for (let j = 0; j < 16; j++) for (let i = 0; i < 16; i++) { const v = 138 + Math.floor(r() * 34), x = i * 16 + (j % 2) * 8 + 1 + r() * 1.5, y = j * 16 + 1 + r() * 1.5;
-      g.fillStyle = 'rgb(' + (v + 8) + ',' + (v + 2) + ',' + (v - 12) + ')'; g.beginPath(); const w = 13 - r() * 2, h = 13 - r() * 2, rad = 3.5;
-      g.moveTo(x + rad, y); g.arcTo(x + w, y, x + w, y + h, rad); g.arcTo(x + w, y + h, x, y + h, rad); g.arcTo(x, y + h, x, y, rad); g.arcTo(x, y, x + w, y, rad); g.fill();
-      if (i === 15 && j % 2) { g.beginPath(); g.rect(-7 + 1, y, 12, h); g.fill(); } } }, true);
-  cobble.repeat.set(1 / 13, 1 / 13); cobble.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+  // the paving: sandstone setts in courses, each course its own run of widths, joints of a few centimetres, and each stone
+  // domed by wear (lighter in the middle; the street shader reads the stones' height from that and fills the joints with mud first)
+  const cobble = canvasTex(256, 256, (g) => { const r = mulberry32(11); g.fillStyle = '#6f6a5c'; g.fillRect(0, 0, 256, 256);
+    const stone = (x, y, w, h, v, warm) => {
+      const rad = 2.6; g.beginPath(); g.moveTo(x + rad, y); g.arcTo(x + w, y, x + w, y + h, rad); g.arcTo(x + w, y + h, x, y + h, rad); g.arcTo(x, y + h, x, y, rad); g.arcTo(x, y, x + w, y, rad);
+      const gr = g.createRadialGradient(x + w * .45, y + h * .4, 1, x + w * .5, y + h * .5, Math.max(w, h) * .62), c = k => 'rgb(' + Math.round((v + warm) * k) + ',' + Math.round((v + 1) * k) + ',' + Math.round((v - 10 - warm * .5) * k) + ')';
+      gr.addColorStop(0, c(1.06)); gr.addColorStop(1, c(.9)); g.fillStyle = gr; g.fill(); };
+    for (let j = 0; j < 16; j++) { const y = j * 16, x0 = -r() * 18; let x = x0, last = false;           // (each course closes on itself, so the tile repeats)
+      while (!last) { let w = 12 + Math.floor(r() * 9); const v = 128 + Math.floor(r() * 42), warm = Math.floor((r() - .4) * 16), dy = r() * 1.2;
+        if (x + w > x0 + 244) { w = x0 + 256 - x; last = true; }
+        for (const o of [0, 256]) if (x + o < 256 && x + o + w > 0) stone(x + o + 1, y + 1 + dy * .5, w - 2.2, 13.8 - dy, v, warm);
+        x += w; } } }, true);
+  cobble.repeat.set(1 / 6.5, 1 / 6.5); cobble.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
   const cg = new THREE.ShapeGeometry(new THREE.Shape(CITY_POLY.map(p => new THREE.Vector2(p[0], -p[1])))); cg.rotateX(-Math.PI / 2);
   const city = new THREE.Mesh(cg, streetMat(new THREE.MeshLambertMaterial({ map: cobble, polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 14 }))); city.position.y = .03; city.receiveShadow = true; city.updateMatrix(); city.matrixAutoUpdate = false; scene.add(city);
   { // the Île de la Cité, paved like the streets
@@ -2495,17 +2539,22 @@ function initRender() {
     };
     R.matStatic.customProgramCacheKey = gkey('static'); R.cloudMats.push(R.matStatic);
   }
+  R.litU = { uLate: FOG_U.fogLate };
   R.matLit = new THREE.MeshBasicMaterial({ vertexColors: true });
   R.matLit.onBeforeCompile = sh => {                       // by day a window that will be lit tonight is glass like the rest, mirroring the sky
     fogUniforms(sh); Object.assign(sh.uniforms, R.wetU);
-    sh.uniforms.uTime = R.windU;
+    sh.uniforms.uTime = R.windU; sh.uniforms.uLate = R.litU.uLate;
     sh.vertexShader = 'varying vec3 vLN; varying vec3 vLW;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vLN = normalize(mat3(modelMatrix) * normal); vLW = (modelMatrix * vec4(transformed, 1.)).xyz;');
-    sh.fragmentShader = 'uniform float uNight; uniform float uTime; varying vec3 vLN; varying vec3 vLW;\n' + sh.fragmentShader.replace('#include <fog_pars_fragment>', '#include <fog_pars_fragment>\n#ifdef USE_FOG\n' + MIRROR_GLSL + '\n#endif')
+    sh.fragmentShader = 'uniform float uNight; uniform float uTime; uniform float uLate; varying vec3 vLN; varying vec3 vLW;\n' + CANDLE_GLSL + sh.fragmentShader.replace('#include <fog_pars_fragment>', '#include <fog_pars_fragment>\n#ifdef USE_FOG\n' + MIRROR_GLSL + '\n#endif')
       .replace('#include <color_fragment>', `#include <color_fragment>
-      { // after dark about half the windows are candlelit, and the flame flickers: each window its own (its colour was drawn at random)
-        float ph = vColor.r * 173. + dot(floor(vLW.xz * .25), vec2(1.7, 3.1));
-        float fl = sin(uTime * 9.1 + ph) * .5 + sin(uTime * 15.7 + ph * 2.3) * .3 + sin(uTime * 4.3 + ph * .7) * .2;
-        diffuseColor.rgb *= 1. + uNight * step(.45, fract(ph * .37)) * fl * .12;
+      { // a lantern's glass (its green near its red) burns at the colour setSky gives the material; a window is glass by day and
+        // after dark the dim amber of a candle or a lamp (see candleWin), which flickers, and goes out when the household goes to bed
+        float g2r = vColor.g / max(vColor.r, 1e-4);
+        if (g2r < .8) {
+          float ph = fract(g2r * 917.3);
+          vec3 lit = mix(vec3(.02, .022, .03), vColor.rgb * candleFl(g2r, uTime), candleOn(g2r, uLate));
+          diffuseColor.rgb = mix(vec3(.169, .184, .22) * (.85 + .3 * ph), lit, clamp(uNight * 1.25, 0., 1.));
+        }
       }`)
       .replace('#include <fog_fragment>', `#ifdef USE_FOG
       if (fogLite < .5) { vec3 V = normalize(vFogRel), N = normalize(vLN); float fr = pow(1. - max(dot(-V, N), 0.), 4.);
@@ -2572,6 +2621,51 @@ function initRender() {
     W.trees.forEach((t, i) => { e.set(0, tr() * TAU, 0); q.setFromEuler(e); v.set(t[0], 0, t[1]); const s = t[2] * (.9 + tr() * .25); sc.set(s, s * (.9 + tr() * .3), s); M.compose(v, q, sc); tm.setMatrixAt(i, M); km.setMatrixAt(i, M); km.setColorAt(i, col.setHex(greens[Math.floor(tr() * greens.length)])); });
     tm.castShadow = km.castShadow = true; km.receiveShadow = true; cloudy(tm.material); tm.frustumCulled = km.frustumCulled = false; tm.matrixAutoUpdate = km.matrixAutoUpdate = false; scene.add(tm, km);
   }
+  { // what the street drops: horse straw and dung by the gutters, peelings and leaves round the market stalls, ash and broken
+    // crockery at the doorsteps, a torn handbill under a poster, shavings in the joiners' yard. One mesh of decals from an atlas
+    // of eight, laid from its own random stream (the world's are untouched); the gardens and the grand squares are swept
+    const lr = mulberry32(8901), rr = (a, b) => a + lr() * (b - a);
+    const tex = canvasTex(256, 128, (g) => {
+      const tile = (i, f) => { g.save(); g.translate((i % 4) * 64, (i >> 2) * 64); g.beginPath(); g.rect(2, 2, 60, 60); g.clip(); f(); g.restore(); };
+      const stalk = (col, n, w, l) => { for (let i = 0; i < n; i++) { const x = rr(12, 52), y = rr(12, 52), a = rr(0, TAU), L = rr(l * .5, l); g.strokeStyle = col[i % col.length]; g.lineWidth = w; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * L, y + Math.sin(a) * L); g.stroke(); } };
+      const blob = (x, y, rx, ry, col) => { g.fillStyle = col; g.beginPath(); g.ellipse(x, y, rx, ry, rr(0, TAU), 0, TAU); g.fill(); };
+      tile(0, () => stalk(['#d2b25a', '#a88a3c', '#e2c470', '#8a7038'], 46, 2.4, 20));                                   // 0: straw
+      tile(1, () => { stalk(['#b8973e', '#8c7240'], 22, 2.2, 16); for (let i = 0; i < 7; i++) blob(rr(20, 44), rr(20, 44), rr(3.5, 6.5), rr(3, 5), i % 2 ? '#3e3020' : '#54422c'); });   // 1: dung and straw
+      tile(2, () => { for (let i = 0; i < 16; i++) blob(rr(12, 52), rr(12, 52), rr(4, 9), rr(3, 6), ['#6e8544', '#869a52', '#a6703a', '#c8b46a', '#7a5a8a'][i % 5]); });   // 2: leaves, peelings
+      tile(3, () => { for (let i = 0; i < 30; i++) { g.strokeStyle = i % 3 ? '#e0bd7c' : '#b88e50'; g.lineWidth = 3.4; g.beginPath(); g.arc(rr(12, 52), rr(12, 52), rr(2.5, 5.5), rr(0, 3), rr(3.5, 6.2)); g.stroke(); } });   // 3: shavings
+      tile(4, () => { g.translate(32, 32); g.rotate(.35); g.fillStyle = '#e2d8bf'; g.beginPath(); g.moveTo(-13, -17); g.lineTo(12, -15); g.lineTo(14, 4); g.lineTo(8, 9); g.lineTo(13, 17); g.lineTo(-12, 16); g.closePath(); g.fill();
+        g.fillStyle = 'rgba(58,52,44,.7)'; g.fillRect(-9, -12, 16, 2.5); for (let y = -6; y <= 12; y += 3.5) g.fillRect(-9, y, rr(12, 19), 1.1); });   // 4: a torn handbill
+      tile(5, () => { const gr = g.createRadialGradient(32, 32, 2, 32, 32, 26); gr.addColorStop(0, 'rgba(46,43,40,.6)'); gr.addColorStop(1, 'rgba(46,43,40,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+        for (let i = 0; i < 14; i++) blob(rr(20, 44), rr(20, 44), rr(.8, 2), rr(.8, 1.8), i % 3 ? '#2a2724' : '#8a8580'); });   // 5: ash and cinders
+      tile(6, () => { for (let i = 0; i < 7; i++) { blob(rr(16, 48), rr(16, 48), rr(3.5, 6), rr(2.5, 4), '#b8b2a4'); } for (let i = 0; i < 4; i++) blob(rr(16, 48), rr(16, 48), rr(1.5, 3), rr(1, 2), '#7c766a'); });   // 6: oyster shells
+      tile(7, () => { for (let i = 0; i < 7; i++) { const x = rr(14, 50), y = rr(14, 50), a = rr(0, TAU), q = rr(3, 7); g.fillStyle = i % 3 ? '#a4583a' : '#d8cfb8'; g.beginPath(); g.moveTo(x, y);
+        g.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); g.lineTo(x + Math.cos(a + 1.9) * q * .8, y + Math.sin(a + 1.9) * q * .8); g.closePath(); g.fill(); } });   // 7: broken crockery
+    });
+    const P = [], U = [], N = [], skip = /Tuileries|Louis XV|Palais-Royal|Champs|Invalides|Outside/;
+    const gy = (x, z) => groundY(x, z) + .014;
+    const add = (x, z, sz, i, y) => {
+      if (y === undefined) y = gy(x, z);
+      const a = rr(0, TAU), c = Math.cos(a) * sz * .5, s = Math.sin(a) * sz * .5, u0 = (i % 4) * .25, v1 = 1 - (i >> 2) * .5, u1 = u0 + .25, v0 = v1 - .5;
+      P.push(x - c + s, y, z - s - c, x + c - s, y, z + s + c, x + c + s, y, z + s - c, x - c + s, y, z - s - c, x - c - s, y, z - s + c, x + c - s, y, z + s + c);   // (wound to face up)
+      U.push(u0, v0, u1, v1, u1, v0, u0, v0, u0, v1, u1, v1); for (let k = 0; k < 6; k++) N.push(0, 1, 0);
+    };
+    const pickT = (w) => { let t = lr() * w.reduce((a, b) => a + b, 0); for (let i = 0; i < w.length; i++) if ((t -= w[i]) < 0) return i; return 0; };
+    for (const q of W.gutters) {
+      const cx = (q[0] + q[2]) / 2, cz = (q[1] + q[3]) / 2, d = districtAt(cx, cz); if (skip.test(d)) continue;
+      const along = q[2] - q[0] > q[3] - q[1], len = along ? q[2] - q[0] : q[3] - q[1], dense = /Antoine|Halles|Bastille|Grève/.test(d) ? .7 : 1;
+      for (let t = rr(.5, 3); t < len - 1; t += rr(2.5, 6.5) * dense) {
+        const side = (lr() < .5 ? -1 : 1) * rr(.35, 1.1), x = along ? q[0] + t : cx + side, z = along ? cz + side : q[1] + t;
+        add(x, z, rr(.8, 1.7), pickT([30, 24, 4, 0, 10, 10, 4, 8]));
+      }
+    }
+    for (const st of W.stalls) for (let k = 0; k < 6; k++) add(st[0] + rr(-2.6, 2.6), st[1] + rr(-2.2, 2.2), rr(.8, 1.4), pickT([3, 1, 7, 0, 1, 0, 2, 0]));
+    for (const st of W.seats) if (lr() < .4 && !skip.test(districtAt(st[0], st[1]))) add(st[0] + rr(-.9, .9), st[1] + rr(-.9, .9), rr(.5, 1), pickT([3, 1, 0, 0, 1, 4, 1, 3]));
+    for (const ps of W.posters) if (lr() < .45) add(ps[0] + ps[2] * rr(.4, 1.2) + rr(-.5, .5) * ps[3], ps[1] + ps[3] * rr(.4, 1.2) + rr(-.5, .5) * ps[2], rr(.35, .5), 4);
+    for (let k = 0; k < 24; k++) add(rr(268.6, 273), rr(37, 46.5), rr(.9, 1.6), 3);                        // Dubois's yard, under the lean-to
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(U), 2)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(N), 3));
+    const m = new THREE.Mesh(g, cloudy(new THREE.MeshLambertMaterial({ map: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 })));
+    m.receiveShadow = true; m.frustumCulled = false; m.matrixAutoUpdate = false; m.renderOrder = 1; scene.add(m); R.litter = m; R.litterN = P.length / 18;
+  }
   { // lantern glows and the pools of light beneath them
     const n = W.lamps.length, p = new Float32Array(n * 3), P = [], U = [];
     W.lamps.forEach((l, i) => { p[i * 3] = l[0]; p[i * 3 + 1] = l[2]; p[i * 3 + 2] = l[1]; const x = l[0], z = l[1], r = l[3]; P.push(x - r, .17, z - r, x - r, .17, z + r, x + r, .17, z + r, x - r, .17, z - r, x + r, .17, z + r, x + r, .17, z - r); U.push(0, 0, 0, 1, 1, 1, 0, 0, 1, 1, 1, 0); });
@@ -2582,15 +2676,20 @@ function initRender() {
   }
   { // a lit window throws its light on the wall round it (the shutters, the sill), and from the first floor a little on the street below
     const L = W.litWins, P = [], U = [], C = [];
-    const quad = (x, y, z, ax, ay, az, bx, by, bz, k) => { P.push(x - ax - bx, y - ay - by, z - az - bz, x + ax - bx, y + ay - by, z + az - bz, x + ax + bx, y + ay + by, z + az + bz,
-      x - ax - bx, y - ay - by, z - az - bz, x + ax + bx, y + ay + by, z + az + bz, x - ax + bx, y - ay + by, z - az + bz); U.push(0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1); for (let i = 0; i < 6; i++) C.push(k, k, k); };
+    const quad = (x, y, z, ax, ay, az, bx, by, bz, k, g) => { P.push(x - ax - bx, y - ay - by, z - az - bz, x + ax - bx, y + ay - by, z + az - bz, x + ax + bx, y + ay + by, z + az + bz,
+      x - ax - bx, y - ay - by, z - az - bz, x + ax + bx, y + ay + by, z + az + bz, x - ax + bx, y - ay + by, z - az + bz); U.push(0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1); for (let i = 0; i < 6; i++) C.push(k, k * g, k * g * .45); };
     for (let o = 0; o < L.length; o += 6) {
       const nx = L[o + 3], nz = L[o + 4], x = L[o] + nx * .03, y = L[o + 1], z = L[o + 2] + nz * .03, s = L[o + 5], sm = s < 0 ? .55 : 1;
-      quad(x, y, z, nz * 1.3 * sm, 0, -nx * 1.3 * sm, 0, 1.45 * sm, 0, s < 0 ? .7 : 1);
-      if (s === 0) quad(L[o] + nx * 2.6, .19, L[o + 2] + nz * 2.6, nz * 1.6, 0, -nx * 1.6, nx * 2.2, 0, nz * 2.2, .5);
+      const g = candleHue(L[o], L[o + 1], L[o + 2]);
+      quad(x, y, z, nz * 1.3 * sm, 0, -nx * 1.3 * sm, 0, 1.45 * sm, 0, s < 0 ? .7 : 1, g);
+      if (s === 0) quad(L[o] + nx * 2.6, .19, L[o + 2] + nz * 2.6, nz * 1.6, 0, -nx * 1.6, nx * 2.2, 0, nz * 2.2, .5, g);
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(U), 2)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(C), 3));
-    R.winGlow = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: glowTex, color: 0xffa850, vertexColors: true, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+    const gm = new THREE.MeshBasicMaterial({ map: glowTex, color: 0xffd2a0, vertexColors: true, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+    gm.onBeforeCompile = sh => { fogUniforms(sh); sh.uniforms.uTime = R.windU; sh.uniforms.uLate = R.litU.uLate;      // it flickers and goes out with its window
+      sh.fragmentShader = 'uniform float uTime; uniform float uLate;\n' + CANDLE_GLSL + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+        { float g2r = vColor.g / max(vColor.r, 1e-4); diffuseColor.rgb *= candleFl(g2r, uTime) * candleOn(g2r, uLate); }`); };
+    R.winGlow = new THREE.Mesh(g, gm);
     R.winGlow.frustumCulled = false; R.winGlow.matrixAutoUpdate = false; R.winGlow.visible = false; scene.add(R.winGlow);
   }
 
@@ -2711,7 +2810,8 @@ function setSky(hour, overcast) {
   R.stars.material.opacity = clamp(night * 1.3 - .3, 0, 1) * (1 - oc * .6);
   R.matLit.color.setHex(0x2b2f38).lerp(_cb.setHex(0xffc35a), clamp(night * 1.25, 0, 1)); if (R.wetU) R.wetU.uNight.value = night;
   R.lampGlow.material.opacity = clamp(night * 1.4 - .1, 0, 1); R.lampPool.material.opacity = clamp(night * 1.2 - .15, 0, 1) * .34;
-  R.winGlow.material.opacity = clamp(night * 1.3 - .25, 0, 1) * .3; R.winGlow.visible = R.winGlow.material.opacity > 0;
+  R.winGlow.material.opacity = clamp(night * 1.3 - .25, 0, 1) * .24;
+  { const hh = hour < 12 ? hour + 24 : hour; R.litU.uLate.value = .88 * sstep(21.8, 26, hh); }   // the candles go out: most households are abed by midnight R.winGlow.visible = R.winGlow.material.opacity > 0;
   // clouds: more of the sky as the day turns grey; white and sunlit on top, grey beneath, dim at night
   R.cloudU.cloudP.value.z = lerp(.6, .3, clamp(oc, 0, 1));
   R.skyU.cLit.value.setRGB(1, .985, .96).lerp(R.sun.color, .4).multiplyScalar(1 - oc * .22).lerp(_cn.setRGB(.13, .15, .2), night);
@@ -4237,6 +4337,32 @@ function updRats(dt) {
     }
   }
 }
+/* ---- loose paper: handbills and pamphlets blowing along the street, a few on the first day and more each day after, most
+   of all round the Palais-Royal, where the presses' sheets were sold and read aloud; a running man kicks them up ---- */
+const PAPERS = [], cPaperY = K(0xd6cca8);
+let _papT = 0;
+function updPapers(dt) {
+  _papT -= dt;
+  if (_papT <= 0) {
+    _papT = .7; const pr = districtAt(P.x, P.z) === 'Palais-Royal', want = RT.attic || RT.nave ? 0 : Math.round((1 + G.day * 2 + (pr ? 6 : 0)) * (R.gfx === 'low' ? .5 : 1));
+    if (PAPERS.length < want) { const p = NAV.randomNear(P.x, P.z, 6, 26); if (p) PAPERS.push({ x: p[0], y: 0, z: p[1], vx: 0, vy: 0, vz: 0, yaw: rnd(TAU), pitch: 0, t: rnd(.5, 4), yel: rnd() < .4 }); }
+    else if (PAPERS.length > want) PAPERS.length = want;
+    for (const s of PAPERS) s.gy = groundY(s.x, s.z);
+  }
+  for (let i = PAPERS.length - 1; i >= 0; i--) {
+    const s = PAPERS[i], dp = hyp(s.x - P.x, s.z - P.z);
+    if (dp > 34) { PAPERS.splice(i, 1); continue; }
+    if (dp < 2.6 && P.speed > 5 && s.y < .2) { s.vy = rnd(1.2, 2.2); s.vx += (s.x - P.x) / dp * 1.8; s.vz += (s.z - P.z) / dp * 1.8; }   // kicked up by a runner
+    s.t -= dt;
+    if (s.t <= 0) { s.t = rnd(1.5, 5); if (rnd() < .55) { s.vx += rnd(.5, 1.6); s.vz += rnd(-.5, .8); s.vy = rnd(.3, 1.1); } }   // a gust, from the west
+    s.vy -= 4.5 * dt; const nx = s.x + s.vx * dt, nz = s.z + s.vz * dt;
+    if (NAV.free(nx, nz)) { s.x = nx; s.z = nz; } else { s.vx *= -.3; s.vz *= -.3; }
+    s.y += s.vy * dt;
+    if (s.y <= 0) { s.y = 0; s.vy = 0; const f = Math.pow(.05, dt); s.vx *= f; s.vz *= f; s.pitch *= .8; }
+    else { s.yaw += dt * 3 * Math.sign(s.vx || 1); s.pitch = Math.sin(RT.time * 7 + i) * .7; const f = Math.pow(.55, dt); s.vx *= f; s.vz *= f; }
+  }
+}
+function drawPapers() { for (const s of PAPERS) R.B.w(s.x, s.y + (s.gy || .03) + .01, s.z, s.yaw, s.pitch, .21, .006, .28, s.yel ? cPaperY : cPaper); }
 function drawRats() {
   for (const r of RATS) {
     const c = Math.cos(r.h), s = Math.sin(r.h), y = r.sp ? Math.abs(Math.sin(r.ph)) * .025 : 0, w = r.h + Math.sin(RT.time * 9 + r.x) * .35;
@@ -7850,7 +7976,7 @@ function update(dt) {
     for (const a of AG) { if (a.dead) continue; if (a.kind === 'sol' && a.hostile) { if (a.mount) nw = true; else nf = true; } else if (a.escort || a.lead) nf = true; }
     if (nf) NAV.flood(NAV.field, P.x, P.z, false, 150); if (nw) NAV.flood(NAV.fieldW, P.x, P.z, true, 190);
   }
-  updateAgents(dt); POP.update(dt); updateHeat(dt); updateMission(dt); if (RT.mode !== 'play') return; if (!RT.attic && !RT.nave) { updateStory(dt); updChoices(dt); }   /* news and invitations wait at the foot of the stairs */ crowdSmash(dt); updBarks(dt); updRats(dt); updStreet(dt); updPigeons(dt); updLittle(dt); updTalk(dt); updFish(dt); updBoat(dt); updSavant(dt); updWayfind(dt); updHome(dt); updCite(dt); updatePrompt();
+  updateAgents(dt); POP.update(dt); updateHeat(dt); updateMission(dt); if (RT.mode !== 'play') return; if (!RT.attic && !RT.nave) { updateStory(dt); updChoices(dt); }   /* news and invitations wait at the foot of the stairs */ crowdSmash(dt); updBarks(dt); updRats(dt); updPapers(dt); updStreet(dt); updPigeons(dt); updLittle(dt); updTalk(dt); updFish(dt); updBoat(dt); updSavant(dt); updWayfind(dt); updHome(dt); updCite(dt); updatePrompt();
   updSound(dt); _slow -= dt;
   if (_slow <= 0) {
     _slow = .5; updFixtures(); if (RT.attic) setSky(15.5, .55); else if (RT.nave) naveSky(); else setSky(hour(), DAYS[G.day].oc);
@@ -7887,7 +8013,7 @@ function render(dt) {
     if (a.kind === 'wagon') drawWagon(a); else if (a.kind === 'horse') drawHorse(a); else drawPerson(a);
   }
   if (m !== 'title' && m !== 'debrief') drawPerson(P);
-  drawDynamic(m === 'play' ? dt : 0); if (m !== 'title' && m !== 'debrief') { drawRats(); drawStreet(m === 'play' ? dt : 0); drawPlumes(m === 'play' || m === 'view' ? dt : 0); drawChimneys(m === 'play' || m === 'view' ? dt : 0); drawPigeons(); drawHome(); drawLittle(); drawShows(); drawFish(); drawBoats(); drawSavant(); drawErrands(); drawCite(); drawWayfind(); } FX.update(m === 'play' || m === 'view' || m === 'title' || m === 'debrief' ? dt : 0);
+  drawDynamic(m === 'play' ? dt : 0); if (m !== 'title' && m !== 'debrief') { drawRats(); drawPapers(); drawStreet(m === 'play' ? dt : 0); drawPlumes(m === 'play' || m === 'view' ? dt : 0); drawChimneys(m === 'play' || m === 'view' ? dt : 0); drawPigeons(); drawHome(); drawLittle(); drawShows(); drawFish(); drawBoats(); drawSavant(); drawErrands(); drawCite(); drawWayfind(); } FX.update(m === 'play' || m === 'view' || m === 'title' || m === 'debrief' ? dt : 0);
   R.B.end(); R.Cy.end(); R.Wh.end(); R.D.end(); R.Ring.end(); R.Mk.end(); R.Hd.end(); R.Hs.end(); R.Tp.end();
   if ((R.frameN = (R.frameN || 0) + 1) % 2 === 0 || m !== 'play') R.renderer.shadowMap.needsUpdate = true;
   R.renderer.render(R.scene, cam);
