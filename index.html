@@ -219,7 +219,7 @@ body.fbite #tAct{background:rgba(210,26,48,.97);animation:tpulse .28s infinite a
 
 /* ---------- debrief ---------- */
 #debrief{z-index:35;place-items:start center}
-.dbx{width:min(860px,97vw);padding:24px clamp(16px,4vw,40px) 26px;margin:10px 0 30px;-webkit-user-select:text;user-select:text}
+.dbx{box-sizing:border-box;width:min(860px,calc(100% - 12px));padding:24px clamp(16px,4vw,40px) 26px;margin:10px 0 30px;-webkit-user-select:text;user-select:text}
 .dbx h1{text-align:center;font-size:clamp(26px,5vw,42px)}
 .dbx h2{font-size:21px;margin:22px 0 6px;padding-bottom:4px;border-bottom:2px solid var(--ink)}
 .dbx p,.dbx li{font-family:var(--serif);font-size:16px;line-height:1.5}
@@ -9431,7 +9431,7 @@ function antSunday(j) {
 function antPardon(j) {
   castMeet('antoine'); castMeet('jeanne');
   const end = how => { j.monday = how; castDone('ant-pardon'); };
-  talk([['The sergeant', 'Ferrand. Back to barracks today and the colonel forgets you ever left. A pardon, and the captain’s leave to marry your laundress. Tomorrow it’s a deserter’s rope.'],
+  talk([['The sergeant', 'Ferrand. Back to barracks today and the colonel forgets you ever left. A pardon, and the captain’s leave to marry your laundress. Tomorrow you’re a deserter, and you know what they do to deserters.'],
     ['Jeanne', 'Take it, Antoine. It’s the only road with a priest at the end of it.'],
     ['Antoine', 'And go back to the men who fired into the Faubourg in April? I stood in that line, Jeanne.', [
       { t: 'Urge him back to barracks', sub: 'The pardon, the leave, the marriage: the lawful road.', fn: () => { end('barracks'); j.antoine = 'barracks'; castRel('jeanne', 2, 'barracks'); castRel('antoine', -2, 'barracks'); castLog('jeanne.pardon');
@@ -9465,7 +9465,7 @@ function antA5(j) {
         const path = NAV.path(a.x, a.z, PND.x, PND.z1 + 1.6); a.path = path; a.pi = 0;
         RT.rallyHook = () => {
           if (d2(P.x, P.z, a.x, a.z) > 16 * 16) return false;
-          say(P, pick(['Gardes! You are citizens too!', 'Let him go! He’s one of yours!', 'Will you march a man to the rope for keeping his word?']), 2.2); SFX.murmur();
+          say(P, pick(['Gardes! You are citizens too!', 'Let him go! He’s one of yours!', 'Will you march a man to a court martial for keeping his word?']), 2.2); SFX.murmur();
           const ch = clamp(defectChance() + (castWarm('antoine') ? .15 : 0), .05, .96);
           for (const g of m.g) { if (!antEsc(g)) continue; if (canDefect() && rnd() < ch) defect(g); else { m.hold = 2.6; say(g, pick(['Stand back, citizen!', 'Orders, citizen. Orders.', 'Don’t make me do this.'])); } }
           if (RT.time - m.lastR < 10 && !m.mil) {        // a second call within ten seconds: the militia come down from the Hôtel de Ville
@@ -9995,7 +9995,7 @@ const QUARTER = [
       else if (s.a5 === 'freed') L.push('On Monday you stopped two Gardes marching him back to barracks.');
       else if (s.a5 === 'taken') L.push('On Monday two Gardes marched him back to barracks.');
       else if (s.monday === 'people') L.push('On Monday he turned down the pardon and stayed with his company.');
-      if (s.antoine === 'wounded') L.push('On Tuesday he served Hulin’s guns at the Bastille and was wounded in the arm.' + (a && a.blessing === 'given' ? ' He would not marry them, but the Abbé Vallée blessed them on the straw at the Hôtel-Dieu, and you were there.' : a && a.blessing ? ' That night the Abbé Vallée blessed them, though he would not marry them.' : ''));
+      if (s.antoine === 'wounded') L.push('On Tuesday he served Hulin’s guns at the Bastille and was wounded in the arm.' + (a && a.blessing === 'given' ? ' The Abbé Vallée would not marry them, but he blessed them on the straw at the Hôtel-Dieu, and you were there.' : a && a.blessing ? ' That night the Abbé Vallée blessed them, though he would not marry them.' : ''));
       else if (s.antoine === 'barracks') L.push('He spent the fourteenth confined to barracks.');
       else if (s.antoine === 'safe') L.push('On Tuesday he served Hulin’s guns at the Bastille and came off them black with powder.');
       return L;
