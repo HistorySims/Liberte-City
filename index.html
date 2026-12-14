@@ -3945,9 +3945,9 @@ const LOC = {
 NOGO.push([-334, 184, -295, 248], [-62, -186, -4, -125], [130, -14, 186, 10], [-178, -122, -150, -108]);
 const POI = [];
 function poi(o) { if (o.r === undefined) o.r = 2.8; POI.push(o); return o; }
-function nearestPOI() {
+function nearestPOI() {            // a 'low' spot (a place to sit) gives way to anything else in reach
   let best = null, bd = 1e9, bl = null;
-  for (const p of POI) { const d = d2(p.x, p.z, P.x, P.z); if (d > p.r * p.r || d > bd) continue; const l = p.label(); if (l) { best = p; bd = d; bl = l; } }
+  for (const p of POI) { const d0 = d2(p.x, p.z, P.x, P.z); if (d0 > p.r * p.r) continue; const d = p.low ? d0 + 1e4 : d0; if (d > bd) continue; const l = p.label(); if (l) { best = p; bd = d; bl = l; } }
   if (best) best._l = bl; return best;
 }
 
@@ -4015,7 +4015,30 @@ function tavernMenu(name) {
     buttons: [
       { label: 'Lie low for an hour — 1 sou', off: G.sous < 1 || (hot && seen), fn: () => fadeDo('You nurse one cup of thin red wine for an hour.', () => { addSous(-1, 'other'); passTime(60); clearHeat(); P.hp = Math.min(100, P.hp + 40); G.st.hides++; return () => toast('The street has forgotten you. Heat cleared.', 'good'); }) },
       { label: 'Listen to the talk', fn: () => { passTime(10); talk([['Tavern talk', pick(TAVERN_TALK[G.day])]]); } },
+      { label: 'Sit a while (free)', off: hot && seen, fn: () => setTimeout(() => restCard('a bench at the back of ' + name), 0) },
       { label: 'Leave' }] });
+}
+
+/* ---- resting: waiting for something without standing about in real time ----
+   A doorstep stone, a fountain's rim or a tavern bench. Half an hour, an hour, two, or until the next big thing today.
+   Never with the Watch after you, on a job, carrying something or on horseback; never past half past eleven at night. */
+const REST_UNTIL = () => INVITES.filter(v => v.day === G.day).map(v => [v.from, v.title]).concat(G.day === 4 && !G.flags.bastilleDone ? [[12, 'the march on the Bastille']] : []);
+function canRest() { return !RT.mission && !P.carry && !P.mount && !P.drive && !P.boat && heatStars() === 0 && G.clock < 23 * 60; }
+function restCard(where) {
+  if (!canRest()) { toast(heatStars() ? 'Not with the Watch looking for you.' : 'Not now.', 'bad'); return; }
+  const now = G.clock, last = 23.5 * 60, opts = [];
+  for (const m of [30, 60, 120]) if (now + m <= last) opts.push([m, m < 60 ? 'Half an hour' : m === 60 ? 'An hour' : 'Two hours']);
+  for (const [h, what] of REST_UNTIL()) { const m = Math.round(h * 60 - now); if (m >= 15 && m <= 360) opts.push([m, 'Until ' + hm(h) + ' (' + what + ')']); }
+  const rest = m => fadeDo(pick(['You sit and watch the street go by.', 'You sit, and let your feet stop aching.', 'You sit and listen to the street: carts, bells, somebody arguing about the price of bread.']), () => {
+    passTime(m); P.st = 100; P.hp = Math.min(100, P.hp + m / 3); G.st.rests = (G.st.rests || 0) + 1; return () => toast('It is ' + hm(G.clock / 60) + '.', '');
+  });
+  card({ kick: 'Rest', title: 'Sit on ' + where, html: '<p>It is ' + hm(now / 60) + '. How long will you sit?</p>',
+    buttons: opts.map(o => ({ label: o[1], fn: () => rest(o[0]) })).concat([{ label: 'Get up' }]) });
+}
+function setupRest() {
+  const lab = t => () => P.speed < .5 && canRest() && !RT.attic && !RT.nave ? t : null;     // only once he has stopped: no prompt flicking past every doorstep
+  for (const s of W.seats) poi({ x: s[0], z: s[1], r: 1.5, low: true, label: lab('Sit on the step a while'), use: () => restCard('a doorstep') });
+  for (const f of W.fountains) poi({ x: f[0], z: f[1], r: (f[2] || 1.5) + 1.6, low: true, label: lab('Sit on the fountain’s rim'), use: () => restCard('the rim of the fountain') });
 }
 
 /* ---- people with a fixed place in the day ---- */
@@ -10158,7 +10181,7 @@ function showHowTo() {
   card({ kick: 'How to play', title: 'Bread, Aura and Heat', html:
     '<table><tr><th>Do</th><th>Keyboard</th><th>Touch</th></tr><tr><td>Walk · run</td><td><kbd>W A S D</kbd> or arrows · hold <kbd>Shift</kbd></td><td>Left stick · push it to the edge</td></tr><tr><td>Talk, buy, enter, take a job</td><td><kbd>E</kbd> or <kbd>Enter</kbd></td><td><kbd>ACT</kbd></td></tr><tr><td>Strike, smash, fire</td><td><kbd>Space</kbd></td><td><kbd>STRIKE</kbd></td></tr><tr><td>Rally people to you</td><td><kbd>Q</kbd></td><td><kbd>RALLY</kbd></td></tr><tr><td>Pocket map &amp; ledger</td><td><kbd>M</kbd> or <kbd>Tab</kbd></td><td><kbd>MAP</kbd></td></tr><tr><td>Look around</td><td>Drag with the mouse · wheel zooms</td><td>Drag on the picture</td></tr></table>' +
     '<p><b>Bread.</b> Every day before midnight, bring a four-pound loaf home. Top-left shows your purse, today’s price and how much hunger your household can still bear. Three hungry nights and you are turned out.</p>' +
-    '<p><b>Aura</b> — the gold bar — is how far the street trusts you. It decides how many people fall in behind you when you rally them. It grows when you work beside your neighbours, share bread, carry news and stand up for them. <b>Strike a neighbour and the street warns you once; after that every blow costs Aura, and soon your crowd.</b> Some things in Paris can only be done by a crowd.</p><p><b>No job today?</b> Help neighbours who wave you over, hand out pamphlets for the pamphleteers, or tear down the King\u2019s notices — all of it builds Aura. Crates and barrels can be smashed freely; a horse can be hired for 2 sous.</p><p><b>Getting about.</b> Crossing Paris on foot takes about three quarters of an hour of the day; a horse makes it half that. A job at the bench or on the barges takes the whole day in one go.</p>' +
+    '<p><b>Aura</b> — the gold bar — is how far the street trusts you. It decides how many people fall in behind you when you rally them. It grows when you work beside your neighbours, share bread, carry news and stand up for them. <b>Strike a neighbour and the street warns you once; after that every blow costs Aura, and soon your crowd.</b> Some things in Paris can only be done by a crowd.</p><p><b>No job today?</b> Help neighbours who wave you over, hand out pamphlets for the pamphleteers, or tear down the King\u2019s notices — all of it builds Aura. Crates and barrels can be smashed freely; a horse can be hired for 2 sous.</p><p><b>Getting about.</b> Crossing Paris on foot takes about three quarters of an hour of the day; a horse makes it half that. A job at the bench or on the barges takes the whole day in one go. Early for something? Sit on a doorstep, a fountain’s rim or a tavern bench and rest until it starts.</p>' +
     '<p><b>Heat</b> — the fleurs-de-lis, top-right — is the garrison’s interest in you: first the Watch, then the Gardes Françaises, then the Royal-Allemand cavalry, then the Swiss. Break their line of sight, duck into narrow alleys (horses cannot follow) or lie low in a tavern. A big enough crowd makes soldiers lose heart — and the Gardes Françaises may come over to you if you call on them.</p>' +
     '<p style="font-size:14px;color:var(--soft)">The game saves by itself. Gold markers are work and errands; red markers are the story; blue are bread and taverns.</p>' });
 }
@@ -10303,7 +10326,7 @@ function beginGame(resume) {
   }
 }
 function init() {
-  try { buildWorld(); buildBarricades(); NAV.build(); initRender(); buildMapImage(); setupFixtures(); setupPOIs(); setupStreet(); setupChoices(); setupLife(); setupLittle(); setupShows(); setupFish(); setupBoat(); setupSavant(); setupHome(); setupErrands(); setupCite(); setupCast(); applyGfx(store.get('liberte-city-gfx') || 'auto'); }
+  try { buildWorld(); buildBarricades(); NAV.build(); initRender(); buildMapImage(); setupFixtures(); setupPOIs(); setupStreet(); setupChoices(); setupLife(); setupRest(); setupLittle(); setupShows(); setupFish(); setupBoat(); setupSavant(); setupHome(); setupErrands(); setupCite(); setupCast(); applyGfx(store.get('liberte-city-gfx') || 'auto'); }
   catch (e) { console.error(e); $('loadMsg').textContent = 'Paris could not be built on this device: ' + e.message; return; }
   G = newGame(); RT.props = [];
   CAM.mode = 'orbit'; CAM.otx = 168; CAM.otz = -22; CAM.oty = 9; CAM.oy = 56; CAM.odist = 138; CAM.yaw = 2.3; P.x = 168; P.z = -22;
