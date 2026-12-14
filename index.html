@@ -7018,7 +7018,7 @@ function setupCite() {
   const ap = ndW(ND.hd.door[0] + 1.5, ND.hd.door[1] - 1.6), aH = ndH(-.3, -1);
   const af = fixture(ap[0], ap[1], aH, () => mkNpc(ABBE, ap[0], ap[1], aH, abbeOutfit()), after);
   poi({ x: ap[0], z: ap[1], r: 2.6, mk: 'gig', map: 'The Hôtel-Dieu: the wounded', show: () => sideSt('wounded') === 'open',
-    label: () => !after() || RT.mission ? null : G.done.wounded ? 'Talk to the Abbé Vallée' : 'Help the Abbé with the wounded', use: () => G.done.wounded ? talk([[ABBE, 'Go home to your mother, my son. She will have heard the guns.']]) : woundedMission() });
+    label: () => !after() || RT.mission ? null : G.done.wounded ? 'Talk to the Abbé Vallée' : 'Help the Abbé with the wounded', use: () => G.done.wounded ? abbeHdTalk() : woundedMission() });
   const sp = ndW(ND.hd.door[0] - 1.6, ND.hd.door[1] - 1.2);
   fixture(sp[0], sp[1], ndH(0, -1), () => mkNpc('A sister of the Hôtel-Dieu', sp[0], sp[1], ndH(0, -1), Object.assign(outfit('woman'), { top: K(0x2a2a2e), legs: K(0x2a2a2e), hat: 3, hatC: COLS.white, apron: COLS.white })), after);
   NAVE.well = ndW(1.5, 11.4); NAVE.straw = [];
@@ -7530,7 +7530,8 @@ function epilogue() {
   const there = G.flags.fallen && !G.flags.missedBastille, fed = G.fed;
   kidInit(); card({ kick: 'Wednesday, July 15, 1789', title: 'The Morning After', html:
     (G.kid.wounded ? '<p>Toinot is home, his arm bound to his chest, telling anyone who will listen that he took the Bastille. The Widow Tessier will not look at you.</p>' : '<p>Toinot is already out in the street with a stone from the Bastille in his pocket.</p>') +
-    (there ? '<p>You wake with powder in the creases of your hands.' : '<p>You were not at the Bastille. Most of Paris was not: in a city of six hundred thousand, the roll of “Conquerors of the Bastille” would list fewer than a thousand names. Everyone else was queuing, or hiding, or working — or asleep.') + (fed ? ' There was bread on the table last night.' : ' There was no bread on the table last night.') + '</p>' +
+    (there ? '<p>You wake with powder in the creases of your hands.' : G.flags.missedBastille ? '<p>You were not at the Bastille. You were with ' + castMissedWho() + '. Like most of Paris, you heard it fall: in a city of six hundred thousand, the roll of “Conquerors of the Bastille” would list fewer than a thousand names.' : '<p>You were not at the Bastille. Most of Paris was not: in a city of six hundred thousand, the roll of “Conquerors of the Bastille” would list fewer than a thousand names. Everyone else was queuing, or hiding, or working — or asleep.') + (fed ? ' There was bread on the table last night.' : ' There was no bread on the table last night.') + '</p>' +
+    castEpilogue() +
     '<p>At Versailles, the King’s hunting diary for July 14 holds a single word: <i>Rien</i> — “Nothing.” It was a record of his hunting: no game killed that day. It does not show that he did not care. When the Duke de La Rochefoucauld-Liancourt woke him with the news, Louis is said to have asked, “Is it a revolt?” — “No, Sire. It is a revolution.”</p>' +
     '<ul><li><b>July 15:</b> the King announces that the regiments will leave Paris. The astronomer Bailly becomes mayor; the Marquis de Lafayette takes command of the citizen militia — soon the National Guard.</li><li><b>July 16:</b> Necker is recalled.</li><li><b>July 17:</b> Louis XVI comes to Paris and pins the blue-and-red cockade to his hat. With the white of the Bourbons between them, the colours become the <i>tricolore</i>.</li><li>The Bastille is pulled down, stone by stone.</li></ul>' +
     '<p class="big">And the price of bread?</p><p>On July 14, 1789, the official price of the four-pound loaf in Paris stood at 14½ sous, its highest of the century, and in much of the city there was no bread to be had at that price. (The game’s rising price stands for the shortage.) The city forced the price down within weeks. By autumn the bakers’ shelves were empty again — and on October 5, the market women of Les Halles marched to Versailles to fetch the King.</p>',
@@ -7760,6 +7761,7 @@ function kidBastilleNote() {
   return '<p>Toinot stayed at your back all afternoon, white as chalk and grinning. ' + (G.kid.k ? 'He has been at your side more than once this week. Today his luck held.' : 'You kept him out of the worst of this week — and today his luck held.') + '</p>';
 }
 function forcedBastille() {
+  if (G.flags.missedBastille) return;          // he chose to stay with a neighbour; the Bastille falls without him
   travel('<b>The Faubourg marches</b>You cannot stay away. The whole street is going — the bakers’ boys, the Widow Tessier’s neighbours, men you have known all your life — and the crowd carries you down the rue Saint-Antoine.', LOC.bastPlace[0], 27, Math.PI, 15, () => { if (RT.invCrowd) { RT.invCrowd.forEach(a => { a.dead = true; }); RT.invCrowd = null; } });
 }
 
@@ -8558,6 +8560,7 @@ CAST.catherine = {
 };
 function catTalk(s, d) {
   const h = hour(), w = s.water[d];
+  if (s.end === 'hotelDieu') return CAST.abbe && castS('abbe').catherine === 'bed' ? 'A bed to myself, and a window. Don’t tell the stair, they’ll all want one.' : 'Straw, and soldiers. At my age.';
   if (s.end) return s.end === 'home-you' ? 'Sit a minute. The guns have stopped, at least.' : 'They got me up the stairs between them. I’m a sack of old bones.';
   if (d === 0) {
     if (s.herring === 'carrying') return 'Have you got my herring? Angélique has the fattest in the barrel, always.';
@@ -9046,6 +9049,7 @@ CAST_TIMED.push(
   { id: 'ang-soup', who: 'angel', day: 4, at: 19, fn: s => {
     // Lucie, who spent the day at the Bastille, tells her, if they know each other (the Friday herring, or the ribbon credit)
     if (!s.heardWounded && CAST.lucie && castS('lucie').where[4] === 'bast' && (castS('lucie').loanFrom === 'angel' || (CAST.catherine && castS('catherine').herring !== 'sold'))) s.heardWounded = 1;
+    if (CAST.abbe && (castS('abbe').sermon || castS('abbe').standing >= 2)) s.metAbbe = 1;    // the market women heard him preach on Sunday
     s.soup = s.metAbbe || s.heardWounded ? 'hd' : 'salted'; if (s.soup === 'hd') castRumor('ang-soup', 'Île de la Cité'); } }
 );
 
@@ -9209,6 +9213,7 @@ CAST.jeanne = {
     if (d === 1 && s.placet === 'jb') return ['Lucie', 'Jeanne says you wrote her placet in a hand like a notary’s. Much good it did her.', 2];
     if (d === 2 && s.freedBy === 'jb') return ['Marguerite', 'They say two Gardes were broken out of the Abbaye yesterday. Don’t tell me anything.', 2];
     if (d === 3 && s.sunNight === 'went') return ['Lucie', 'Jeanne’s Antoine was on the boulevard last night, firing on the Germans. She hasn’t slept.', 2];
+    if (d === 3 && s.letter === 'lucie') return ['Lucie', 'I read Jeanne her letter from Picardy yesterday. All of it. She didn’t say anything for a long time.', 1];
     return null;
   },
   night: (s, d) => {
@@ -9237,7 +9242,7 @@ CAST.antoine = {
   slots: [
     { at: JEA.hdA, h: JEA.hdA[2], when: (s, d, h) => d === 4 && castS('jeanne').antoine === 'wounded' && h >= 19 && h < 22.5, extra: { fall: .86, noFace: true } },
     // slot 1 stands in for one of the two Garde fixtures at the Grève (jeaAntGreve depends on the index)
-    { at: JEA.greveA, h: JEA.greveA[2], when: (s, d, h) => { const j = castS('jeanne'); return (d === 3 && j.antoine === 'withCompany' && h >= 7 && h < 15) || (d === 4 && j.antoine === 'safe' && h >= 19 && h < 22.5); }, extra: { name: 'Garde Antoine' } },
+    { at: JEA.greveA, h: JEA.greveA[2], when: (s, d, h) => { const j = castS('jeanne'); return (d === 3 && j.antoine === 'withCompany' && h >= 7 && h < 13.5) || (d === 4 && j.antoine === 'safe' && h >= 19 && h < 22.5); }, extra: { name: 'Garde Antoine' } },
     { at: JEA.antCab, h: JEA.antCab[2], when: (s, d, h) => { const j = castS('jeanne'); return d === 2 && j.antoine === 'hidden' && j.hide === 'cab' && h >= 17 && h < 21; } }
   ],
   // the new militiamen he is drilling: shopmen and clerks with a cockade
@@ -9265,6 +9270,7 @@ function jeaTalk(s, d) {
   else if (jeaPeople(s)) t = 'I’m not going any nearer. I can hear them from here.';
   else t = 'He’s locked in, and I’m glad, and I’m ashamed of being glad.';
   L.push(['Jeanne', t]);
+  const lt = jeaLucieLetter(s, d); if (lt) L.push(['Jeanne', lt]);
   // Sunday before eleven, on the boat: he can wait with them for whatever comes
   if (d === 2 && s.antoine === 'hidden' && s.hide === 'boat' && h < 11 && !castInit().done['jea-a2'])
     L[0] = L[0].concat([[{ t: 'Wait with them', sub: 'Sit on the quay until something happens.', fn: () => fadeDo('You sit on the quay steps and watch the river. The pile of wet sheets on Jeanne’s boat does not move. Nor does Jeanne, much.', () => { passTime(Math.max(1, Math.round((11 - hour()) * 60))); s.waited = 1; }) }, { t: 'Not now' }]]);
@@ -9272,6 +9278,7 @@ function jeaTalk(s, d) {
 }
 function antTalk(d) {
   const j = castS('jeanne'), h = hour();
+  if (castSlotAt('antoine') === 3) return antHalleTalk();
   if (d === 2) return [['Antoine', 'Margot’s wine is the best thing that has happened to me in a fortnight.']];
   if (d === 3) return [['Antoine', 'We’re to teach these clerks to hold a musket by noon. God help the King if they learn.']];
   if (d === 4 && j.antoine === 'wounded') return [['Antoine', 'A splinter off the gate. Don’t tell her it hurts.']];
@@ -9588,7 +9595,7 @@ CAST.abbe = {
     if (d === 0) return s.fau ? 'You lay awake thinking about the Abbé’s two graves at Sainte-Marguerite.' : null;
     if (d === 2) return s.sermon ? 'The Abbé Vallée preached at a side altar to a crowd off the parvis. The canons shut the choir doors.' : null;
     if (d === 3) return s.father === 'shielded' ? 'Somewhere in the Cité an old Lazarist father is sleeping in the Abbé Vallée’s bed.' : s.silent ? 'The Abbé Vallée said nothing all evening.' : s.stance === 'shaken' ? 'The Abbé Vallée came back from Saint-Lazare with a torn sleeve.' : null;
-    if (d === 4) return s.catherine === 'bed' ? 'The Abbé Vallée found Mère Catherine a bed of her own at the Hôtel-Dieu.' : null;
+    if (d === 4) return s.catherine === 'bed' ? 'The Abbé Vallée found Mère Catherine a bed of her own at the Hôtel-Dieu.' : s.blessing ? 'They say the Abbé Vallée blessed a laundress and a wounded Garde on the straw. Not a wedding, he says.' : null;
     return null;
   },
   overnight: (s, d) => { if (d === 4) castInit().out.abbe = s.stance || 'steady'; },
@@ -9607,7 +9614,7 @@ CAST_TIMED.push(
   // Tuesday evening at the Hôtel-Dieu
   { id: 'abbe-hd', who: 'abbe', day: 4, at: 19, fn: s => {
     const c = CAST.catherine && castS('catherine');
-    if (c && c.end === 'hotelDieu') s.catherine = 'bed'; else if (c && c.end) s.catherine = 'dawn';
+    if (c && c.end && c.end !== 'hotelDieu') s.catherine = 'dawn';     // at the Hôtel-Dieu he finds her a bed (crossing 7)
     castRumor('abbe-hd', 'Île de la Cité'); } }
 );
 
@@ -9774,6 +9781,274 @@ Object.assign(CAST_RUMORS, {
   'abbe-joiner': { l: ['The Moreau joiner stood over a Lazarist in the courtyard.', 'Priests’ man, then.'], about: 'player', tone: 'bad' },
   'abbe-hd': { l: ['The poor chaplain from Notre-Dame is at the Hôtel-Dieu with his sleeves rolled up.'], about: 'abbe' }
 });
+
+/* ============ WHERE THE FIVE LIVES CROSS ============
+   Each crossing fires once. Most of them live with the character they belong to (the herring, the shirts, the ribbon,
+   the pawn ticket); the ones gathered here need two stories at once. Tuesday's three all end at the Hôtel-Dieu door,
+   where the Abbé Vallée's evening is the place the week's threads come together. */
+
+/* ---- 3 · Saturday: the letter nobody read to her, Lucie reads on Sunday, every line ---- */
+function jeaLucieLetter(s, d) {
+  if (s.letter !== 'lucie') return null;
+  if (d === 3) return 'Lucie read me his father’s letter. Every line. Home to Picardy when his time is served, and me with him, I suppose. Well. Picardy has rivers.';
+  return null;
+}
+
+/* ---- 6 · Monday: a Garde marches the Saint-Lazare grain into her market ---- */
+// a place beside Angélique's stall, out of her way, facing it
+function antHalleAt() {
+  if (JEA.halle) return JEA.halle;
+  const q = ANG.q || [-35, -3];
+  for (let k = 0; k < 16; k++) {
+    const an = ANG.h + Math.PI / 2 + k * Math.PI / 8, x = q[0] + Math.sin(an) * 3.2, z = q[1] + Math.cos(an) * 3.2;
+    if (NAV.free(x, z)) return (JEA.halle = [x, z, Math.atan2(q[0] - x, q[1] - z)]);
+  }
+  return (JEA.halle = [q[0] + 3, q[1], -Math.PI / 2]);
+}
+const antAtHalle = (d, h) => d === 3 && h >= 13.5 && h < 15 && jeaOn() && castS('jeanne').antoine === 'withCompany';
+// slot 3 of Antoine's (the Grève slot gives way to it at half past one)
+CAST.antoine.slots.push({ at: () => antHalleAt(), h: () => antHalleAt()[2], when: (s, d, h) => antAtHalle(d, h), extra: { name: 'Garde Antoine' } });
+CAST_TIMED.push({ id: 'ant-grain', who: 'antoine', day: 3, at: 13.5, when: () => jeaOn() && castS('jeanne').antoine === 'withCompany', fn: () => { castLog('antoine.grain'); castRumor('ant-grain', 'Les Halles'); } });
+function antHalleTalk() {
+  const L = [['Antoine', 'Fifty-two carts out of Saint-Lazare, and I walked beside the last of them all the way here. Nobody so much as reached for a sack.']];
+  if (angOn() && castSlotAt('angel') === 2) L.push(['Mère Angélique', 'A Garde with manners. He gets a herring. Don’t tell the others, or I’ll have the whole regiment at my stall.']);
+  return L;
+}
+
+/* ---- 7 · Tuesday evening: Catherine on the straw, and the Abbé finds her a bed ---- */
+const catHd = () => G.day === 4 && hour() >= 19 && hour() < 21 && !!CAST.abbe && castS('abbe').catherine !== 'bed';
+CAST.catherine.slots.push({ at: () => ndW(-15.6, 3.6), h: .3, when: s => s.end === 'hotelDieu' && catHd(), extra: { fall: .86, noFace: true } });
+function catBed(s) {
+  talk([['Mère Catherine', 'Jean-Baptiste? The militia carried me here on a door, like a side of bacon. And now look. Straw, and soldiers.'],
+    ['Mère Catherine', 'The sisters have no bed for an old woman with nothing worse than her legs. I don’t blame them. Look at these boys.', [
+      { t: 'Fetch the Abbé Vallée', sub: 'He is at the door. He buried her husband.', fn: () => catBedAbbe(s) },
+      { t: 'Not now', fn: () => { RT.castPlaying = null; talk([['Mère Catherine', 'Go on, then. I’m not going anywhere.']]); } }]]]);
+}
+function catBedAbbe(s) {
+  castDone('cat-bed'); castMeet('abbe');
+  talk([[ABBE, 'Catherine Bourdon, on the straw? I buried your husband, and I will not leave his widow on the floor. Sister! The bed by the window. Yes, that one.']], () =>
+    fadeDo('You and the Abbé carry Mère Catherine in on her door, past beds with three and four men to a mattress, to a narrow bed by a window that is hers alone.', () => {
+      passTime(15); castS('abbe').catherine = 'bed'; castLog('abbe.bed');
+      castRel('catherine', 2, 'bed'); castRel('abbe', 1, 'bed'); deed('Helped the Abbé Vallée find Mère Catherine a bed at the Hôtel-Dieu');
+      talk([['Mère Catherine', 'A bed to myself. Seventy years, and I get one in the Hôtel-Dieu.'], [ABBE, 'Sleep, Catherine. I will look in after the Office.']]);
+    }));
+}
+
+/* ---- 8 · Tuesday evening: Angélique's fish soup for the wounded ---- */
+function angSoupHd(s) {
+  talk([['Mère Angélique', 'Fish soup for the conquerors. The bread they’ll have to find themselves.'],
+    ['Mère Angélique', 'Here, take the other handle. That priest at the door has more mouths than spoons.', [
+      { t: 'Carry the pot to the Abbé', fn: () => angSoupCarry(s) },
+      { t: 'Not now', fn: () => { RT.castPlaying = null; talk([['Mère Angélique', 'Then out of the way. Hot pot!']]); } }]]]);
+}
+function angSoupCarry(s) {
+  castDone('ang-hd'); castMeet('abbe');
+  fadeDo('You and Mère Angélique carry the soup pot across the parvis between you. The Abbé Vallée ladles it out into bowls, cups, and one man’s hat.', () => {
+    passTime(20); s.soupJb = 1; castRel('angel', 1, 'soup'); castRel('abbe', 1, 'soup'); deed('Carried Mère Angélique’s fish soup to the wounded');
+    talk([[ABBE, 'Loaves and fishes, Madame. Well. Fishes.'], ['Mère Angélique', 'Loaves are your business, Father. Ask your canons.']]);
+  });
+}
+
+/* ---- 9 · Tuesday evening: Jeanne asks the Abbé to marry them; he gives a blessing ---- */
+function jeaBless(s) {
+  talk([['Jeanne', 'The surgeon says he’ll keep the arm. He says he’ll keep the arm, Jean-Baptiste.'],
+    ['Jeanne', 'I’m going to ask the priest at the door to marry us. Tonight, before anyone can tear anything else up. Come with me. He knows you.', [
+      { t: 'Go with her to the Abbé', fn: () => jeaBlessAsk(s) },
+      { t: 'Not now', fn: () => { RT.castPlaying = null; talk([['Jeanne', 'Then I’ll ask him myself.']]); } }]]]);
+}
+const BLESS_PRESS = [
+  { t: '“His father has written. He says yes.”', l: [[ABBE, 'If his captain allows. I know that kind of letter. Has his captain allowed?'], ['Jeanne', 'His captain wouldn’t sign a laundry bill for a deserter.']] },
+  { t: '“Who would ever know, Father?”', l: [[ABBE, 'I would. And the day someone tore it up, she would have nothing. I will not give her a paper anyone can tear.']] },
+  { t: '“Paris changed the rules today.”', l: [[ABBE, 'Then let them be changed properly, and I will read your banns myself. Not tonight.']] }
+];
+function jeaBlessAsk(s) {
+  castDone('jea-bless'); castMeet('abbe');
+  const a = castS('abbe'), used = [];
+  const ask = pre => {
+    const ch = BLESS_PRESS.map((p, i) => used.includes(i) ? null : { t: 'Press him: ' + p.t, fn: () => { used.push(i); a.pressed = (a.pressed || 0) + 1; ask(p.l); } }).filter(Boolean);
+    ch.push({ t: 'Let him bless them', fn: () => jeaBlessGiven(s, a) });
+    const L = (pre || []).slice(), last = L.length - 1;
+    L[last] = L[last].slice(0, 2).concat([ch]);
+    talk(L);
+  };
+  ask([['Jeanne', 'Father. Marry us. Here, tonight.'],
+    [ABBE, 'Banns three Sundays, the curé of your own parish, his father’s word, his captain’s leave. I cannot make a marriage out of a hurry, my child. But I can bless you both, and I will.']]);
+}
+function jeaBlessGiven(s, a) {
+  fadeDo('Jeanne kneels in the straw beside Antoine. The Abbé Vallée lays a hand on each of their heads and blesses them, in Latin and then in French, while a sister holds the lamp.', () => {
+    passTime(10); a.blessing = 'given'; castLog('abbe.blessed');
+    castRel('jeanne', 2, 'bless'); castRel('abbe', 1, 'bless'); deed('Stood by Jeanne and Antoine while the Abbé blessed them at the Hôtel-Dieu');
+    talk([[ABBE, 'He is a better man than he thinks, your Antoine. Make him believe it.'], ['Antoine', 'Banns three Sundays. I can wait three Sundays.'], ['Jeanne', 'You’ll wait as long as I say.']]);
+  });
+}
+
+CAST_BEATS.push(
+  { id: 'cat-bed', who: 'catherine', day: 4, from: 19, to: 21, ready: s => s.end === 'hotelDieu' && castS('abbe').catherine !== 'bed',
+    label: () => 'Talk to Mère Catherine', play: s => catBed(s),
+    offstage: s => { if (s.end === 'hotelDieu') { castS('abbe').catherine = 'bed'; castLog('abbe.bed'); } } },
+  { id: 'ang-hd', who: 'angel', day: 4, from: 19, to: 21.5, ready: s => s.soup === 'hd', label: () => 'Talk to Mère Angélique', play: s => angSoupHd(s), offstage: () => {} },
+  { id: 'jea-bless', who: 'jeanne', day: 4, from: 19, to: 22, ready: s => s.antoine === 'wounded', label: () => 'Talk to Jeanne', play: s => jeaBless(s),
+    offstage: s => { const a = castS('abbe'); if (s.antoine === 'wounded' && !a.blessing) { a.blessing = 'unseen'; castLog('abbe.blessed'); } } }
+);
+
+/* ---- the Abbé at the Hôtel-Dieu door, once the wounded are seen to ---- */
+function abbeHdTalk() {
+  const a = castS('abbe'), c = CAST.catherine && castS('catherine'), L = [];
+  if (a.catherine === 'bed' && c && c.end === 'hotelDieu') L.push([ABBE, 'Mère Catherine has a bed by the window. She is complaining about the sisters, which is a good sign.']);
+  else if (a.catherine === 'dawn' && castMet('catherine')) L.push([ABBE, 'They tell me Catherine Bourdon fell at the fountain. I will go to her at first light.']);
+  if (a.blessing === 'given') L.push([ABBE, 'It is not a marriage. But it is not nothing, either.']);
+  if (CAST.angel && castS('angel').soup === 'hd' && castMet('angel')) L.push([ABBE, 'Your fishwife has fed half the ward, and taught the sisters how to salt cod.']);
+  L.push([ABBE, 'Go home to your mother, my son. She will have heard the guns.']);
+  if (L.length > 1) castMeet('abbe');            // a crossing he speaks of is a meeting; the story's own talk is not
+  talk(L);
+}
+
+/* ---- rumors ---- */
+Object.assign(CAST_RUMORS, {
+  'ant-grain': { l: ['A Garde walked the Saint-Lazare carts into the Halle with a blue and red cockade in his hat.', 'And Angélique gave him a herring. A Garde!'], about: 'antoine' }
+});
+
+/* ============ PEOPLE OF YOUR QUARTER · the week told back ============
+   The debrief is where hidden standing becomes visible, as a story told back by a neighbour, never as a score. Only the
+   people he met appear: for each, what happened to them, how things stand with Jean-Baptiste, and what was real. */
+// rel → one of five phrasings: warm, fond, as before, cool, cold
+const relBand = r => r >= 3 ? 0 : r >= 1 ? 1 : r === 0 ? 2 : r >= -2 ? 3 : 4;
+const QUARTER = [
+  { id: 'catherine', ids: ['catherine'], name: 'Mère Catherine',
+    rel: ['She calls you Marguerite’s good son to anyone on the stair who will listen.', 'She still tells you to mind the third stair.', 'She nods to you on the stair, as she always has.', 'She has stopped calling you over when you pass.', 'She will not look at you on the stair.'],
+    real: 'Most of Paris was not at the Bastille. The old and the sick depended on neighbours, the parish and the Hôtel-Dieu, three and four to a bed.',
+    story: s => {
+      const L = [], b = s.buckles, a = CAST.abbe && castS('abbe');
+      if (s.herring === 'delivered') L.push('On Friday you carried her herring from the Halle, and for once she ate the best one.');
+      else if (s.herring === 'sold') L.push('On Friday her herring never reached her: you sold it for two sous on the way.');
+      else if (s.herring === 'kept') L.push('On Friday Angélique gave you her herring to carry, and it never came up the stair.');
+      if (b && b.by === 'jb') L.push(b.skim ? 'You pawned her husband’s buckles and kept four sous back' + (b.read ? '. On Monday night Lucie read her the ticket.' : '. Nobody has read her the ticket yet.') : 'You pawned her husband’s buckles and brought back all twenty-four sous, and the ticket.');
+      else if (b && b.st === 'lucie') L.push('Lucie took her husband’s buckles to the Mont-de-Piété on Sunday morning.');
+      if (s.wood === 'bought' || s.wood === 'stolen' || s.wood === 'stolenSeen') L.push('On Saturday night she had a fire and hot soup' + (s.wood === 'bought' ? ', on your four sous.' : ', from logs you took off a wood merchant’s quay.'));
+      if (s.end === 'home-you') L.push('On Tuesday she fell at the fountain, and you stayed with her.');
+      else if (s.end === 'home-lucie') L.push('On Tuesday she fell at the fountain. Lucie found her and got her up the stairs.');
+      else if (s.end === 'home-widow') L.push('On Tuesday she fell at the fountain. The Widow Tessier found her at six.');
+      else if (s.end === 'hotelDieu') L.push('On Tuesday she fell at the fountain, and the militia carried her to the Hôtel-Dieu on a door.' + (a && a.catherine === 'bed' ? ' The Abbé Vallée found her a bed of her own.' : ''));
+      else if (s.water && s.water[4] === 'jb') L.push('On Tuesday you brought her water before you went.');
+      return L;
+    },
+    line: s => s.end === 'hotelDieu' ? 'Fell at the fountain on Tuesday; the militia carried her to the Hôtel-Dieu' + (castS('abbe').catherine === 'bed' ? ', where the Abbé found her a bed.' : '.')
+      : s.end ? 'Fell at the fountain on Tuesday; ' + ({ 'home-you': 'I stayed with her', 'home-lucie': 'Lucie found her', 'home-widow': 'the Widow Tessier found her' })[s.end] + ', and she is home in bed.'
+      : 'Came through the week on her own stair.',
+    epi: s => s.end === 'hotelDieu' ? (castS('abbe').catherine === 'bed' ? 'Mère Catherine is in a bed of her own at the Hôtel-Dieu, complaining about the sisters.' : 'Mère Catherine is at the Hôtel-Dieu, three to a bed.')
+      : s.end ? 'Mère Catherine is home and cannot get out of bed. ' + (castMet('lucie') ? 'Lucie' : 'The Widow Tessier') + ' sits with her in the mornings now.'
+      : 'Mère Catherine is on her stair, asking everyone who passes what the Bastille looked like.' },
+  { id: 'angel', ids: ['angel'], name: 'Mère Angélique',
+    rel: ['She calls you her joiner, and nobody at the Halle argues.', 'She keeps the fatter fish back for you.', 'She would know your face at the stall, and not much more.', 'She serves you last, and counts your change twice.', 'At the Halle she tells the other women what you did.'],
+    real: 'The dames de la Halle enforced “just prices” and had a public voice; in October they led the march to Versailles.',
+    story: s => {
+      const L = [];
+      if (s.loan === 'repaid') L.push('She lent you four sous on Friday, and you paid her back.');
+      else if (s.loan === 'out' || s.loan === 'unpaid') L.push('She lent you four sous on Friday. You never paid her back, and she has not forgotten.');
+      if (s.wagon === 'stopped') L.push('You helped her stop a hoarder’s wagon of flour, and it was sold at the proper price.');
+      else if (s.wagon === 'escaped') L.push('The hoarder’s wagon she shouted at got away through the barrière.');
+      if (s.stall === 'held') L.push('On Monday she held her price at the Halle, and the apprentices went away.');
+      else if (s.stall === 'yielded') L.push('On Monday the apprentices taxed her fish like a baker’s bread, and she paid the difference out of her own apron.');
+      else if (s.stall === 'shared') L.push('On Monday you brokered a price at her stall, and both sides kept faith with you.');
+      if (s.soup === 'hd') L.push('On Tuesday evening she made fish soup for the wounded at the Hôtel-Dieu' + (s.soupJb ? ', and you carried the pot.' : '.'));
+      else if (s.soup) L.push('On Tuesday she salted what fish she could and gave the rest away at the Halle.');
+      return L;
+    },
+    line: s => ({ held: 'Held her price at the Halle on Monday.', yielded: 'Was made to sell at the “people’s price” on Monday.', shared: 'Settled on a price with the apprentices on Monday.' })[s.stall] || 'Kept her stall at the Halle.',
+    epi: () => 'Mère Angélique is back at her stall. In October the women of the Halle walked to Versailles and brought the King back to Paris.' },
+  { id: 'lucie', ids: ['lucie'], name: 'Lucie',
+    rel: ['She tells Maman you are the only one in the house with any sense.', 'She still argues with you, which in Lucie is a kind of trust.', 'She talks to you about as much as a sister does.', 'She has stopped telling you her plans.', 'She will not speak to you at supper.'],
+    real: 'Working women petitioned the King in January 1789 for schooling and to keep men out of the needle trades. The cockade went from green to blue and red in a day.',
+    story: s => {
+      const L = [], out = castInit().out.lucie;
+      if (s.kept) L.push('You kept the four sous Jeanne paid for her shirts.');
+      if (s.pr === 1) L.push('On Saturday you took her to hear the news read at the Palais-Royal.');
+      if (s.loanFrom === 'jb') L.push('On Sunday you lent her ' + s.loanAmt + ' sous for ribbon' + (s.repaid ? ', and on Tuesday night she paid you back ' + s.repaid + '.' : '.'));
+      else if (s.loanFrom === 'angel') L.push('On Sunday she bought her ribbon on credit from Mère Angélique.');
+      else if (s.capital) L.push('On Sunday she bought ribbon with her own two sous.');
+      if (s.a4 === 'saved') L.push('When a pickpocket took her basket at the Palais-Royal, you ran him down.');
+      else if (s.a4 === 'lost') L.push('A pickpocket took her basket of cockades at the Palais-Royal.');
+      if (s.where[3] === 'greve') L.push('On Monday she sold blue and red cockades at the Grève' + (s.price === 4 ? ', at four sous, and the market called her a little Raffin.' : s.price === 2 ? ', at two sous, and women crowded round her.' : '.'));
+      else if (s.where[3] === 'home') L.push('On Monday nobody would wear green, and she mended shirts at home.');
+      if (s.where[4] === 'bast') L.push('On Tuesday she sold cockades to the crowd at the Bastille.');
+      else if (s.where[4] === 'home') L.push('On Tuesday she stayed in the Faubourg' + (s.stayAsk ? ', as you asked.' : '.'));
+      if (out) L.push(out === 'prospered' ? 'She ended the week with more than she started.' : out === 'lost' ? 'She ended the week poorer than she began.' : 'She ended the week about where she started.');
+      return L;
+    },
+    line: s => { const o = castInit().out.lucie; if (s.where[3] !== 'greve' && s.where[4] !== 'bast') return s.capital ? 'Bought green ribbon on Sunday that nobody would wear by Monday.' : 'Had no sewing work all week.'; return 'Sold cockades' + (s.price ? ' at ' + s.price + ' sous' : '') + (o === 'prospered' ? ' and made a profit.' : o === 'lost' ? ' and lost money.' : o ? ' and broke even.' : '.'); },
+    epi: () => 'On the 17th Lucie sat up late sewing white in between the blue and the red.' },
+  { id: 'jeanne', ids: ['jeanne', 'antoine'], name: 'Jeanne and Antoine',
+    rel: n => [n + ' says she will want you at the wedding, whenever there is one.', n + ' waves her washing at you from the boat.', n + ' knows your name, and not much else.', n + ' turns back to her washing when you pass.', n + ' will not have your name said on her boat.'],
+    relA: ['Antoine says Moreau can drink at the Gardes’ table any day he likes.', 'Antoine nods to you as one of his own.', 'Antoine knows your face.', 'Antoine looks through you.', 'Antoine has nothing to say to you.'],
+    real: 'Soldiers needed their officers’ leave to marry. The Gardes Françaises went over to the people, and on 21 July the King let them join the Paris guard.',
+    story: s => {
+      const L = [], a = CAST.abbe && castS('abbe');
+      if (s.placet === 'jb') L.push('On Friday you wrote Jeanne’s placet to the colonel. The sentry tore it up.');
+      if (s.letter === 'read') L.push('You read her Antoine’s father’s letter, every line.');
+      else if (s.letter === 'softened') L.push('You read her Antoine’s father’s letter, but left out the line about Picardy. She has never heard it.');
+      else if (s.letter === 'lucie' && castMet('jeanne')) L.push('Lucie read her Antoine’s father’s letter on Sunday, every line.');
+      if (s.freedBy === 'jb') L.push('You broke Antoine out of the Abbaye.');
+      else if (s.freedBy === 'comrades') L.push('His comrades brought Antoine out of the Abbaye when the company went over on Monday.');
+      if (s.a2 === 'led') L.push('On Sunday you led him off the laundry boat under the searchers’ noses.');
+      else if (s.a2 === 'seen') L.push('On Sunday the searchers saw him, and he ran for the Pont Royal.');
+      if (s.monday === 'barracks') L.push('On Monday he took the pardon and went back to barracks.');
+      else if (s.a5 === 'freed') L.push('On Monday you stopped two Gardes marching him back to barracks.');
+      else if (s.a5 === 'taken') L.push('On Monday two Gardes marched him back to barracks.');
+      else if (s.monday === 'people') L.push('On Monday he turned down the pardon and stayed with his company.');
+      if (s.antoine === 'wounded') L.push('On Tuesday he served Hulin’s guns at the Bastille and was wounded in the arm.' + (a && a.blessing === 'given' ? ' He would not marry them, but the Abbé Vallée blessed them on the straw at the Hôtel-Dieu, and you were there.' : a && a.blessing ? ' That night the Abbé Vallée blessed them, though he would not marry them.' : ''));
+      else if (s.antoine === 'barracks') L.push('He spent the fourteenth confined to barracks.');
+      else if (s.antoine === 'safe') L.push('On Tuesday he served Hulin’s guns at the Bastille and came off them black with powder.');
+      return L;
+    },
+    line: s => s.antoine === 'barracks' ? 'Antoine spent the 14th confined to barracks.' : s.antoine === 'wounded' ? 'Antoine was wounded at the Bastille; the Abbé blessed him and Jeanne but would not marry them.' : s.antoine === 'safe' ? 'Antoine served the guns at the Bastille and came through.' : 'Antoine was still with his company when my week ended.',
+    epi: s => s.antoine === 'barracks' ? 'Antoine spent the fourteenth confined to barracks. On the 15th his officers resigned. The pardon he waited for had no one left to sign it.'
+      : 'On 21 July the King let the Gardes Françaises join the Paris guard. Antoine’s company became paid guardsmen. Jeanne keeps his father’s letter in her apron, waiting for a new captain to sign.' },
+  { id: 'abbe', ids: ['abbe'], name: 'The Abbé Vallée',
+    rel: ['He keeps a chair for you in the nave.', 'He asks after your mother whenever he sees you.', 'He knows your face, and your father’s.', 'He is polite to you, and no more.', 'He blesses you when you pass, and does not stop.'],
+    real: 'Saint-Lazare’s grain went to the market and its prisoners were freed. Many poor priests backed the Third Estate; the oath of 1790 would divide them.',
+    story: s => {
+      const L = [];
+      if (s.fau) L.push('In the nave he told you about Réveillon, and the two boys he buried.');
+      if (G.flags.almsKept) L.push('You kept back a loaf of his poor-box bread.');
+      if (s.sermon) L.push('On Sunday you heard him preach that liberty is not a sin.');
+      if (s.lazare === 'stayed') L.push('You asked him not to go to Saint-Lazare, and he stayed in the Cité.');
+      else if (s.father === 'shielded') L.push('At Saint-Lazare you stood between an old Lazarist father and the crowd, and got him out through the garden gate.');
+      else if (s.lazare === 'wentWithYou') L.push('At Saint-Lazare you let the crowd have an old Lazarist father. They shoved him down; he got up and walked away.' + (s.silent ? ' The Abbé said nothing all evening.' : ''));
+      else if (s.lazare === 'went') L.push('He went to Saint-Lazare without you, and came back jeered at, with a torn sleeve.');
+      if (s.catherine === 'bed' && castMet('catherine')) L.push('On Tuesday evening he found Mère Catherine a bed of her own at the Hôtel-Dieu.');
+      if (s.blessing && (castMet('jeanne') || castMet('antoine'))) L.push('He would not marry Jeanne and Antoine without banns, but he blessed them.');
+      return L;
+    },
+    line: s => s.father === 'shielded' ? 'Kept an old priest from the crowd at Saint-Lazare, with my help.' : s.lazare === 'wentWithYou' ? 'Saw an old priest roughed up at Saint-Lazare.' : s.lazare === 'went' ? 'Was jeered at Saint-Lazare.' : 'Stayed in the Cité, and tended the wounded on the 14th.',
+    epi: () => 'On the 15th the Abbé Vallée sang the Te Deum at a side altar while the city’s new leaders filled the choir. In 1791 he would be asked to swear an oath to a new constitution for the Church. The game does not say what he did.' }
+];
+// the people he met, in the table's order, with everything the debrief says about each
+function castQuarter() {
+  const C = G && G.cast; if (!C || !C.met) return [];
+  return QUARTER.filter(q => q.ids.some(id => C.met[id] !== undefined)).map(q => {
+    const s = C.st[q.id] || {}, who = q.ids.find(id => C.met[id] !== undefined);
+    let rl;
+    if (q.id === 'jeanne') rl = C.met.jeanne !== undefined ? q.rel('Jeanne')[relBand(C.rel.jeanne || 0)] : q.relA[relBand(C.rel.antoine || 0)];
+    else rl = q.rel[relBand(C.rel[q.id] || 0)];
+    let st = []; try { st = q.story(s); } catch (e) { console.error(e); }
+    let line = '', epi = ''; try { line = q.line(s); epi = q.epi(s); } catch (e) { console.error(e); }
+    const logs = C.log.filter(l => q.ids.some(id => String(l[1]).indexOf(id + '.') === 0)).length;
+    return { id: q.id, name: q.name, story: st.join(' ') || 'You knew ' + (who === 'antoine' ? 'Antoine' : q.name.replace(/^The /, 'the ')) + ' to speak to, and not much more, this week.', rel: rl, real: q.real, line, epi, logs };
+  });
+}
+function castMetCount() { const C = G && G.cast; return C && C.met ? Object.keys(C.met).filter(id => CAST[id]).length : 0; }
+// the Wednesday card: at most two lines, for the two met people with the most to their name this week
+function castEpilogue() {
+  const Q = castQuarter().filter(q => q.epi).sort((a, b) => b.logs - a.logs).slice(0, 2);
+  return Q.length ? '<p>' + Q.map(q => esc(q.epi)).join(' ') + '</p>' : '';
+}
+function quarterHtml() {
+  const Q = castQuarter(); if (!Q.length) return '';
+  return Q.map(q => '<p><b>' + esc(q.name) + '.</b> ' + esc(q.story) + '<br><i>' + esc(q.rel) + '</i><br><span style="color:var(--soft)"><b>What was real:</b> ' + esc(q.real) + '</span></p>').join('');
+}
+function quarterText() { return castQuarter().map(q => '• ' + q.name + ': ' + q.line); }
+const QUESTION_QUARTER = 'Choose one person from your quarter. What did 14 July change for them, and what did it leave the same?';
+function debriefQuestions() { return castMetCount() >= 3 ? QUESTIONS.concat([QUESTION_QUARTER]) : QUESTIONS; }
 /* ============================ 11 · DEBRIEF ============================ */
 const QUESTIONS = [
   'For two days in this game nothing “happens” except the price of bread. Using your own ledger as evidence, explain why a Parisian worker might have been ready to revolt before Necker was dismissed. What actually changed on July 12 — people’s conditions, or something else?',
@@ -9809,8 +10084,9 @@ function summaryText() {
     '• Governor de Launay: ' + launayText(), '• Toinot, the boy from my stair: ' + toinotText(), '• How involved I was: ' + participationText().concat(bastilleText()).join('; '), '');
   L.push('DAY BY DAY');
   for (const r of s.days) { const D = DAYS[r.d]; L.push(D.dow + ' ' + D.date + ' — bread ' + D.price + ' sous · earned: honest ' + r.honest + ', smuggling ' + r.shadow + ', street ' + r.street + ' · household ' + (r.fed ? 'FED' : 'HUNGRY') + ' · purse at night ' + r.sous + ' sous'); for (const a of s.acts) if (a[0] === r.d) L.push('    – ' + a[1]); }
+  const QQ = quarterText(); if (QQ.length) L.push('', 'PEOPLE OF MY QUARTER', ...QQ);
   L.push('', 'MY ANSWERS');
-  QUESTIONS.forEach((q, i) => { const el = $('dbA' + i); L.push((i + 1) + '. ' + q, '   ' + ((el && el.value.trim()) || '(no answer yet)'), ''); });
+  debriefQuestions().forEach((q, i) => { const el = $('dbA' + i); L.push((i + 1) + '. ' + q, '   ' + ((el && el.value.trim()) || '(no answer yet)'), ''); });
   return L.join('\n');
 }
 function showDebrief() {
@@ -9830,10 +10106,13 @@ function showDebrief() {
     '<tr><td>July 13</td><td>The tocsin rang. Saint-Lazare was sacked and its grain (52 cartloads) taken to market. The electors of Paris formed a citizens’ militia of 48,000 with blue-and-red cockades. Paris searched for arms and forged pikes.</td></tr>' +
     '<tr><td>July 14</td><td>A huge crowd took some 30,000 muskets from the Invalides, then marched on the Bastille for powder. After hours of negotiation and about four hours of fighting — and the arrival of Gardes Françaises with cannon — the fortress surrendered around 5:30 p.m. Ninety-eight attackers died. Governor de Launay was killed on the way to the Hôtel de Ville. Seven prisoners were freed.</td></tr>' +
     '<tr><td>After</td><td>The King withdrew his troops, recalled Necker, and on July 17 came to Paris to accept the new cockade. The official list of 954 “Conquerors of the Bastille” is mostly working people from the Faubourg Saint-Antoine; according to historian George Rudé, joiners and cabinetmakers — men like Jean-Baptiste — were the largest groups among them.</td></tr></table>';
-  h += '<h2>3 · What this game changed or simplified</h2><ul>' +
+  const qh = quarterHtml(); let sec = 3;
+  if (qh) h += '<h2>' + (sec++) + ' · People of your quarter</h2>' + qh;
+  h += '<h2>' + (sec++) + ' · What this game changed or simplified</h2><ul>' +
     '<li><b>Jean-Baptiste Moreau and his family are invented.</b> So are Toinot, Dubois, Lebrun, La Fouine and the rest. Desmoulins, Hulin, de Launay, Necker and the events around them are real. The word <i>sans-culotte</i> for working Parisians like him only became common a year or two later.</li>'
  +
     '<li><b>The Abbé Vallée is invented too</b>, but priests like him were real. On June 22, 1789, nearly 150 clergy deputies, most of them parish priests, sat with the Third Estate, and patriot priests such as the Abbé Claude Fauchet preached that the Gospel and liberty stood together. Notre-Dame’s interior is simplified, but the captured flags in the nave and the marble choir of the Vow of Louis XIII were really there.</li>' +
+    (qh ? '<li><b>Mère Catherine, Mère Angélique, Lucie, Jeanne, Antoine and the Abbé Vallée are invented, and so are their meetings.</b> The institutions around them are real: the market women’s privileges, the Mont-de-Piété, the army’s rules on marriage, the Lazarists’ licensed granary and the Hôtel-Dieu.</li>' : '') +
     '<li><b>The money is scaled down.</b> A real labourer earned perhaps 20–30 sous a day and a skilled journeyman somewhat more — but a household ate two loaves or more, so bread could swallow well over half of a family’s income, and for the poorest most of it. The game halves both sides: one loaf, one short wage.</li>' +
     '<li><b>The price did not really climb every day.</b> Officially the loaf stayed near 14½ sous. The game’s rising price (14 → 20) and its sold-out bakeries stand in for what Parisians actually faced: queues, shortages and the fear that tomorrow there would be none.</li>' +
     '<li><b>Paris is squeezed</b> to about a tenth of its size, with a handful of landmarks, and the streets are a sketch. Real Paris held some 600,000 people.</li>' +
@@ -9841,8 +10120,8 @@ function showDebrief() {
     '<li><b>Heat and Aura are game devices.</b> Nobody had a meter. But royal authority in Paris really did melt away between July 12 and 14 as soldiers refused to act, and crowds really did form through trust — neighbours, workmates, the same street, the same tavern.</li>' +
     '<li><b>De Launay could not be saved.</b> Hulin and Élie tried; they failed. If you delivered him alive, you played out something that did not happen.</li>' +
     '<li><b>The violence is softened.</b> The real fourteenth of July left about a hundred dead and ended with heads on pikes.</li></ul>';
-  h += '<h2>4 · Discuss</h2><div class="q"><label for="dbName">Your name</label><input type="text" id="dbName" maxlength="80" autocomplete="name" placeholder="Name (for your teacher)"></div>';
-  QUESTIONS.forEach((q, i) => { h += '<div class="q"><label for="dbA' + i + '">' + (i + 1) + '. ' + esc(q) + '</label><textarea id="dbA' + i + '" placeholder="Write your answer here — it is included when you copy the summary."></textarea></div>'; });
+  h += '<h2>' + sec + ' · Discuss</h2><div class="q"><label for="dbName">Your name</label><input type="text" id="dbName" maxlength="80" autocomplete="name" placeholder="Name (for your teacher)"></div>';
+  debriefQuestions().forEach((q, i) => { h += '<div class="q"><label for="dbA' + i + '">' + (i + 1) + '. ' + esc(q) + '</label><textarea id="dbA' + i + '" placeholder="Write your answer here — it is included when you copy the summary."></textarea></div>'; });
   h += '<div class="btns"><button class="btn pri" id="dbCopy">Copy Summary</button><button class="btn" id="dbPrint">Print</button><button class="btn" id="dbAgain">Play Again</button></div><div id="copyMsg"></div>';
   h += '<p style="font-size:13px;color:var(--soft);text-align:center;margin-top:14px">Further reading: George Rudé, <i>The Crowd in the French Revolution</i> · Jacques Godechot, <i>The Taking of the Bastille</i> · Simon Schama, <i>Citizens</i> · William Doyle, <i>The Oxford History of the French Revolution</i>.</p>';
   $('dbx').innerHTML = h; $('card').classList.add('hide'); $('debrief').classList.remove('hide'); $('debrief').scrollTop = 0; setMode('debrief'); CAM.mode = 'orbit'; CAM.otx = 158; CAM.otz = -30; CAM.oty = 12; CAM.oy = 60; CAM.odist = 130;
@@ -9879,7 +10158,7 @@ function showTeacher() {
     '<a class="btn pri" href="https://www.teacherspayteachers.com/store/history-sims" target="_blank" rel="noopener">Visit the History Sims store ↗</a></div>' +
     '<p><b>What it is.</b> A 45–60 minute open-world simulation of Paris from July 10 to 14, 1789, built as homework or a supplement, not as a lesson in itself. Students play a journeyman joiner of the Faubourg Saint-Antoine who must bring home a loaf of bread every night.</p>' +
     '<p><b>How much of the story is optional.</b> Bread every day, the news of Necker\u2019s dismissal and the Bastille are compulsory. The procession, the burning of the barrière, Saint-Lazare and the Invalides are invitations a student may accept, accept without the neighbour boy, or refuse — and the debrief records which. Taking the boy along to three or more of them gets him wounded at the Bastille.</p><p><b>What it is meant to teach.</b></p><ul><li>The revolution of July 1789 grew out of a subsistence crisis: two deliberately uneventful days establish the wage-and-bread squeeze <i>before</i> Necker’s dismissal.</li><li>Crowds were not random: the Aura meter makes collective action depend on trust, and punishes violence against neighbours.</li><li>The sequence and geography of July 12–14: Palais-Royal, the barrières, Saint-Lazare, the militia, the Invalides, the Bastille.</li><li>Popular ideas of justice (<i>taxation populaire</i>) and their dark edge (the death of de Launay).</li></ul>' +
-    '<p><b>What students hand in.</b> The game ends with a <i>Historical Record &amp; Debrief</i>: their choices and ledger, what really happened, what the game simplified, and three discussion questions with answer boxes. One button copies everything as plain text for your LMS.</p>' +
+    '<p><b>What students hand in.</b> The game ends with a <i>Historical Record &amp; Debrief</i>: their choices and ledger, what really happened, what the game simplified, and three or four discussion questions with answer boxes. One button copies everything as plain text for your LMS.</p>' +
     '<p><b>Good to know.</b> Progress saves in the browser (one save per device). Violence is not graphic, but the killing of de Launay is described. Prices and wages are scaled; the debrief says exactly how. It runs from a single HTML file and needs an internet connection only to load the 3D library.</p>' +
     '<p style="text-align:center;font-size:14px">More simulations like this one: <a href="https://www.teacherspayteachers.com/store/history-sims" target="_blank" rel="noopener">History Sims on Teachers Pay Teachers</a></p>' });
 }
