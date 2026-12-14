@@ -3261,8 +3261,8 @@ function breakSoldier(a) {
   a.state = 'retire'; a.t = 9; a.keep = false; fleeFrom(a, P.x, P.z, 9); a.state = 'retire';
   if (rnd() < .5) say(a, pick(a.unit === 'cav' ? ['Zurück! Fall back!'] : ['There are too many of them!', 'I am not paid enough for this.', 'Fall back!']));
 }
-function canDefect() { return G.day >= 2 || G.cock > 0 || G.flags.gardesFreed; }
-function defectChance() { return clamp(.12 + G.aura / 100 * .55 + (G.cock ? .15 : 0) + (G.flags.gardesFreed ? .25 : 0) + (G.day >= 2 ? .2 : 0), .05, .96); }
+function canDefect() { return G.day >= 2 || G.cock > 0 || gardesFreed(); }
+function defectChance() { return clamp(.12 + G.aura / 100 * .55 + (G.cock ? .15 : 0) + (gardesFreed() ? .25 : 0) + (G.day >= 2 ? .2 : 0), .05, .96); }
 function defect(a) {
   a.hostile = false; a.aim = false; a.state = 'follow'; a.cock = G.cock || (G.day >= 3 ? 2 : 1); G.st.defect++;
   say(a, pick(['We are citizens before we are soldiers!', 'I will not fire on Parisians.', 'Vive la Nation!', 'The Gardes are with the people!']));
@@ -4043,7 +4043,6 @@ function setupFixtures() {
   N('Camille Desmoulins', LOC.camille, 1.57, OUTF.camille, () => d() >= 1 && d() <= 3, { y: .86 });
   N('A news-reader', LOC.orator, 0, 'bourgeois', () => d() <= 1 && hour() >= 10, { y: .5 });
   N('Elector of Paris', LOC.hdv, -1.57, OUTF.elector, from13);
-  N('Jeanne, a laundress', LOC.depotLady, .96, 'woman', () => d() >= 1 && d() <= 2 && !G.done.gardes);
   N('An old pensioner', LOC.pensioner, Math.PI, 'invalide');
   // the forces of order, and what replaces them
   Sd('guet', 60, 68, -1.57, before13); Sd('guet', 60, 80, -1.57, before13); Sd('guet', -24.5, 79.5, Math.PI, before13); Sd('guet', -17.5, 79.5, Math.PI, before13);
@@ -4056,7 +4055,7 @@ function setupFixtures() {
   Sd('swiss', -293.4, 200, 1.57, null, { scan: .3 }); Sd('swiss', -293.4, 216, 1.57, null); Sd('swiss', -293.4, 233, 1.57, null, { scan: .3 }); Sd('cav', -300, 208, 1.57, null); Sd('cav', -300, 224, 1.57, null);
   Sd('swiss', -262, 40, 1.4, () => d() === 3); Sd('swiss', -259, 44, 1.4, () => d() === 3); Sd('swiss', -265, 45, 1.4, () => d() === 3);
   Sd('invalide', -257, 200.8, Math.PI, null, { ally: true }); Sd('invalide', -262.5, 201.2, Math.PI, null, { ally: true });
-  Sd('militia', 60, 68, -1.57, from13, { ally: true }); Sd('militia', 60, 80, -1.57, from13, { ally: true }); Sd('garde', 56, 71, -1.57, from13, { ally: true, cock: 2 }); Sd('garde', 56, 77, -1.57, from13, { ally: true, cock: 2 });
+  Sd('militia', 60, 68, -1.57, from13, { ally: true }); Sd('militia', 60, 80, -1.57, from13, { ally: true }); Sd('garde', 56, 71, -1.57, () => from13() && !jeaAntGreve(), { ally: true, cock: 2 }); Sd('garde', 56, 77, -1.57, from13, { ally: true, cock: 2 });
   Sd('militia', 244, 12.2, 0, from13, { ally: true }); Sd('militia', -40.5, -54.6, 0, from13, { ally: true }); Sd('militia', 190, 24, -1.57, from13, { ally: true });
   for (const k in W.barr) { const b = W.barr[k]; for (const c of b.clerks) Sd('clerk', c[0], c[1], c[2], () => d() < 3 && !G.flags['burn_' + k], { scan: .5, post: k }); }
   // market life
@@ -6869,7 +6868,8 @@ function naveGlassTick(dt) {
 
 /* ---- going in and out ---- */
 const NAVE_OK = ['curesletter', 'alms', 'wounded'];
-function abbeIn() { const h = hour(), d = G.day; return (d <= 3 && h >= 7 && h < 19.5) || (d === 4 && !G.flags.bastilleDone && h >= 7 && h < 12); }
+// Monday he walks north to Saint-Lazare at eight, unless Jean-Baptiste talked him out of it, and is back by five
+function abbeIn() { const h = hour(), d = G.day; if (d === 3 && CAST.abbe && G.cast && castS('abbe').lazare !== 'stayed' && h >= 8 && h < 17) return false; return (d <= 3 && h >= 7 && h < 19.5) || (d === 4 && !G.flags.bastilleDone && h >= 7 && h < 12); }
 function enterNave() {
   if (RT.mission && !NAVE_OK.includes(RT.mission.id)) { toast('Not now: ' + RT.mission.title + '.', 'bad'); return; }
   if (heatStars() > 0 && RT.unseen < 4) { toast('Not with the Watch at your heels. Lose them first.', 'bad'); return; }
@@ -6901,6 +6901,8 @@ function naveFolk() {
   pray(27.3, 3.35, 0, 'woman');
   mk('A canon of the Chapter', Object.assign(outfit('priest'), { top: K(0xf2ecdc), legs: COLS.black, hat: 0, scarf: K(0x8a6a4a) }), 33, -1.4, Math.PI / 2);
   if (abbeIn()) NAVE.abbe = mk(ABBE, abbeOutfit(), 26.6, 2.3, -Math.PI / 2);
+  // after his sermon on Sunday, a few of the parish stay near him: his standing, in people
+  if (abbeIn() && abbOn() && G.day >= 2) { const n = Math.min(castClusterCap(), castS('abbe').standing + (castS('abbe').sermon ? 1 : 0)); for (let i = 0; i < n; i++) pray(23.6 + (i % 2) * 1.4, 1.2 + (i >> 1) * 1.5, -Math.PI / 2, i % 2 ? 'artisan' : 'woman'); }
 }
 function abbeOutfit() { return Object.assign(outfit('priest'), { hat: 0, hair: K(0x5a4a3a), scarf: K(0xf2ecdc), skin: COLS.skin[1] }); }
 
@@ -6911,12 +6913,14 @@ function talkAbbe() {
   const lines = first ? [[ABBE, 'Peace be with you, my son. Come in out of the heat. You have a joiner’s hands — I can always tell.'],
     ['', 'The Abbé Vallée is one of the poor chaplains who say Mass at Notre-Dame’s side altars for a few sous, while the canons of the Chapter live on its rents and tithes. He reads every pamphlet from the Palais-Royal, and does not care who knows it.']]
     : [[ABBE, G.flags.almsKept && !G.flags.abbeForgave ? (G.flags.abbeForgave = 1, 'One of the poor at the door went without, the other day. I will not judge you: I know what bread costs. But I will find someone else to carry the poor-box loaves.') : pick(ABBE_HI)]];
+  if (d === 4 && abbOn()) castMeet('abbe');
   if (d === 4) {
     G.flags.abbeWarned = 1;
     lines.push([ABBE, 'Today, I think, the people will go to the Bastille, and some of them will not come back. I am going to the Hôtel-Dieu: there will be wounded before night. If God lets you through it, come and find me there.']);
     talk(lines); return;
   }
   const ch = [];
+  if (abbeTalkPre(lines, ch)) return;
   if (d <= 2 && !G.done.curesletter) ch.push({ t: 'Ask if there is anything you can do', sub: 'He has a letter that must not reach the Archbishop.', fn: letterMission });
   if (d <= 3 && !G.gigs.alms && !G.flags.almsKept && hour() < 19) ch.push({ t: 'Offer to take the poor-box bread out to the door', sub: 'Three loaves for the hungry on the parvis. +Aura.', fn: almsMission });
   ch.push({ t: 'Ask why a priest takes the people’s side', fn: abbeWhy });
@@ -6959,7 +6963,7 @@ function almsMission() {
       }, exit: () => { RT.stepPOI = null; P.carry = null; } }
   ], onDone: m => {
     if (m.kept) {
-      G.loaves++; G.flags.almsKept = 1; addAura(-3, 'a loaf for the poor went home with you'); deed('Kept back a loaf of the poor-box bread for his own family');
+      G.loaves++; G.flags.almsKept = 1; addAura(-3, 'a loaf for the poor went home with you'); if (abbOn()) castRel('abbe', -3, 'alms'); deed('Kept back a loaf of the poor-box bread for his own family');
     } else { G.gigs.alms = 1; passTime(15); addAura(4, 'the poor at the door have bread'); deed('Gave out the poor-box bread at the door of Notre-Dame'); }
     UI.dirty = true; save();
   } });
@@ -7300,9 +7304,9 @@ function gigGardes() {
     ST_.smash('Break open the prison door', () => [addBreakable({ x: LOC.lockup[0], z: LOC.lockup[1] - .2, r: 1, hp: 8, kind: 'door', crowd: true, label: 'Break the prison door' })]),
     ST_.run(m => { m.g = [0, 1].map(i => { const a = mis(mkSol('garde', -97.7 + i * 1.4, 192.6, { name: i ? 'Garde Lefèvre' : 'Garde Antoine' })); defect(a); return a; }); SFX.cheer(1); say(m.g[0], 'Vive le Tiers État! To the Palais-Royal — they will hide us there!', 5); }),
     ST_.go('Lead the freed Gardes across the river to the Palais-Royal garden', LOC.prGarden, 9)
-  ], onDone: () => {
-    G.done.gardes = 1; G.flags.gardesFreed = 1; addAura(12, 'the Gardes Françaises will remember'); deed('Broke two Gardes Françaises out of the Abbaye prison');
-    card({ kick: 'What really happened', title: 'The Abbaye, June 30', html: '<p>The jailbreak you just led echoes a real one. On <b>June 30, 1789</b>, a crowd of several thousand marched from the Palais-Royal to this same Abbaye prison, broke down its doors and freed eleven Gardes Françaises who had been locked up for defying their officers. They were carried back to the Palais-Royal and feasted — and the King, unwilling to provoke Paris further, pardoned them.</p><p>The Gardes Françaises were the King’s own household infantry — but they were garrisoned in Paris, married Parisians, and worked second jobs in the city. In July, most of the regiment went over to the people.</p><p class="good">From now on, Gardes Françaises are far more likely to lower their muskets when you call on them (' + keyName('rally') + ').</p>' });
+  ], onDone: m => {
+    G.done.gardes = 1; G.flags.gardesFreed = 1; addAura(12, 'the Gardes Françaises will remember'); deed('Broke two Gardes Françaises out of the Abbaye prison'); jeaFreed(m);
+    card({ kick: 'What really happened', title: 'The Abbaye, June 30', html: '<p>The jailbreak you just led echoes a real one. On <b>June 30, 1789</b>, a crowd of several thousand marched from the Palais-Royal to this same Abbaye prison, broke down its doors and freed eleven Gardes Françaises who had been locked up for defying their officers. They were carried back to the Palais-Royal and feasted — and the King, unwilling to provoke Paris further, pardoned them.</p><p>The Gardes Françaises were the King’s own household infantry — but they were garrisoned in Paris, married Parisians, and worked second jobs in the city. In July, most of the regiment went over to the people.</p><p class="good">From now on, Gardes Françaises are far more likely to lower their muskets when you call on them (' + keyName('rally') + ').</p>', buttons: [{ label: 'Continue', pri: true, fn: () => jeaGardesAfter(m) }] });
   } });
 }
 function gigPikes() {
@@ -7431,9 +7435,11 @@ function electorTalk() {
   });
 }
 function lazareMission() {
+  if (RT.mission) return;
+  abbeLazStart();
   startMission({ id: 'lazare', title: 'The Grain of Saint-Lazare', story: true, steps: [
     ST_.say([['A woman at the gate', 'The good fathers of Saint-Lazare! Vowed to poverty — and their granary full to the rafters while we queue from four in the morning! Break it down!']]),
-    ST_.smash('Break down the gate of Saint-Lazare', () => [addBreakable({ x: -4, z: -155, r: 2.4, hp: 14, kind: 'gate', crowd: true, col: W.dyn.lazGate, label: 'Break down the convent gate', onBreak: () => { G.flags.lazOpen = 1; SFX.cheer(1); } })]),
+    ST_.smash('Break down the gate of Saint-Lazare', () => [addBreakable({ x: -4, z: -155, r: 2.4, hp: 14, kind: 'gate', crowd: true, col: W.dyn.lazGate, label: 'Break down the convent gate', onBreak: () => { G.flags.lazOpen = 1; SFX.cheer(1); abbeGateDown(); } })]),
     ST_.use('Find the granary across the courtyard', LOC.granary, 'Throw open the granary', () => { SFX.door(); }),
     ST_.wait('Load the carts', 7, 'Loading grain', (m, dt) => { if (Math.random() < dt * 3) FX.dust(-22 + rnd(-3, 3), -160 + rnd(-3, 3), 1); }),
     ST_.run(m => { m.w = mis(mkAgent('wagon', -15, -150, outfit('artisan'), { h: 1.57, mount: 1, wspd: 4.6, load: 8, lead: true, r: 1.6 }));
@@ -7465,7 +7471,7 @@ function bastilleMission() {
     ST_.run(m => { kidAtChains(); G.flags.chains = 1; W.dyn.outerGate.off = true; NAV.rebuild(150, 6, 166, 14); m.drop = .7; SFX.crash(); CAM.shake = .6; FX.dust(158, 14, 14); clockTo(15 * 60); moveCrowd(m.list.slice(0, 22), 158, 1, 11, 158, -20); banner('The bridge is down!', 'About half past one — the crowd pours into the outer court'); SFX.cheer(1.2); }),
     { obj: 'Into the Cour du Gouvernement — and keep moving: they are firing from the towers', mark: [LOC.court[0], LOC.court[1], 5], tick: (m, dt) => { if (m.drop > 0) { m.drop -= dt; R.outerBridge.rotation.x = -Math.PI / 2 * Math.max(0, m.drop / .7); } fire(m, dt, 1.25); return near(LOC.court, 5.5); } },
     ST_.say([['', 'The inner drawbridge is up. The crowd believes it was lured into the court to be shot; nobody will ever know who fired first. For two hours men with fowling pieces and pikes fight a fortress. Nearly a hundred of them will die here.'], ['', 'Half past three. Drums in the rue Saint-Antoine: the Gardes Françaises, with cannon dragged from the Invalides — led by a former sergeant, Pierre-Augustin Hulin, who this morning ran a laundry.']]),
-    ST_.run(m => { m.h = mis(mkNpc(HULIN, 132, 20, 1.57, OUTF.hulin)); m.h.route = true; goTo(m.h, 152, 5); m.gd = [0, 1, 2, 3].map(i => mis(mkSol('garde', 128 - i * 1.6, 17 + (i % 2) * 4, { ally: true, cock: 2, state: 'post' }))); m.gd.forEach((g, i) => { g.kind = 'civ'; g.state = 'gather'; g.gx = 146 + i * 7; g.gz = 4 + (i % 2) * 2; g.fx = 158; g.fz = -22; g.scripted = true; g.aim = false; });
+    ST_.run(m => { m.h = mis(mkNpc(HULIN, 132, 20, 1.57, OUTF.hulin)); m.h.route = true; goTo(m.h, 152, 5); m.gd = [0, 1, 2, 3].map(i => mis(mkSol('garde', 128 - i * 1.6, 17 + (i % 2) * 4, { ally: true, cock: 2, state: 'post' }))); m.gd.forEach((g, i) => { g.kind = 'civ'; g.state = 'gather'; g.gx = 146 + i * 7; g.gz = 4 + (i % 2) * 2; g.fx = 158; g.fz = -22; g.scripted = true; g.aim = false; }); jeaBastGd(m);
       m.can = [{ kind: 'cannon', x: 131, z: 18, h: Math.PI, t: LOC.canL }, { kind: 'cannon', x: 131, z: 22.5, h: Math.PI, t: LOC.canR }]; RT.props.push(m.can[0], m.can[1]); m.placed = 0; m.hold = null;
       m.hay = [{ kind: 'hay', x: 138, z: 3.5, h: .4 }, { kind: 'hay', x: 178.5, z: 2.5, h: -.3 }]; RT.props.push(m.hay[0], m.hay[1]); G.ammo = 6; toast('Hulin’s men share out cartridges: ' + keyName('strike') + ' now fires your musket at the towers. Lighting the straw carts makes smoke.'); RT.shotHook = () => { m.supp = 3.5; FX.chips(158 + rnd(-16, 16), 20, -22, 4, 0xcdbf9f); return true; }; }),
     { obj: 'Drag both cannon into the court and train them on the gate (0/2)', mark: m => m.hold ? [m.hold.t[0], m.hold.t[1], 2] : (m.can.find(c => !c.done) ? [m.can.find(c => !c.done).x, m.can.find(c => !c.done).z, 2] : null),
@@ -7473,7 +7479,7 @@ function bastilleMission() {
         fire(m, dt, 1.05, 7);
         if (m.hold) { const c = m.hold; RT.slow = 2.5 + Math.min(2.6, RT.followers.length * .16); c.x = P.x - Math.sin(P.h) * 1.9; c.z = P.z - Math.cos(P.h) * 1.9; c.h = P.h + Math.PI; if (d2(c.x, c.z, c.t[0], c.t[1]) < 5 || d2(P.x, P.z, c.t[0], c.t[1]) < 4) { c.x = c.t[0]; c.z = c.t[1]; c.h = Math.PI; c.done = true; m.hold = null; RT.slow = 0; m.placed++; SFX.thud(); setObjective('Drag both cannon into the court and train them on the gate (' + m.placed + '/2)'); } }
         else if (!RT.stepPOI) {
-          const c = m.can.find(k => !k.done && near([k.x, k.z], 3.2)); if (c) RT.stepPOI = { x: c.x, z: c.z, r: 3.4, label: 'Put your shoulder to the cannon', use: () => { RT.stepPOI = null; m.hold = c; toast(RT.followers.length ? 'Your followers put their backs into it.' : 'One man can barely move it. A crowd could run it forward.'); } };
+          const c = m.can.find(k => !k.done && near([k.x, k.z], 3.2)); if (c) RT.stepPOI = { x: c.x, z: c.z, r: 3.4, label: 'Put your shoulder to the cannon', use: () => { RT.stepPOI = null; m.hold = c; jeaBastHold(m); toast(RT.followers.length ? 'Your followers put their backs into it.' : 'One man can barely move it. A crowd could run it forward.'); } };
           else { const hy = m.hay.find(k => !k.lit && near([k.x, k.z], 3.2)); if (hy) RT.stepPOI = { x: hy.x, z: hy.z, r: 3.4, label: 'Fire the straw cart for smoke', use: () => { RT.stepPOI = null; hy.lit = true; RT.fires.push({ x: hy.x, z: hy.z, y: 1.6, s: 1.3 }); m.smoke = 45; toast('Smoke rolls across the court. The towers are firing blind.', 'good'); } }; }
         } else if (!near([RT.stepPOI.x, RT.stepPOI.z], 3.6)) RT.stepPOI = null;
         return m.placed >= 2;
@@ -7591,7 +7597,7 @@ SIDE.push(
   { id: 'tower', title: 'The Towers of Notre-Dame', where: 'Notre-Dame, Île de la Cité: the door at the foot of the north tower', what: 'Climb up and watch Paris from above — and the smoke of whatever is happening.', st: () => (hour() < 6 || hour() > 21.5) ? 'late' : 'open' });
 SIDE.push(
   { id: 'abbe', title: 'The Abbé’s Errands', where: 'Notre-Dame: the Abbé Vallée, by the Virgin’s altar at the crossing', what: 'A patriot priest has small jobs for the cause: a letter for the printer, bread for the poor at the door. +Aura.',
-    st: () => { if (G.day >= 4) return 'closed'; const letter = G.day <= 2 && !G.done.curesletter, alms = !G.gigs.alms && !G.flags.almsKept; if (!letter && !alms) return G.flags.almsKept ? 'done' : 'today'; return hour() >= 7 && hour() < 19 ? 'open' : 'late'; } },
+    st: () => { if (G.day >= 4) return 'closed'; const letter = G.day <= 2 && !G.done.curesletter, alms = !G.gigs.alms && !G.flags.almsKept; if (!letter && !alms) return G.flags.almsKept ? 'done' : 'today'; return hour() >= 7 && hour() < 19 && abbeIn() ? 'open' : 'late'; } },
   { id: 'wounded', title: 'The Wounded at the Hôtel-Dieu', where: 'The Hôtel-Dieu, beside Notre-Dame', what: 'The evening of the 14th: the Abbé Vallée needs a joiner’s hands. +Aura.', st: () => G.done.wounded ? 'done' : G.day === 4 && G.flags.bastilleDone ? 'open' : 'closed' });
 const sideSt = id => SIDE.find(s => s.id === id).st();
 function taskListHTML() {
@@ -7623,7 +7629,7 @@ function setupPOIs() {
     use: () => { if (sideSt('share') === 'open') { G.loaves--; G.gigs.share = 1; G.st.shared++; UI.dirty = true; giveLoaf(AG.find(a => a.name === 'Widow Tessier' && !a.dead), () => talk([['Widow Tessier', 'A whole loaf? Jean-Baptiste, I cannot… I have had nothing since Tuesday but what the sisters gave. God see this and remember it.']], () => { addAura(8, 'bread shared when you had little'); deed('Gave a loaf to a starving neighbour'); save(); })); } else talk([...(G.kid && G.kid.k >= 2 && !G.kid.wounded ? [['Widow Tessier', 'You take my Toinot into these riots, Jean-Baptiste. He is all I have left. Bring him back to me in one piece.']] : G.kid && G.kid.wounded ? [['Widow Tessier', 'Go away. Just go away.']] : []), ['Widow Tessier', G.gigs.share ? 'I have told everyone on the stair what you did.' : 'My husband was a mason. Twenty-five years on the scaffolds — and when he fell, the guild paid for the coffin and nothing after. Have you a crust to spare, child?']]); } });
   poi({ x: LOC.fouine[0], z: LOC.fouine[1], r: 2.5, mk: 'gig', map: 'La Fouine: smuggling (+22)', show: () => sideSt('smuggle') === 'open', label: () => (noM() && sideSt('smuggle') !== 'closed' && hour() >= 19) ? (sideSt('smuggle') === 'open' ? 'Hear La Fouine’s offer (+22 sous)' : 'Talk to La Fouine') : null, use: () => { if (sideSt('smuggle') === 'open') gigSmuggle(); else talk([['La Fouine', 'One run a night, joiner. Greedy men get hanged.']]); } });
   poi({ x: LOC.angel[0], z: LOC.angel[1], r: 2.5, mk: 'gig', map: 'Mère Angélique: the hoarder', show: () => sideSt('wagon') === 'open', label: () => null, use: () => { if (sideSt('wagon') === 'open') gigWagon(); else talk([['Mère Angélique', G.done.wagon ? 'Six sacks to the Halle! They are still talking about it.' : 'Come back by daylight and I will tell you something about flour.']]); } });
-  poi({ x: LOC.depotLady[0], z: LOC.depotLady[1], r: 2.5, mk: 'gig', map: 'Jeanne: free the Gardes', show: () => sideSt('gardes') === 'open', label: () => (noM() && sideSt('gardes') === 'open') ? 'Ask the laundress what is wrong' : null, use: gigGardes });
+  poi({ x: LOC.depotLady[0], z: LOC.depotLady[1], r: 2.5, mk: 'gig', map: 'Jeanne: free the Gardes', show: () => sideSt('gardes') === 'open', label: () => (noM() && sideSt('gardes') === 'open' && !CAST.jeanne) ? 'Ask the laundress what is wrong' : null, use: gigGardes });
   poi({ x: LOC.smith[0], z: LOC.smith[1], r: 2.6, mk: 'gig', map: 'Forge: pikes', show: () => sideSt('pikes') === 'open' || (G.day >= 3 && !G.weapon), label: () => RT.mission ? null : 'Talk to Gérard the smith',
     use: () => { const s = sideSt('pikes'); talk([['Gérard the smith', G.weapon ? 'That pike will outlast us both.' : G.day < 2 ? 'Hinges, locks, cart-tyres. And a pike, if a man wanted one — but what would a joiner want with a pike?' : 'They are all asking for pikes now.', [
       { t: 'Bring iron for the Faubourg’s pikes', sub: s === 'open' ? 'From the burnt Barrière du Trône. He will forge yours for nothing.' : s === 'done' ? 'Done.' : 'There is no iron to be had — yet.', off: s !== 'open', fn: gigPikes },
@@ -8228,11 +8234,13 @@ function setupCast() {
 }
 let _castT = 0;
 function updCast(dt) {
+  if (RT.castSub && RT.mode === 'play' && !UI.dlg) RT.castSub.tick(dt);           // a short scene inside a story mission (the Abbé's father at Saint-Lazare)
   if ((_castT -= dt) > 0) return; const step = .3 - _castT; _castT = .3;
   const C = castInit(); if (!C || RT.mode !== 'play') return;
   if (RT.castPlaying && !RT.mission && !UI.dlg) RT.castPlaying = null;          // the beat's talk or scene is over, finished or not
   if (RT.mission && RT.mission.cast && castStoryDue(0)) castYield();
   castRunners(step);
+  for (const id in CAST) if (CAST[id].tick) { try { CAST[id].tick(C.st[id], step); } catch (e) { console.error(e); } }
   const free = castFree() && !castStoryDue(.25), d = G.day, h = hour();
   for (const id in CASTRT) {
     const rt = CASTRT[id], c = CAST[id], s = C.st[id];
@@ -8789,7 +8797,7 @@ function lucLend(s, n) {
 CAST.lucie = {
   name: 'Lucie', home: FAUBOURG, net: 'home', allies: ['catherine'],
   init: () => ({ capital: 0, cash: 2, stock: { green: 0, bluered: 0 }, sold: 0, price: 0, loanFrom: null, loanAmt: 0, asked: null, where: {}, given: 0, table: 0, tableFor: -1,
-    lateStart: 0, pr: 0, stayAsk: 0, catAsk: 0, a4: null, jman: null, news: -1, repaid: 0, monSold: 0 }),
+    lateStart: 0, pr: 0, shirts: null, kept: 0, stayAsk: 0, catAsk: 0, a4: null, jman: null, news: -1, repaid: 0, monSold: 0 }),
   outfit: () => Object.assign({}, OUTF.lucie),
   // the last slot is home: lucHome() depends on it
   slots: [
@@ -8809,6 +8817,7 @@ CAST.lucie = {
     4: 'Every man in the Faubourg wants a cockade before he goes up against those towers.' },
   talk: (s, d) => lucTalk(s, d),
   morning: (s, d) => {
+    if (d === 2 && s.kept === 2) return ['Lucie', 'Jeanne says she paid you four sous for my shirts. Four sous, Jean-Baptiste.', 4];
     if (s.table && s.tableFor === d) return ['Marguerite', 'Lucie put ' + s.table + ' sous on the table last night. Ribbon money, she says.', 3];
     if (d === 2 && s.pr === 1) return ['Marguerite', 'Lucie has talked of nothing but the Palais-Royal since yesterday.', 1];
     if (d === 3 && s.a4 === 'lost') return ['Lucie', 'Don’t ask me about the Palais-Royal. I’ll find the money somewhere.', 2];
@@ -9146,6 +9155,624 @@ Object.assign(CAST_RUMORS, {
   'ang-stood': { l: ['The Moreau joiner stood with the fishwives.', 'Against his own kind? Ha.'], about: 'player', tone: 'good' },
   'ang-soup': { l: ['Angélique sends her girls round with fish soup for the wounded.'], about: 'angel' },
   'ang-crepe': { l: ['Angélique carried black crêpe for Necker all the way to the Tuileries.'], about: 'angel' }
+});
+/* ============ JEANNE AND ANTOINE · a laundress and a Garde ============
+   Jeanne, twenty, washes linen on a laundry boat moored below the quay of the Faubourg Saint-Germain. Antoine
+   Ferrand, twenty-four, a fusilier of the Gardes Françaises from Picardy, stood in the line at Réveillon's in April
+   and swore in a tavern in July that he would never fire on the Faubourg again. They locked him in the Abbaye for it.
+   They want to marry. A soldier needed his officers' leave, and a man under thirty his father's consent: what stands
+   in their way is the army and the law, and the one thing that might clear it is the revolution.
+   Their state lives in Jeanne's: Antoine's own entry holds only his standing. */
+const JEA = {
+  quay: [-149, 135, Math.PI],              // on the quay by her boat's gangplank (the bank() point of setupFish)
+  boatX: -150,
+  abbaye: [LOC.depotLady[0], LOC.depotLady[1], .96],
+  door: [-133.5, 180.5],                   // Margot's cabaret: the back door, on the square behind the lanes
+  antCab: [-134.6, 180.2, -Math.PI / 2], jeaCab: [-135.6, 183, -2.4],
+  greveA: [56, 71, -1.57], greveJ: [52, 72.2, 1.3], sgt: [58.6, 73.4, -2.2],
+  bast: [170, 34, Math.PI],
+  hdA: [52, 129, 2.4], hdJ: [54, 126.5, -.6],
+  boatW: [[-186, 139.5], [-152, 139.5]],   // the searchers' beat along the quay, downstream of her boat
+  sentry: [-160, 149, Math.PI],            // at the head of the lane up from the boats
+  pontRoyal: [-206, 137]
+};
+const jeaOn = () => !!G && !!G.cast && !!CAST.jeanne;
+const jeaPeople = s => s.antoine === 'withCompany' || s.antoine === 'atBastille' || s.antoine === 'safe' || s.antoine === 'wounded';
+// the Garde fixture at the Grève that Antoine stands in for, while he is there
+function jeaAntGreve() { return jeaOn() && castSlotAt('antoine') === 1; }
+const jeaGig = () => !RT.mission && sideSt('gardes') === 'open' && castSlotAt('jeanne') === 4;
+let _jeaO = null, _antO = null;
+function jeaBoatZ() { return rivZ(JEA.boatX) + rivHW(JEA.boatX) - 3.4; }
+
+CAST.jeanne = {
+  name: 'Jeanne', home: 'Faubourg Saint-Germain', net: 'quay', allies: ['antoine', 'lucie'],
+  init: () => ({ antoine: 'abbaye', freedBy: null, freedDay: -1, hide: null, placet: null, letter: null, sunday: null, sunNight: null, monday: null, a2: null, a5: null, waited: 0 }),
+  outfit: () => Object.assign({}, _jeaO || (_jeaO = outfit('woman'))),
+  slots: [
+    { at: JEA.hdJ, h: JEA.hdJ[2], when: (s, d, h) => d === 4 && s.antoine === 'wounded' && h >= 19 && h < 22.5, extra: { name: 'Jeanne, a laundress' } },
+    { at: JEA.bast, h: JEA.bast[2], when: (s, d, h) => d === 4 && jeaPeople(s) && h >= 13 && h < 18.5, extra: { name: 'Jeanne, a laundress' } },
+    { at: JEA.greveJ, h: JEA.greveJ[2], when: (s, d, h) => (d === 3 && h >= 7 && h < 13 && s.antoine === 'withCompany') || (d === 4 && s.antoine === 'safe' && h >= 19 && h < 22.5), extra: { name: 'Jeanne, a laundress' } },
+    { at: JEA.jeaCab, h: JEA.jeaCab[2], when: (s, d, h) => d === 2 && s.antoine === 'hidden' && s.hide === 'cab' && h >= 17 && h < 21.5, extra: { name: 'Jeanne, a laundress' } },
+    { at: JEA.abbaye, h: JEA.abbaye[2], when: (s, d) => d >= 1 && d <= 2 && !G.done.gardes, extra: { name: 'Jeanne, a laundress' } },
+    { at: JEA.quay, h: JEA.quay[2], when: (s, d, h) => h >= 7 && h < 19 && (d <= 2 || (d === 3 && (h >= 13 || s.antoine === 'barracks')) || (d === 4 && (h < 13 || !jeaPeople(s)))), extra: { name: 'Jeanne, a laundress', carry: 'basket' } }
+  ],
+  warm: ['Moreau! Come and get splashed.', 'There he is, the man who can write.'],
+  cold: ['Go and help somebody else.', 'Hm.'],
+  coldEntry: { 1: 'My Antoine is in there for saying he would not shoot us. They tore up my placet.', 2: 'If the King wins this week, they shoot deserters. Do you understand me?',
+    3: s => s.antoine === 'barracks' ? 'He went back. Pardoned, they say. Pardoned for being right.' : null,
+    4: s => s.antoine === 'barracks' ? 'Confined to barracks, today of all days. I could thank his colonel.' : 'He’s with the guns. Don’t tell me where. I know where.' },
+  // at the Abbaye door, once there is nothing else to say: the jailbreak, as it always was
+  useLabel: s => jeaGig() ? 'Ask the laundress what is wrong' : null,
+  use: s => { if (!jeaGig()) return false; castMeet('jeanne'); const cl = castColdLine('jeanne'); if (cl) talk([cl], gigGardes); else gigGardes(); return true; },
+  talk: (s, d) => jeaTalk(s, d),
+  morning: (s, d) => {
+    if (d === 1 && s.placet === 'jb') return ['Lucie', 'Jeanne says you wrote her placet in a hand like a notary’s. Much good it did her.', 2];
+    if (d === 2 && s.freedBy === 'jb') return ['Marguerite', 'They say two Gardes were broken out of the Abbaye yesterday. Don’t tell me anything.', 2];
+    if (d === 3 && s.sunNight === 'went') return ['Lucie', 'Jeanne’s Antoine was on the boulevard last night, firing on the Germans. She hasn’t slept.', 2];
+    return null;
+  },
+  night: (s, d) => {
+    if (d === 0) return s.placet === 'jb' ? 'You wrote a laundress’s placet in your best hand. The sentry tore it in two.' : null;
+    if (d === 1) return s.freedBy === 'jb' ? 'Somewhere under wet sheets on a laundry boat, a Garde is trying not to sneeze.' : s.letter === 'read' || s.letter === 'softened' ? 'Jeanne went back to her boat with a letter she can’t read, and the words you gave her.' : null;
+    if (d === 2) return s.a2 === 'seen' ? 'Antoine ran for the Pont Royal with two Gardes behind him. Jeanne says he was laughing.' : s.sunNight === 'stayed' ? 'Antoine stayed in Margot’s back room, for Jeanne. The guns on the boulevard went on till late.' : s.sunNight === 'went' ? 'Antoine went to the boulevard to fight the Germans. Jeanne sat up on her boat.' : null;
+    if (d === 3) return s.antoine === 'barracks' ? 'Antoine sat in barracks tonight with his pardon. Jeanne spoke to nobody.' : s.a5 === 'freed' ? 'Antoine slept on the cobbles of the Grève with his company, and Jeanne brought him soup.' : null;
+    if (d === 4) return s.antoine === 'wounded' ? 'Jeanne sat by Antoine at the Hôtel-Dieu till they put out the lamps.' : s.antoine === 'safe' ? 'Antoine came off the guns black with powder. Jeanne hit him with her wet washing, then held on to him.' : s.antoine === 'barracks' ? 'Antoine spent the day confined to barracks. Jeanne spent it on her boat, scrubbing.' : null;
+    return null;
+  },
+  overnight: (s, d) => {
+    if (d === 1 && s.antoine === 'hidden' && s.hide === 'pr') s.hide = 'boat';            // Orléans's garden is full of police spies
+    if (d === 2) {                                                                       // Monday: the company goes over, and takes its own
+      if (s.antoine === 'abbaye' && G.done.gardes) { s.antoine = 'withCompany'; s.freedBy = 'jb'; }   // a save from before Jeanne: he broke them out
+      else if (s.antoine === 'abbaye') { s.antoine = 'withCompany'; s.freedBy = 'comrades'; castLog('jeanne.comrades'); }
+      else if (s.antoine === 'hidden') s.antoine = 'withCompany';
+    }
+    if (d === 4) castInit().out.jeanne = s.antoine === 'barracks' ? 'barracks' : s.antoine === 'wounded' ? 'wounded' : 'safe';
+  },
+  outcome: s => castInit().out.jeanne || null
+};
+CAST.antoine = {
+  name: 'Antoine', home: 'Faubourg Saint-Germain', net: 'gardes', allies: ['jeanne'],
+  init: () => ({}),
+  outfit: () => jeaOn() && castS('jeanne').antoine === 'hidden' ? Object.assign({}, _antO || (_antO = outfit('artisan'))) : outfit('garde'),
+  slots: [
+    { at: JEA.hdA, h: JEA.hdA[2], when: (s, d, h) => d === 4 && castS('jeanne').antoine === 'wounded' && h >= 19 && h < 22.5, extra: { fall: .86, noFace: true } },
+    // slot 1 stands in for one of the two Garde fixtures at the Grève (jeaAntGreve depends on the index)
+    { at: JEA.greveA, h: JEA.greveA[2], when: (s, d, h) => { const j = castS('jeanne'); return (d === 3 && j.antoine === 'withCompany' && h >= 7 && h < 15) || (d === 4 && j.antoine === 'safe' && h >= 19 && h < 22.5); }, extra: { name: 'Garde Antoine' } },
+    { at: JEA.antCab, h: JEA.antCab[2], when: (s, d, h) => { const j = castS('jeanne'); return d === 2 && j.antoine === 'hidden' && j.hide === 'cab' && h >= 17 && h < 21; } }
+  ],
+  // the new militiamen he is drilling: shopmen and clerks with a cockade
+  crowd: 'militia',
+  gravity: () => G.day === 3 && castSlotAt('antoine') === 1 ? 2 : 0,
+  warm: ['Moreau!', 'Here’s the joiner.'],
+  cold: ['Go away, Moreau.'],
+  coldEntry: { 3: 'Back to barracks, he says, and all is forgiven. Forgiven for what?' },
+  talk: (s, d) => antTalk(d)
+};
+function jeaTalk(s, d) {
+  const h = hour(), L = [];
+  let t;
+  if (d === 0) t = s.placet === 'jb' ? 'Torn up? Then that’s the lawful road, and it’s shut.' : 'I wash for three houses in the rue de Grenelle. The river does half the work and my arms do the rest.';
+  else if (d === 1) t = s.antoine === 'abbaye' ? 'Half my bread goes through that door to him. Half of half gets to him, I expect.' : 'He’s out. Don’t say his name on the quay.';
+  else if (d === 2) {
+    if (s.antoine === 'abbaye') t = 'They say Paris broke eleven Gardes out of this prison in June. Where is Paris now?';
+    else if (s.antoine === 'hidden' && s.hide === 'boat') t = 'Don’t look at that pile of sheets. Don’t look at it, I said.';
+    else if (s.antoine === 'hidden' && s.hide === 'cab') t = 'Margot’s a friend. She doesn’t ask, and she doesn’t water the wine.';
+    else if (s.antoine === 'hidden') t = 'He’s at the Palais-Royal with the others. Among the police spies.';
+    else t = 'He ran. Over the Pont Royal like a hare. They’ll never catch him, and neither will I.';
+  } else if (d === 3) t = s.antoine === 'barracks' ? 'He went. He’ll hate me for it, and he’ll be alive to do it.' : 'A pardon and a wedding, and he says no. Men!';
+  else if (s.antoine === 'wounded' && h >= 19) t = 'His arm. Only his arm. The surgeon says he’ll keep it.';
+  else if (s.antoine === 'safe' && h >= 19) t = 'Look at him. Black as a sweep, and grinning.';
+  else if (jeaPeople(s)) t = 'I’m not going any nearer. I can hear them from here.';
+  else t = 'He’s locked in, and I’m glad, and I’m ashamed of being glad.';
+  L.push(['Jeanne', t]);
+  // Sunday before eleven, on the boat: he can wait with them for whatever comes
+  if (d === 2 && s.antoine === 'hidden' && s.hide === 'boat' && h < 11 && !castInit().done['jea-a2'])
+    L[0] = L[0].concat([[{ t: 'Wait with them', sub: 'Sit on the quay until something happens.', fn: () => fadeDo('You sit on the quay steps and watch the river. The pile of wet sheets on Jeanne’s boat does not move. Nor does Jeanne, much.', () => { passTime(Math.max(1, Math.round((11 - hour()) * 60))); s.waited = 1; }) }, { t: 'Not now' }]]);
+  return L;
+}
+function antTalk(d) {
+  const j = castS('jeanne'), h = hour();
+  if (d === 2) return [['Antoine', 'Margot’s wine is the best thing that has happened to me in a fortnight.']];
+  if (d === 3) return [['Antoine', 'We’re to teach these clerks to hold a musket by noon. God help the King if they learn.']];
+  if (d === 4 && j.antoine === 'wounded') return [['Antoine', 'A splinter off the gate. Don’t tell her it hurts.']];
+  if (d === 4 && h >= 19) return [['Antoine', 'The Swiss came out with their hands up, and we gave them our word. We kept it, too. Mostly.']];
+  return [['Antoine', 'Moreau.']];
+}
+
+/* ---- their own decisions ---- */
+CAST_TIMED.push(
+  // Lucie hears from Jeanne what the shirts fetched
+  { id: 'luc-kept', who: 'lucie', day: 1, at: 20, when: s => s.kept === 1, fn: s => { s.kept = 2; castRel('lucie', -3, 'kept'); } },
+  // Sunday at five: wherever he is hiding, Margot's back room is safer
+  { id: 'jea-cab', who: 'jeanne', day: 2, at: 17, when: s => s.antoine === 'hidden' && s.hide !== 'cab', fn: s => { s.hide = 'cab'; } },
+  // Sunday at nine: the Gardes are firing on the Royal-Allemand. He goes, unless Jeanne has someone on her side.
+  { id: 'jea-sun', who: 'jeanne', day: 2, at: 21, when: s => s.antoine === 'hidden', fn: s => {
+    if (s.sunday === 'jeanne' && castR('jeanne') >= 2) s.sunNight = 'stayed'; else { s.sunNight = 'went'; s.antoine = 'withCompany'; }
+    castLog('jeanne.sunday'); } },
+  // Tuesday: with Hulin's guns
+  { id: 'ant-bast', who: 'jeanne', day: 4, at: 13, when: s => s.antoine === 'withCompany', fn: s => { s.antoine = 'atBastille'; } },
+  { id: 'ant-wound', who: 'jeanne', day: 4, at: 17.5, when: s => s.antoine === 'atBastille', fn: s => {
+    s.antoine = castRand('antoine-tue') < .25 ? 'wounded' : 'safe'; castLog('jeanne.' + s.antoine); castRumor('ant-swiss', 'The Bastille'); } }
+);
+
+/* ---- their beats ---- */
+CAST_BEATS.push(
+  // crossing 2: Lucie's mending brings him to the laundry boat
+  { id: 'luc-shirts', who: 'lucie', day: 0, from: 7, to: 12, label: () => 'Talk to Lucie', call: 'Jean-Baptiste! Wait, take these!',
+    play: s => talk([['Lucie', 'Jeanne’s customers’ shirts, mended. Carry them to her laundry boat, below the quay at Saint-Germain, and bring me back four sous.'], ['Lucie', 'She’s the boat with the red sheets on the line. You can’t miss her. Well, you can. Don’t.', [
+      { t: 'Take the shirts', sub: 'Across the river to the Faubourg Saint-Germain.', fn: () => { s.shirts = 'jb'; castDone('luc-shirts'); castPromise('jea-shirts'); talk([['Lucie', 'Four sous. Not three. She’ll try three.']]); } },
+      { t: 'Not today', fn: () => { s.shirts = 'lucie'; castDone('luc-shirts'); talk([['Lucie', 'Then I’ll walk them over after supper, like always.']]); } }]]]),
+    offstage: s => { if (!s.shirts) s.shirts = 'lucie'; } },
+  { id: 'jea-shirts', who: 'jeanne', day: 0, from: 7, to: 19, owed: 'lucie', ready: () => !!CAST.lucie && castS('lucie').shirts === 'jb',
+    label: () => 'Give Jeanne Lucie’s shirts', promise: 'Carry Lucie’s mended shirts to Jeanne’s laundry boat',
+    play: s => talk([['Jeanne', 'Lucie’s shirts! She sews a seam you can’t find with your nail.'], ['Jeanne', 'Four sous, as we said. Tell her the maid from the rue de Grenelle was pleased.', [
+      { t: 'Take the four sous to Lucie', fn: () => jeaShirts(s, false) },
+      { t: 'Pocket them', sub: 'She’ll ask Jeanne.', fn: () => jeaShirts(s, true) }]]]),
+    offstage: () => {} },
+  // the lawful road: a placet to the colonel
+  { id: 'jea-placet', who: 'jeanne', day: 0, from: 8, to: 18, label: () => 'Talk to Jeanne',
+    play: s => talk([['Jeanne', 'My Antoine is in the Abbaye. He swore in a tavern he would never fire on the Faubourg again, and somebody was listening.'],
+      ['Jeanne', 'There’s a lawful road. A placet to his colonel, begging his release. The letter-writer on the Pont-Neuf wants three sous to write it.'],
+      ['Jeanne', 'Lucie says you can write.', [
+        { t: 'Write it for her', sub: 'Then carry it to the Gardes’ sentry at the Abbaye.', fn: () => jeaPlacet(s) },
+        { t: 'Pay the letter-writer, then', fn: () => { s.placet = 'writer'; castDone('jea-placet'); talk([['Jeanne', 'Three sous for a page of “Monseigneur”. Well. That’s the law for you.']]); } }]]]),
+    offstage: s => { if (!s.placet) s.placet = 'writer'; } },
+  // crossing 3: Antoine's father's letter needs a reader
+  { id: 'jea-letter', who: 'jeanne', day: 1, from: 7, to: 20, open: s => s.antoine === 'abbaye' && !G.done.gardes, label: () => 'Ask the laundress what is wrong',
+    play: s => jeaLetter(s),
+    offstage: s => { if (!s.letter) { s.letter = 'lucie'; castLog('jeanne.lucieRead'); } } },
+  // A2 · off the boat, Sunday at eleven
+  { id: 'jea-a2', who: 'jeanne', day: 2, from: 11, to: 12.5, auto: 26, open: s => s.antoine === 'hidden' && s.hide === 'boat' && !s.a2,
+    label: () => 'Talk to Jeanne', promise: 'Look in on Antoine at Jeanne’s boat on Sunday morning',
+    play: s => jeaA2(s),
+    offstage: s => { if (s.a2 || s.antoine !== 'hidden' || s.hide !== 'boat') return; if (castRand('a2') < .7) { s.a2 = 'bluffed'; s.hide = 'cab'; } else { s.a2 = 'bolted'; s.antoine = 'withCompany'; } castLog('jeanne.a2'); } },
+  // Sunday evening: the boulevard, or one more night
+  { id: 'ant-sun', who: 'antoine', day: 2, from: 17.5, to: 21, open: () => { const j = castS('jeanne'); return j.antoine === 'hidden' && j.hide === 'cab'; }, label: () => 'Talk to Antoine',
+    play: () => antSunday(castS('jeanne')), offstage: () => {} },
+  // Monday: the loyal sergeant's pardon
+  { id: 'ant-pardon', who: 'antoine', day: 3, from: 7, to: 10, open: () => castS('jeanne').antoine === 'withCompany', label: () => 'Talk to Antoine',
+    play: () => antPardon(castS('jeanne')),
+    offstage: () => { const j = castS('jeanne'); if (!j.monday && j.antoine === 'withCompany') { j.monday = 'people'; castRumor('jea-greve', 'Place de Grève'); } } },
+  // A5 · the arrest at the Grève
+  { id: 'ant-a5', who: 'antoine', day: 3, from: 10, to: 13, auto: 22, open: () => { const j = castS('jeanne'); return j.monday === 'people' && j.antoine === 'withCompany' && !j.a5; },
+    ready: () => castMet('antoine') || castMet('jeanne'), label: () => 'Talk to Antoine',
+    play: () => antA5(castS('jeanne')),
+    offstage: () => { const j = castS('jeanne'); if (j.a5 || j.antoine !== 'withCompany' || j.monday !== 'people') return; if (castRand('a5') < .85) j.a5 = 'comrades'; else { j.a5 = 'taken'; j.antoine = 'barracks'; } castLog('jeanne.a5'); } }
+);
+function jeaShirts(s, kept) {
+  const l = castS('lucie'); castDone('jea-shirts'); castMeet('jeanne'); castRel('jeanne', 1, 'shirts');
+  if (kept) { l.kept = 1; addSous(4, 'other'); } else castRel('lucie', 1, 'shirts');
+  l.shirts = 'done';
+  // the placet follows straight on, if she has not told him already
+  const b = castReadyBeat('jeanne'); if (b && b.id === 'jea-placet') talk([['Jeanne', kept ? 'There. Don’t spend it on wine.' : 'There. Give her my love.']], () => castPlay(b));
+  else talk([['Jeanne', kept ? 'There. Don’t spend it on wine.' : 'There. Give her my love.']]);
+}
+function jeaPlacet(s) {
+  s.placet = 'jb'; castDone('jea-placet'); castRel('jeanne', 2, 'placet');
+  fadeDo('Jeanne finds paper and a stub of pencil. You write it out on an upturned washtub: <i>Monseigneur, the humble petition of Jeanne Bertin, laundress…</i>', () => {
+    passTime(15);
+    castMission('jeanne', { id: 'jea-placet', title: 'Jeanne’s placet', steps: [
+      ST_.use('Carry Jeanne’s placet to the Gardes’ sentry at the Abbaye', LOC.depotGate, 'Hand the placet to the sentry', null, 3),
+      ST_.say(() => { const g = AG.find(a => a.kind === 'sol' && a.unit === 'garde' && !a.dead && d2(a.x, a.z, LOC.depotGate[0], LOC.depotGate[1]) < 100); if (g) say(g, 'The colonel tears up placets. I save him the trouble.', 4); SFX.page();
+        return [['A Garde at the door', 'For the colonel? From the laundress?'], ['', 'He reads the first line, folds the paper twice and tears it in half.'], ['A Garde at the door', 'The colonel tears up placets. I save him the trouble.']]; })
+    ], onDone: () => { castLog('jeanne.torn'); deed('Wrote a laundress’s placet and carried it to the Abbaye'); }, onFail: m => { m.title = null; } });
+  });
+}
+function jeaLetter(s) {
+  const done = how => { s.letter = how; castDone('jea-letter'); castRel('jeanne', 1, 'letter'); };
+  const after = () => talk([['', 'Before 1789 a man under thirty needed his parents’ consent to marry, by an edict of 1556, and a soldier needed his officers’ leave as well.'],
+    ['Jeanne', 'His father says yes. Now only his captain. And his captain has him locked in there.', [
+      { t: 'Ask how to get him out', fn: () => gigGardes() },
+      { t: 'Leave her to it' }]]]);
+  talk([['Jeanne', 'A letter came from Picardy, from his father. I can’t read, and Lucie won’t be by till tomorrow. Will you?'],
+    ['', '“My son. Your mother and I have your letter. We give our consent to your marriage with this Jeanne, if your captain allows it,”'],
+    ['', 'The last line reads: “and you come home to Picardy when your time is served, and bring her with you. There is room on the farm. Written for him by the curé.”', [
+      { t: 'Read it all', sub: 'Every word.', fn: () => { done('read'); talk([['You', '“…and you come home to Picardy when your time is served, and bring her with you.”'], ['Jeanne', 'Picardy. I’ve never been past the barrière.'], ['Jeanne', 'Well. He said yes. That’s what it says, isn’t it? He said yes.']], after); } },
+      { t: 'Leave out the last line', sub: 'She would hear “Picardy” and nothing else.', fn: () => { done('softened'); castLog('jeanne.softened'); talk([['You', '“…if your captain allows it.” That’s all. Then the curé’s name.'], ['Jeanne', 'He said yes! His father said yes!']], after); } }]]]);
+}
+// A2: Antoine bent under a laundry basket, up from the boats and through the lanes to Margot's back door
+function jeaA2(s) {
+  talk([['Jeanne', 'Two Gardes, searching the boats. They’re three boats off. Take him up the steps and into the lanes. Now.'],
+    ['Jeanne', 'Margot’s cabaret, behind the square. The back door. Not the lane by the steps: they’ve a man at the top of it. Go!']], () => {
+    const j = castAgent('jeanne');
+    castMission('jeanne', { id: 'jea-a2', title: 'Off the boat', stopClock: true, steps: [
+      ST_.sneak({ obj: 'Lead Antoine off the boat and through the lanes to the cabaret’s back door — keep out of the Gardes’ sight', to: JEA.door, r: 2.6, espd: 4.4,
+        enter: m => { m.lag = 0; if (j && !j.dead) { castTake('jeanne'); m.j = j; Object.assign(j, { fixed: false, route: true, pspd: 2.6 }); goTo(j, -156, 138.5); j.onArrive = a => { a.route = null; a.h = -Math.PI / 2; say(a, 'Messieurs! You’ll muddy my linen!', 3.5); }; } },
+        patrols: m => {
+          m.s1 = patrol('garde', JEA.boatW[0], JEA.boatW[1], { pspd: 1.7, lantern: false }); m.s2 = patrol('garde', [JEA.boatW[0][0] - 3, 141], [JEA.boatW[1][0] - 4, 141], { pspd: 1.7, lantern: false });
+          m.sen = mis(mkSol('garde', JEA.sentry[0], JEA.sentry[1], { state: 'post', h: JEA.sentry[2], home: JEA.sentry.slice(), scan: .45 }));
+          return [{ a: m.s1, range: 11 }, { a: m.sen, range: 11 }];
+        },
+        escort: m => { m.ant = mkNpc('Antoine', JEA.quay[0] + 1.4, JEA.quay[1] + .4, 0, Object.assign({}, _antO || (_antO = outfit('artisan'))), { cast: 'antoine', carry: 'basket' }); castMeet('antoine'); say(m.ant, 'After you, Moreau. Slowly.', 3); return m.ant; },
+        tick: (m, dt) => { const a = m.ant; if (a && !a.dead && a.escort && a.dp > 28) { m.lag += dt; if (m.lag > 4) { jeaBolt(m, s, false); return false; } } else m.lag = 0; return false; },
+        onSeen: (m, w) => jeaBolt(m, s, true, w) })
+    ], onDone: m => {
+      s.hide = 'cab'; s.a2 = 'led'; castDone('jea-a2'); castRel('jeanne', 3, 'a2'); castRel('antoine', 1); deed('Led a hunted Garde off the laundry boats under the searchers’ noses');
+      const a = m.ant; if (a && !a.dead) { Object.assign(a, { mis: false, escort: false, scene: false, carry: null, keep: true, route: true, pspd: 2 }); say(a, 'Margot! It’s me. Open up.', 3); goTo(a, JEA.door[0] + 1.2, JEA.door[1]); a.onArrive = x => { x.dead = true; }; }
+    }, onFail: m => {
+      m.title = null; castDone('jea-a2');
+      if (!m.bolted) { if (castRand('a2') < .7) { s.a2 = 'bluffed'; s.hide = 'cab'; } else { s.a2 = 'bolted'; s.antoine = 'withCompany'; } }
+      const a = m.ant; if (a && !a.dead && !m.bolted) { Object.assign(a, { mis: false, escort: false }); castWalkOff(a); }
+    }, onYield: m => { if (m.ant && !m.ant.dead) say(m.ant, 'Go on, I know the way from here.', 3); } });
+  });
+}
+// seen, or left behind: he drops the basket and runs for the Pont Royal, and nobody catches him
+function jeaBolt(m, s, seen, w) {
+  if (m.bolted) return; m.bolted = true;
+  const a = m.ant;
+  if (seen) {
+    say(w, 'Halte! You, with the basket!', 3); SFX.shout(); RT.lastCrime = 'gardes'; addHeat(1, 1);
+    for (const g of [m.s1, m.s2, m.sen]) if (g && !g.dead) { g.hostile = true; g.state = 'chase'; g.fixed = false; g.path = null; }
+    s.a2 = 'seen'; castRel('jeanne', -1, 'a2seen');
+  } else s.a2 = 'bolted';
+  s.antoine = 'withCompany'; castLog('jeanne.bolt');
+  if (a && !a.dead) {
+    Object.assign(a, { mis: false, escort: false, scene: false, carry: null, keep: true, fixed: false, route: true, pspd: 7.4 });
+    say(a, seen ? 'Too late for baskets!' : 'I’ll not wait to be caught, Moreau!', 3); goTo(a, JEA.pontRoyal[0], JEA.pontRoyal[1]); a.onArrive = x => { x.dead = true; };
+  }
+  failMission(null, true);
+}
+function antSunday(j) {
+  castMeet('antoine');
+  const ch = (who, fn) => { j.sunday = who; castDone('ant-sun'); fn(); };
+  talk([['Antoine', 'Hear that? The Gardes are on the boulevard, firing on the Royal-Allemand. My company is there, and I’m sitting in a cabaret.'],
+    ['Jeanne', 'Sit, then. If the King wins this week, they shoot deserters. They’ll shoot you twice.'],
+    ['Antoine', 'Tell her, Moreau. A man doesn’t hide behind a laundress’s skirts while his comrades fight.', [
+      { t: 'Back Jeanne', sub: '“One night. The boulevard will still be there.”', fn: () => ch('jeanne', () => { castRel('jeanne', 1, 'backed'); talk([['Antoine', 'One night. For you, Jeanne. Not for him.']]); }) },
+      { t: 'Back Antoine', sub: '“His company needs him.”', fn: () => ch('antoine', () => { castRel('antoine', 1, 'backed'); castRel('jeanne', -1, 'backedAnt'); talk([['Jeanne', 'Men. All of you. Go on, then, get yourselves shot together.']]); }) }]]]);
+}
+function antPardon(j) {
+  castMeet('antoine'); castMeet('jeanne');
+  const end = how => { j.monday = how; castDone('ant-pardon'); };
+  talk([['The sergeant', 'Ferrand. Back to barracks today and the colonel forgets you ever left. A pardon, and the captain’s leave to marry your laundress. Tomorrow it’s a deserter’s rope.'],
+    ['Jeanne', 'Take it, Antoine. It’s the only road with a priest at the end of it.'],
+    ['Antoine', 'And go back to the men who fired into the Faubourg in April? I stood in that line, Jeanne.', [
+      { t: 'Urge him back to barracks', sub: 'The pardon, the leave, the marriage: the lawful road.', fn: () => { end('barracks'); j.antoine = 'barracks'; castRel('jeanne', 2, 'barracks'); castRel('antoine', -2, 'barracks'); castLog('jeanne.pardon');
+        talk([['Antoine', 'Both of you. Then I’ll go. God help me, I’ll go.'], ['', 'He hands his cockade to Jeanne without a word and falls in behind the sergeant.']], () => antAway()); } },
+      { t: 'Urge him to stay with the people', sub: 'His comrades, and the Faubourg.', fn: () => { end('people'); castRel('antoine', 2, 'people'); castRel('jeanne', -1, 'people'); castRumor('jea-greve', 'Place de Grève');
+        talk([['Antoine', 'There. Somebody in Paris has sense.'], ['The sergeant', 'Then you’re a deserter, Ferrand. I’ll be back for you.']]); } },
+      { t: 'Stay out of it', fn: () => { end('people'); castRumor('jea-greve', 'Place de Grève'); talk([['Antoine', 'No, sergeant. My place is here.'], ['Jeanne', 'Your place! Your place is alive!']]); } }]]]);
+}
+// he and the sergeant leave the Grève for the barracks
+function antAway() {
+  const a = castAgent('antoine'); if (!a) return;
+  castTake('antoine'); const rt = CASTRT.antoine; rt.taken = false; rt.takenA = null;
+  Object.assign(a, { scene: false, mis: false, keep: false, noFace: true }); castWalkOff(a);
+  const g = AG.find(x => x.name === 'The sergeant' && !x.dead); if (g) { Object.assign(g, { mis: false }); castWalkOff(g); }
+}
+// A5: the sergeant comes back with two Gardes to march him to barracks as a deserter
+function antA5(j) {
+  const ant = castAgent('antoine'); if (!ant) return;
+  castMeet('antoine');
+  castMission('antoine', { id: 'ant-a5', title: 'The arrest at the Grève', stopClock: true, steps: [
+    { obj: 'Stop the Gardes marching Antoine to the Pont Notre-Dame — call on them (' + keyName('rally') + ') or get in their way',
+      mark: m => m.a && !m.a.dead ? [m.a.x, m.a.z, 2.4] : null,
+      enter: m => {
+        const a = castTake('antoine'); m.a = a; m.hold = 0; m.lastR = -99; m.mil = null; m.wait = 2.6;
+        Object.assign(a, { fixed: false, noFace: true, home: null });
+        const sp = (dx, dz) => NAV.nearestFree(a.x + dx, a.z + dz) || [a.x + dx, a.z + dz];
+        let p = sp(4, -5); m.sg = mis(mkNpc('The sergeant', p[0], p[1], 0, outfit('garde'), { nohit: true }));
+        m.g = [[-1.6, -6], [1.6, -6.5]].map(o => { const q = sp(o[0], o[1]); return mis(mkSol('garde', q[0], q[1], { state: 'march', fixed: false })); });
+        say(m.sg, 'Antoine Ferrand! You are under arrest as a deserter. Fall in.', 3.5); SFX.drum();
+        speakLater(a, 'Moreau! Don’t just stand there!', 2.6, 3);
+        const path = NAV.path(a.x, a.z, PND.x, PND.z1 + 1.6); a.path = path; a.pi = 0;
+        RT.rallyHook = () => {
+          if (d2(P.x, P.z, a.x, a.z) > 16 * 16) return false;
+          say(P, pick(['Gardes! You are citizens too!', 'Let him go! He’s one of yours!', 'Will you march a man to the rope for keeping his word?']), 2.2); SFX.murmur();
+          const ch = clamp(defectChance() + (castWarm('antoine') ? .15 : 0), .05, .96);
+          for (const g of m.g) { if (!antEsc(g)) continue; if (canDefect() && rnd() < ch) defect(g); else { m.hold = 2.6; say(g, pick(['Stand back, citizen!', 'Orders, citizen. Orders.', 'Don’t make me do this.'])); } }
+          if (RT.time - m.lastR < 10 && !m.mil) {        // a second call within ten seconds: the militia come down from the Hôtel de Ville
+            m.mil = [0, 1, 2].map(i => { const q = NAV.nearestFree(61 + i, 70 + i * 3) || [61, 72]; return mis(mkSol('militia', q[0], q[1], { ally: true, cock: 2, state: 'march', fixed: false })); });
+            say(m.mil[0], 'What’s this? Let that man go, in the name of the city!', 3.5);
+          }
+          m.lastR = RT.time; return true;
+        };
+      },
+      tick: (m, dt) => {
+        const a = m.a; if (!a || a.dead) { failMission(null, true); return false; }
+        const esc = m.g.filter(antEsc);
+        if (!esc.length) { m.res = 'freed'; return true; }
+        m.hold -= dt; m.wait -= dt;
+        // the militia reach the escort: the Gardes will not fight the city over one man
+        if (m.mil) for (const x of m.mil) { if (x.dead) continue; step(x, a.x + 1.5, a.z + 1.5, 5.4, dt); if (d2(x.x, x.z, a.x, a.z) < 25) { for (const g of esc) { say(g, 'Enough. We’re not fighting the city for one man.', 3); g.mis = false; retire(g); } m.res = 'freed'; return true; } }
+        const go = m.hold <= 0 && m.wait <= 0;
+        if (go && a.path) { if (followPath(a, 2.1, dt)) { m.res = 'taken'; return true; } } else a.amp *= .8;
+        if (!a.path && go) { m.res = 'taken'; return true; }
+        const hh = a.h, px = Math.cos(hh), pz = -Math.sin(hh);
+        esc.forEach(g => { const sd = m.g.indexOf(g) ? 1 : -1; step(g, a.x + px * sd * 1.3 - Math.sin(hh) * .4, a.z + pz * sd * 1.3 - Math.cos(hh) * .4, 3.2, dt); });
+        if (m.sg && !m.sg.dead) step(m.sg, a.x + Math.sin(hh) * 1.8, a.z + Math.cos(hh) * 1.8, 3.2, dt);
+        return false;
+      },
+      exit: m => { RT.rallyHook = null; } }
+  ], onDone: m => antA5End(j, m), onFail: m => {
+    m.title = null; castDone('ant-a5');
+    if (!j.a5) { if (castRand('a5') < .85) j.a5 = 'comrades'; else { j.a5 = 'taken'; j.antoine = 'barracks'; } }
+    antA5Clear(m);
+  }, onYield: m => { if (m.sg && !m.sg.dead) say(m.sg, 'Another time, Ferrand.', 3); } });
+}
+const antEsc = g => !!g && !g.dead && g.down <= 0 && !g.follow && !g.hostile && g.state === 'march';
+function antA5Clear(m) {
+  for (const g of (m.g || []).concat(m.mil || [])) if (g && !g.dead && !g.follow && !g.hostile) { g.mis = false; g.keep = false; if (g.state !== 'retire') { g.state = 'retire'; g.t = 10; fleeFrom(g, P.x, P.z, 10); g.state = 'retire'; } }
+  if (m.sg && !m.sg.dead) { m.sg.mis = false; castWalkOff(m.sg); }
+}
+function antA5End(j, m) {
+  castDone('ant-a5'); const a = m.a;
+  if (m.res === 'taken') {
+    j.a5 = 'taken'; j.antoine = 'barracks'; castLog('jeanne.taken');
+    const rt = CASTRT.antoine; rt.taken = false; rt.takenA = null;
+    if (a && !a.dead) { Object.assign(a, { scene: false, mis: false, keep: false }); castWalkOff(a); }
+    for (const g of m.g) if (antEsc(g)) { g.mis = false; g.keep = false; castWalkOff(g); g.state = 'retire'; g.t = 12; }
+    if (m.sg && !m.sg.dead) { m.sg.mis = false; castWalkOff(m.sg); }
+    return;
+  }
+  j.a5 = 'freed'; castRel('antoine', 2, 'a5'); castRel('jeanne', 1, 'a5'); castRumor('ant-a5', 'Place de Grève'); deed('Stopped two Gardes marching a deserter to barracks');
+  antA5Clear(m);
+  if (a && !a.dead) { a.path = null; say(a, 'Back to the guns, then. Thank you, Moreau.', 3.5); }
+}
+
+/* ---- story hooks: the jailbreak, the Bastille ---- */
+// gigGardes: he is out, and goes to ground with the others at the Palais-Royal
+function jeaFreed(m) {
+  if (!jeaOn()) return; const s = castS('jeanne');
+  if (s.antoine === 'abbaye') { s.antoine = 'hidden'; s.freedBy = 'jb'; s.freedDay = G.day; s.hide = 'pr'; castLog('jeanne.freed'); }
+  castMeet('jeanne'); castMeet('antoine'); castRel('jeanne', 2, 'freed');
+  if (G.day === 1) castRumor('jea-boat', 'Faubourg Saint-Germain', castNextDawn());
+  m.ant = m.g && m.g[0];
+}
+function jeaGardesAfter(m) {
+  if (!jeaOn()) return; const a = m.ant;
+  const off = () => { if (a && !a.dead && a.follow) { const i = RT.followers.indexOf(a); if (i >= 0) RT.followers.splice(i, 1); a.follow = false; a.state = 'retire'; a.t = 14; a.keep = false; fleeFrom(a, P.x, P.z, 14); a.state = 'retire'; } };
+  if (G.day !== 1) { talk([['Antoine', 'Jeanne’s friend, the joiner. I owe you my skin, Moreau. I’ll find her myself.']], off); return; }
+  talk([['Antoine', 'Jeanne’s friend, the joiner? I owe you my skin, Moreau.'], ['Antoine', 'Orléans’s garden is full of police spies. Tonight I’ll go to ground on her boat, under the wet sheets, where nobody looks.', [
+    { t: 'I’ll look in on you tomorrow', sub: 'Sunday morning, at the boat.', fn: () => { castPromise('jea-a2'); talk([['Antoine', 'Come before noon. Jeanne says they search the quays on Sundays, when the boats are idle.']], off); } },
+    { t: 'Keep your head down', fn: off }]]]);
+}
+// bastilleMission: one of Hulin's gunners is Antoine, if Jean-Baptiste knows him and he went with the guns
+function jeaBastGd(m) {
+  if (!jeaOn() || !castMet('antoine') || castS('jeanne').antoine !== 'atBastille' || !m.gd || !m.gd[1]) return;
+  m.gd[1].name = 'Antoine'; m.ant = m.gd[1];
+}
+function jeaBastHold(m) { if (m.ant && !m.ant.dead && !m.antSaid) { m.antSaid = 1; say(m.ant, 'Moreau! Put your back into it!', 3); } }
+// From Sunday, Gardes treat the friend of a Garde who trusts him as if he had freed their comrades himself
+function gardesFreed() { return !!G.flags.gardesFreed || (G.day >= 2 && !!CAST.antoine && castMet('antoine') && castWarm('antoine')); }
+
+/* ---- places: her laundry boat, and the loyal sergeant at the Grève ---- */
+CAST.jeanne.setup = () => {
+  const x = JEA.boatX, z = jeaBoatZ(); if (!isWater(x, z, .2)) return;
+  const L = { kind: 'wash', x, z, h: Math.PI / 2, draw: jeaDrawBoat, fixed: true, women: [], beatT: 1 };
+  for (const ox of [-3.5, 2.5]) L.women.push(fixture(x + ox, z - 1.3, Math.PI, () => mkCiv('woman', x + ox, z - 1.3, { state: 'idle', t: 9, sit: true, y: .32, nohit: true, h: Math.PI }), () => { const h = hour(); return G.day < 3 && h > 6 && h < 19; }));
+  RIVERLIFE.push(L);
+  fixture(JEA.sgt[0], JEA.sgt[1], JEA.sgt[2], () => mkNpc('The sergeant', JEA.sgt[0], JEA.sgt[1], JEA.sgt[2], outfit('garde')),
+    () => jeaOn() && G.day === 3 && hour() >= 7 && hour() < 10 && castS('jeanne').antoine === 'withCompany' && !castInit().done['ant-pardon'] && !RT.mission);
+};
+function jeaDrawBoat(L) {
+  drawWash(L);
+  const B = R.B;                                         // a gangplank from the deck up to the quay
+  B.w(L.x + 1, .32, L.z + 3, 0, .12, .7, .08, 3.4, COLS.wood);
+}
+Object.assign(CAST_RUMORS, {
+  'jea-boat': { l: ['There’s a Garde hiding on the laundry boats, they say.', 'Then nobody saw him. Understand?'], about: 'jeanne' },
+  'jea-greve': { l: ['The Gardes have their cannon at the Grève.', 'And a laundress shouting at one of them like his mother.'], about: 'jeanne' },
+  'ant-swiss': { l: ['Hulin’s gunners shielded the Swiss after the surrender. Hard men to thank.'], about: 'antoine' },
+  'ant-a5': { l: ['Two Gardes came to take a deserter at the Grève and went away without him.', 'A joiner talked them out of it, they say.'], about: 'player', tone: 'good' }
+});
+/* ============ THE ABBÉ VALLÉE · a poor patriot priest ============
+   A chaplain at Notre-Dame's side altars, paid a few sous a Mass while the canons of the Chapter live on rents and
+   tithes. Until 1786 he was vicaire at Sainte-Marguerite, the Faubourg's parish: he baptised Toinot, buried
+   Catherine's husband and knew Jean-Baptiste's father. His week is about holding two loyalties when the crowd wants
+   one: on Monday the people's cause and his own Church stand on opposite sides of the gate of Saint-Lazare.
+   He lives mostly in the nave, which the cast's presence code never sees: his beats are offered from talkAbbe, and
+   only Monday at Saint-Lazare puts him in the street. */
+const ABB = { gate: [7, -145, -Math.PI / 2], father: [-41, -157, 1.2], garden: [-19, -131], gardenDoor: [-19, -127.2],
+  search: [[[-34, -150], [-12, -150]], [[-30, -140], [-30, -160]]] };
+const abbOn = () => !!G && !!G.cast && !!CAST.abbe;
+
+CAST.abbe = {
+  name: ABBE, home: 'Île de la Cité', net: 'clergy', allies: ['catherine'],
+  init: () => ({ standing: 0, lazare: null, father: null, stance: null, catherine: null, blessing: null, silent: 0, meet: 0, fau: 0, sermon: 0, monSaid: 0, boys: 0, perkDay: -1 }),
+  outfit: () => abbeOutfit(),
+  // Monday: at the gate of Saint-Lazare, from half past seven if Jean-Baptiste said he would meet him there, otherwise
+  // he arrives late in the morning, after the crowd has had its way
+  slots: [{ at: ABB.gate, h: ABB.gate[2], when: (s, d, h) => d === 3 && s.lazare !== 'stayed' && s.lazare !== 'went' && h >= (s.meet ? 7.5 : 11) && h < 16.5 && !(G.done.lazare && s.lazare !== 'wentWithYou') }],
+  warm: ['God keep you, Jean-Baptiste.'],
+  cold: ['…'],
+  coldEntry: { 1: 'You’re Moreau’s son. I buried your father. Sit, the canons won’t miss a chair.', 2: 'Necker gone. The bishops will sleep well tonight. I shall not.' },
+  talkLabel: () => 'Talk to the Abbé Vallée',
+  talk: () => [[ABBE, 'Take the grain to the Halle. But there are old men in that house, and a chapel.']],
+  morning: (s, d) => {
+    if (d === 3 && s.sermon) return ['Marguerite', 'The women at the fountain heard a priest at Notre-Dame preach yesterday. Liberty, he said. In a cathedral!', 1];
+    if (d === 4 && s.stance === 'shaken') return ['Marguerite', 'They say the young ones jeered a priest at Saint-Lazare. The Abbé Vallée, from Notre-Dame.', 2];
+    return null;
+  },
+  night: (s, d) => {
+    if (d === 0) return s.fau ? 'You lay awake thinking about the Abbé’s two graves at Sainte-Marguerite.' : null;
+    if (d === 2) return s.sermon ? 'The Abbé Vallée preached at a side altar to a crowd off the parvis. The canons shut the choir doors.' : null;
+    if (d === 3) return s.father === 'shielded' ? 'Somewhere in the Cité an old Lazarist father is sleeping in the Abbé Vallée’s bed.' : s.silent ? 'The Abbé Vallée said nothing all evening.' : s.stance === 'shaken' ? 'The Abbé Vallée came back from Saint-Lazare with a torn sleeve.' : null;
+    if (d === 4) return s.catherine === 'bed' ? 'The Abbé Vallée found Mère Catherine a bed of her own at the Hôtel-Dieu.' : null;
+    return null;
+  },
+  overnight: (s, d) => { if (d === 4) castInit().out.abbe = s.stance || 'steady'; },
+  outcome: s => castInit().out.abbe || null,
+  // once a day from Monday, a militia patrol lets the Abbé's joiner go
+  tick: (s, dt) => abbePerk(s),
+  draw: () => abbeDraw()
+};
+
+/* ---- his own decisions ---- */
+CAST_TIMED.push(
+  // Monday afternoon: whatever happened at the gate, he walks back to the Cité
+  { id: 'abbe-north', who: 'abbe', day: 3, at: 16.5, when: s => s.lazare !== 'stayed' && s.lazare !== 'wentWithYou', fn: s => {
+    s.lazare = 'went'; s.stance = 'shaken'; castRumor('abbe-calotin', 'Northern Faubourgs'); castLog('abbe.jeered'); } },
+  { id: 'abbe-back', who: 'abbe', day: 3, at: 16.5, when: s => s.lazare === 'wentWithYou' && !s.father, fn: s => { s.father = 'roughed'; s.stance = 'silent'; } },
+  // Tuesday evening at the Hôtel-Dieu
+  { id: 'abbe-hd', who: 'abbe', day: 4, at: 19, fn: s => {
+    const c = CAST.catherine && castS('catherine');
+    if (c && c.end === 'hotelDieu') s.catherine = 'bed'; else if (c && c.end) s.catherine = 'dawn';
+    castRumor('abbe-hd', 'Île de la Cité'); } }
+);
+
+/* ---- his beats, offered in the nave ---- */
+CAST_BEATS.push(
+  { id: 'abbe-fau', who: 'abbe', day: 0, last: 3, open: () => !!RT.nave, label: () => 'Ask about the Faubourg', play: s => abbeFaubourg(s), offstage: () => {} },
+  { id: 'abbe-sun', who: 'abbe', day: 2, from: 14, to: 19.5, open: () => !!G.flags.necker, label: () => 'Listen to the Abbé preach', play: s => abbeSermon(s), offstage: () => {} },
+  { id: 'abbe-mon', who: 'abbe', day: 3, from: 0, to: 8, label: () => 'Talk to the Abbé', play: s => abbeMonday(s), offstage: () => {} }
+);
+function abbeSermon(s) {
+  castDone('abbe-sun');
+  fadeDo('At a side altar the Abbé Vallée preaches to a crowd that has drifted in off the parvis: market women, porters, two Gardes with their hats in their hands. He reads them the Magnificat. <i>He hath put down the mighty from their seat.</i>', () => {
+    passTime(20); s.sermon = 1; s.standing++; castRel('abbe', 1, 'sermon');
+    return () => talk([[ABBE, 'Liberty is not a sin, my son. What men do with it may be.']]);
+  });
+}
+function abbeMonday(s) {
+  talk([[ABBE, 'Saint-Lazare. They say the Faubourgs will break into the Lazarists’ house this morning for the grain. I am going north.'],
+    [ABBE, 'The fathers there are not hoarders, whatever the crowd says. But they are not saints either: the King lets them store wheat, and they sell it.', [
+      { t: 'I’ll meet you at the gate', sub: 'Saint-Lazare, on the road north.', fn: () => { s.meet = 1; castDone('abbe-mon'); castRel('abbe', 1, 'meet'); talk([[ABBE, 'Then I shall walk faster. God go with you.']]); } },
+      { t: 'Don’t go, Father', sub: 'It is no place for a priest today.', fn: () => { s.lazare = 'stayed'; s.stance = 'apart'; castDone('abbe-mon'); talk([[ABBE, 'No place for a priest. You may be right. God forgive us both if you are.']]); } },
+      { t: 'Say nothing', fn: () => castDone('abbe-mon') }]]]);
+}
+// talkAbbe, before anything else: the cold line, the day's beat, and what he will not say
+function abbeTalkPre(lines, ch) {
+  if (!abbOn()) return false;
+  const s = castS('abbe'), d = G.day; castMeet('abbe');
+  if (d === 3 && s.silent && hour() >= 16) { talk([['', 'The Abbé Vallée does not look up from his breviary. He says nothing at all.']]); return true; }
+  const cl = castColdLine('abbe'); if (cl) lines.unshift(cl);
+  if (d === 3 && !s.monSaid && (s.lazare === 'went' || s.lazare === 'wentWithYou')) { s.monSaid = 1; lines.push([ABBE, 'The grain went to the market, as it should. Then they broke the chapel windows. Both are true.']); if (s.lazare === 'wentWithYou' && !s.boys) { s.boys = 1; lines.push([ABBE, 'There were boys locked in there at their fathers’ request. The crowd let them out with the grain.']); } }
+  if (s.lazare === 'went' && s.stance === 'shaken' && d === 3) lines.push(['', 'His sleeve is torn from the shoulder.']);
+  // in the nave the story cannot fall due (it waits at the door), so his beats are offered whenever their hour is open
+  const C = castInit(), h = hour(), open = id => { const x = CAST_BEATS.find(y => y.id === id); return !!x && !C.done[id] && beatOpen(x, d, h); };
+  if (open('abbe-mon')) { abbeMonday(s); return true; }
+  if (open('abbe-sun')) ch.unshift({ t: 'Stay and hear him preach', sub: 'A side altar, a crowd off the parvis. Twenty minutes.', fn: () => abbeSermon(s) });
+  if (d <= 3 && !s.fau) ch.push({ t: 'Ask about the Faubourg', sub: 'He was vicaire at Sainte-Marguerite until three years ago.', fn: () => abbeFaubourg(s) });
+  return false;
+}
+function abbeFaubourg(s) {
+  s.fau = 1; castDone('abbe-fau'); castRel('abbe', 1, 'faubourg');
+  talk([[ABBE, 'I was in Sainte-Marguerite when Réveillon spoke. He said bread should be cheaper. By nightfall the Faubourg had heard that wages should be lower.'],
+    [ABBE, 'Four days later they burned his house, and the troops fired into the crowd. I buried two of them. Boys.'],
+    ['', 'Réveillon, a wallpaper maker, spoke at the Sainte-Marguerite electoral assembly on 23 April 1789. On 27 and 28 April crowds sacked his house and the troops fired. The official count was about 25 dead; others put it in the hundreds.'],
+    [ABBE, 'A rumour is a word that has walked across Paris without its coat. Remember that, this week.']]);
+}
+
+/* ---- Saint-Lazare: the cornered father, and the back gate (A6) ---- */
+// lazareMission, as it starts: if he is at the gate, he is with Jean-Baptiste
+function abbeLazStart() {
+  if (!abbOn()) return; const s = castS('abbe'), a = castAgent('abbe');
+  if (!a || a.dp > 60 || s.lazare) return;
+  s.lazare = 'wentWithYou'; castMeet('abbe'); castLog('abbe.withYou');
+  say(a, 'Take the grain to the Halle. But there are old men in that house, and a chapel.', 4.5);
+}
+// the gate is down: a Lazarist father is cornered in the courtyard, by the chapel
+function abbeGateDown() {
+  if (!abbOn() || castS('abbe').lazare !== 'wentWithYou' || RT.castSub) return;
+  const p = NAV.nearestFree(ABB.father[0], ABB.father[1]) || ABB.father;
+  const f = mis(mkNpc('An old Lazarist father', p[0], p[1], ABB.father[2], Object.assign(outfit('priest'), { hat: 0, hair: K(0xd8d4cc) }), { nohit: true, noFace: true }));
+  const jeer = [0, 1, 2].map(i => { const an = 1.2 + i * 1.6, q = NAV.nearestFree(p[0] + Math.sin(an) * 2.2, p[1] + Math.cos(an) * 2.2) || p; return mis(mkCiv('artisan', q[0], q[1], { state: 'gather', gx: q[0], gz: q[1], fx: p[0], fz: p[1], scripted: true })); });
+  RT.castSub = { kind: 'father', t: 30, f, jeer, phase: 'ask', tick: abbeSubTick };
+  speakLater(jeer[0], 'Where’s the grain, calotin? Where’s the grain?', .6, 3);
+  const a = castAgent('abbe'); if (a) speakLater(a, 'Moreau! In the courtyard, by the chapel! An old man!', 1.4, 3.5);
+}
+function abbeSubTick(dt) {
+  const q = RT.castSub, s = castS('abbe'), m = RT.mission;
+  const inStep = m && m.id === 'lazare' && m.i === 2;
+  q.t -= dt;
+  if (q.phase === 'ask') {
+    if (!inStep || q.t <= 0) { abbeFather(q, s, 'ignored'); return; }
+    // the man is shoved about while nobody stands up for him
+    if (Math.random() < dt * .5) { const j = pick(q.jeer); if (j && !j.dead) { j.wave = 1; say(j, pick(['Shout it, Father! Vive le Tiers État!', 'Fat on our bread!', 'Where’s the key, old man?']), 2.6); } }
+    return;
+  }
+  if (q.phase === 'escort') {
+    const f = q.f, done = !f || f.dead || d2(f.x, f.z, ABB.garden[0], ABB.garden[1]) < 4;
+    if (done || !inStep) { abbeFather(q, s, q.blocked ? 'roughed' : 'shielded'); return; }
+    if (q.t <= 0) { abbeFather(q, s, d2(f.x, f.z, ABB.garden[0], ABB.garden[1]) < 64 && !q.blocked ? 'shielded' : 'roughed'); return; }
+    // two men search the courtyard
+    for (let i = 0; i < q.srch.length; i++) { const g = q.srch[i]; if (g.dead || g.down > 0) continue; const R_ = ABB.search[i], w = R_[g.leg || 0]; if (step(g, w[0], w[1], 1.9, dt) < .5) g.leg = 1 - (g.leg || 0); }
+    if (q.blocked) {
+      q.bt -= dt; f.escort = false;
+      if (q.bt <= 0) { abbeFather(q, s, 'roughed'); return; }
+      return;
+    }
+    let seen = updCones(dt);
+    if (!seen) for (const c of RT.cones) if (c && !c.a.dead && coneSees(c, f.x, f.z)) { c.seeF = (c.seeF || 0) + dt; if (c.seeF > .6) { seen = c.a; break; } } else if (c) c.seeF = 0;
+    if (seen) {
+      q.blocked = true; q.bt = 5; f.escort = false; RT.cones = []; if (R.cones) R.cones.forEach(c => { c.visible = false; });
+      say(seen, 'Hoi! Where are you taking the calotin?', 3); SFX.shout();
+      for (const g of q.srch) if (!g.dead) { g.gx = f.x + rnd(-1, 1); g.gz = f.z + rnd(-1, 1); g.fx = f.x; g.fz = f.z; g.state = 'gather'; }
+      RT.rallyHook = () => {
+        if (!q.blocked) return false;
+        if (d2(P.x, P.z, f.x, f.z) > 14 * 14) return false;
+        say(P, pick(['He’s an old man! Let him be!', 'The grain is yours. He isn’t.']), 2.2); SFX.murmur();
+        if (rnd() < (castWarm('abbe') ? .85 : .45)) { q.blocked = false; RT.rallyHook = null; f.escort = true; for (const g of q.srch) if (!g.dead) { say(g, 'Bah. Take him, then.', 2.5); g.state = 'idle'; g.scripted = false; } q.srch = []; }
+        else say(pick(q.srch.filter(g => !g.dead)) || f, 'Priests’ man!', 2.4);
+        return true;
+      };
+    }
+  }
+}
+function abbeFather(q, s, how) {
+  const f = q.f; RT.rallyHook = null;
+  if (RT.cones.length && RT.mission && RT.mission.id === 'lazare' && RT.mission.i < 4) { RT.cones = []; if (R.cones) R.cones.forEach(c => { c.visible = false; }); }
+  if (how === 'shielded') {
+    s.father = 'shielded'; s.stance = 'steady'; castLog('abbe.shielded'); deed('Got an old Lazarist father out through the garden gate of Saint-Lazare');
+    if (f && !f.dead) { say(f, 'God keep you, my son.', 3); Object.assign(f, { escort: false, mis: false, keep: true, route: true, pspd: 1.6 }); goTo(f, ABB.gardenDoor[0], ABB.gardenDoor[1] - 1.2); f.onArrive = x => { SFX.door(); x.dead = true; }; }
+  } else {
+    s.father = 'roughed'; s.stance = 'silent';
+    if (how === 'let') { castRel('abbe', -2, 'let'); s.silent = 1; } else if (how === 'ignored') castRel('abbe', -1, 'ignored');
+    if (f && !f.dead) {
+      f.down = 9; f.fall = .01; f.escort = false;
+      const j = q.jeer.find(x => !x.dead); if (j) say(j, 'Shout it, Father! Vive le Tiers État!', 3);
+      speakLater(f, 'Vive… le Tiers État.', 2.2, 3);
+      const after = { kind: 'father', t: 3.5, f, tick: dt => { after.t -= dt; if (after.t > 0 && !f.dead) return; RT.castSub = null; if (!f.dead) { f.down = 0; f.fall = 0; Object.assign(f, { mis: false, keep: false }); castWalkOff(f); } } };
+      for (const j2 of q.jeer.concat(q.srch || [])) if (!j2.dead) { j2.scripted = false; j2.amb = true; j2.keep = false; j2.mis = false; j2.gx = undefined; j2.fx = undefined; j2.state = 'idle'; j2.t = rnd(1, 3); }
+      RT.castSub = after; return;
+    }
+  }
+  for (const j of q.jeer.concat(q.srch || [])) if (!j.dead) { j.scripted = false; j.amb = true; j.keep = false; j.mis = false; j.gx = undefined; j.fx = undefined; j.state = 'idle'; j.t = rnd(1, 3); }
+  RT.castSub = null;
+}
+// the prompt over the cornered father
+function abbeFatherLabel() { const q = RT.castSub; return q && q.kind === 'father' && q.phase === 'ask' && q.f && !q.f.dead && q.f.dp < 3.4 ? 'Stand between the crowd and the old priest' : null; }
+function abbeFatherUse() {
+  const q = RT.castSub; if (!q || q.phase !== 'ask') return;
+  const s = castS('abbe');
+  talk([['An old Lazarist father', 'I have the key to nothing, my children. I am seventy-one. I teach the catechism.'],
+    ['', 'The men round him are not hungry now: they have found the cellar. One of them has the old man by the collar.', [
+      { t: 'Stand between them', sub: 'The young ones will call you a priests’ man.', fn: () => abbeStand(q, s) },
+      { t: 'Let them be', sub: 'They will shove him about. They will not kill him.', fn: () => abbeFather(q, s, 'let') }]]]);
+}
+function abbeStand(q, s) {
+  castRel('abbe', 3, 'stood'); addAura(-2, null, true); castRumor('abbe-joiner', 'Northern Faubourgs');
+  // the crowd's zeal for the man who stood over a priest drops: two of his followers leave him
+  let n = 0; for (const a of RT.followers.slice()) { if (n >= 2) break; a.zeal = (a.zeal || 60) - 40; if (a.kind === 'civ' && a.zeal < 50) { say(a, pick(['Priests’ man!', 'I didn’t come here to guard calotins.']), 2.6); const i = RT.followers.indexOf(a); if (i >= 0) RT.followers.splice(i, 1); dropFollower(a); n++; } }
+  for (const j of q.jeer) if (!j.dead) { say(j, pick(['Priests’ man!', 'Suit yourself.']), 2.4); j.state = 'idle'; j.scripted = false; }
+  // A6: across the courtyard to the garden gate while the crowd is busy at the granary
+  const f = q.f; Object.assign(f, { escort: true, espd: 2.6, fixed: false, noFace: false, route: null, home: null });
+  q.phase = 'escort'; q.t = Math.max(q.t, 24); q.blocked = false;
+  q.srch = ABB.search.map(R_ => { const p = NAV.nearestFree(R_[0][0], R_[0][1]) || R_[0]; return mis(mkCiv('artisan', p[0], p[1], { scripted: true, state: 'search', keep: true, nohit: false })); });
+  RT.cones = q.srch.map(a => ({ a, range: 9 }));
+  say(f, 'The garden gate, my son. On the south wall.', 3);
+}
+// the garden gate in the south wall
+const cGarden = K(0x5a4632);
+function abbeDraw() {
+  if (!abbOn() || G.day !== 3 || dPl(ABB.gardenDoor[0], ABB.gardenDoor[1]) > 90) return;
+  R.B.w(ABB.gardenDoor[0], 1.05, ABB.gardenDoor[1], 0, 0, 1.4, 2.1, .12, cGarden);
+}
+// warm with the Abbé: once a day from Monday, a militia patrol at Heat 1 lets the player go
+function abbePerk(s) {
+  if (G.day < 3 || s.perkDay === G.day || G.heat <= 0 || heatStars() !== 1 || !castMet('abbe') || !castWarm('abbe')) return;
+  const a = AG.find(x => !x.dead && x.kind === 'sol' && x.unit === 'militia' && x.hostile && x.down <= 0 && x.dp < 10 && NAV.los(x.x, x.z, P.x, P.z)); if (!a) return;
+  s.perkDay = G.day; say(a, 'The Abbé Vallée’s joiner. Go on.', 3.4); clearHeat(); castLog('abbe.perk');
+}
+CAST.abbe.setup = () => {
+  const p = poi({ x: ABB.father[0], z: ABB.father[1], r: 3.4, use: abbeFatherUse,
+    label: () => { const q = RT.castSub; if (q && q.f && !q.f.dead) { p.x = q.f.x; p.z = q.f.z; } return abbeFatherLabel(); } });
+};
+Object.assign(CAST_RUMORS, {
+  'abbe-calotin': { l: ['A calotin tried to stop us at Saint-Lazare.', 'The Abbé from Notre-Dame? He gave us bread in May.'], about: 'abbe' },
+  'abbe-joiner': { l: ['The Moreau joiner stood over a Lazarist in the courtyard.', 'Priests’ man, then.'], about: 'player', tone: 'bad' },
+  'abbe-hd': { l: ['The poor chaplain from Notre-Dame is at the Hôtel-Dieu with his sleeves rolled up.'], about: 'abbe' }
 });
 /* ============================ 11 · DEBRIEF ============================ */
 const QUESTIONS = [
