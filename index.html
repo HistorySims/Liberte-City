@@ -4211,17 +4211,11 @@ function knockout() {
     return () => { if (lost) toast('You lost ' + lost + ' sous.', 'bad'); if (m && m.title) toast('“' + m.title + '” failed. You can try again.', 'bad'); };
   });
 }
-const CLOCK_RATE = 1.5;                  // game minutes per real second: 6 am to midnight is twelve minutes of play
-const TRAVEL_RATE = .5;                  // ...but only a third of that while he is getting somewhere, so a walk across Paris costs under an hour, not two
-// Travelling: moving on foot, on horseback, by cart or boat, with nothing in his arms, no game at the bench, and no Watch on his heels.
-// Standing about, working, carrying a load or a fight runs the clock at the full rate. The rate eases between the two,
-// so a pause at a corner does not jerk the clock.
-function travelling() { return P.speed > .5 && !P.carry && !RT.mg && !RT.freeze && P.down <= 0 && heatStars() === 0; }
+const CLOCK_RATE = .5;                   // game minutes per real second: a street walk of 100 m is about ten minutes, a crossing of Paris under the hour.
+                                         // Work, sleep and story scenes jump the clock forward themselves, so a whole day runs about 40 to 60 minutes of play.
 function updateClock(dt) {
   if (RT.clockStop) return;
-  const tr = travelling(), want = tr ? TRAVEL_RATE : CLOCK_RATE;
-  if (tr && RT.mode === 'play' && (RT.travT = (RT.travT || 0) + dt) > 5) tip('travel', 'Time runs slowly while you are on the move, and at full speed when you stop, work, carry a load or fight.'); RT.clockR = RT.clockR === undefined ? want : RT.clockR + (want - RT.clockR) * Math.min(1, dt * 1.6);
-  const h0 = G.clock / 60, h1 = advanceClock(dt * RT.clockR, Infinity, true);     // the cast's clock runs in there; the hour's warnings stay below, in their old order
+  const h0 = G.clock / 60, h1 = advanceClock(dt * CLOCK_RATE, Infinity, true);     // the cast's clock runs in there; the hour's warnings stay below, in their old order
   if (h0 < 12 && h1 >= 12) { scarePigeons(W.noonGun[0], W.noonGun[2], 45); if (d2(P.x, P.z, W.noonGun[0], W.noonGun[2]) < 70 * 70) { SFX.musket(true); FX.flash(W.noonGun[0], 1.6, W.noonGun[2] - .6); if (d2(P.x, P.z, W.noonGun[0], W.noonGun[2]) < 30 * 30) toast('Noon: the little sun-cannon of the Palais-Royal goes off.'); } else SFX.bell(196, .08); }
   if (h0 < 18 && h1 >= 18) SFX.bell(165, .1);
   timeWarnings(h0, h1);
@@ -10164,7 +10158,7 @@ function showHowTo() {
   card({ kick: 'How to play', title: 'Bread, Aura and Heat', html:
     '<table><tr><th>Do</th><th>Keyboard</th><th>Touch</th></tr><tr><td>Walk · run</td><td><kbd>W A S D</kbd> or arrows · hold <kbd>Shift</kbd></td><td>Left stick · push it to the edge</td></tr><tr><td>Talk, buy, enter, take a job</td><td><kbd>E</kbd> or <kbd>Enter</kbd></td><td><kbd>ACT</kbd></td></tr><tr><td>Strike, smash, fire</td><td><kbd>Space</kbd></td><td><kbd>STRIKE</kbd></td></tr><tr><td>Rally people to you</td><td><kbd>Q</kbd></td><td><kbd>RALLY</kbd></td></tr><tr><td>Pocket map &amp; ledger</td><td><kbd>M</kbd> or <kbd>Tab</kbd></td><td><kbd>MAP</kbd></td></tr><tr><td>Look around</td><td>Drag with the mouse · wheel zooms</td><td>Drag on the picture</td></tr></table>' +
     '<p><b>Bread.</b> Every day before midnight, bring a four-pound loaf home. Top-left shows your purse, today’s price and how much hunger your household can still bear. Three hungry nights and you are turned out.</p>' +
-    '<p><b>Aura</b> — the gold bar — is how far the street trusts you. It decides how many people fall in behind you when you rally them. It grows when you work beside your neighbours, share bread, carry news and stand up for them. <b>Strike a neighbour and the street warns you once; after that every blow costs Aura, and soon your crowd.</b> Some things in Paris can only be done by a crowd.</p><p><b>No job today?</b> Help neighbours who wave you over, hand out pamphlets for the pamphleteers, or tear down the King\u2019s notices — all of it builds Aura. Crates and barrels can be smashed freely; a horse can be hired for 2 sous.</p><p><b>Getting about.</b> The clock runs slowly while you are on the move, and at full speed when you stop, work, carry something or fight. Crossing Paris on foot takes about three quarters of an hour; a horse makes it half that.</p>' +
+    '<p><b>Aura</b> — the gold bar — is how far the street trusts you. It decides how many people fall in behind you when you rally them. It grows when you work beside your neighbours, share bread, carry news and stand up for them. <b>Strike a neighbour and the street warns you once; after that every blow costs Aura, and soon your crowd.</b> Some things in Paris can only be done by a crowd.</p><p><b>No job today?</b> Help neighbours who wave you over, hand out pamphlets for the pamphleteers, or tear down the King\u2019s notices — all of it builds Aura. Crates and barrels can be smashed freely; a horse can be hired for 2 sous.</p><p><b>Getting about.</b> Crossing Paris on foot takes about three quarters of an hour of the day; a horse makes it half that. A job at the bench or on the barges takes the whole day in one go.</p>' +
     '<p><b>Heat</b> — the fleurs-de-lis, top-right — is the garrison’s interest in you: first the Watch, then the Gardes Françaises, then the Royal-Allemand cavalry, then the Swiss. Break their line of sight, duck into narrow alleys (horses cannot follow) or lie low in a tavern. A big enough crowd makes soldiers lose heart — and the Gardes Françaises may come over to you if you call on them.</p>' +
     '<p style="font-size:14px;color:var(--soft)">The game saves by itself. Gold markers are work and errands; red markers are the story; blue are bread and taverns.</p>' });
 }
