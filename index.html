@@ -3465,16 +3465,18 @@ function hitBreakable(b, dmg) {
   if (b.hp <= 0) { b.alive = false; SFX.crash(); FX.chips(b.x, 1.4, b.z, 14, b.metal ? 0x8a8a90 : C.woodL); FX.dust(b.x, b.z, 8); if (b.col) { b.col.off = true; NAV.rebuild(b.col.x0, b.col.z0, b.col.x1, b.col.z1); } if (b.onBreak) b.onBreak(b); }
 }
 function addBreakable(o) { const b = Object.assign({ r: .8, hp: 6, alive: true, shake: 0, label: 'Smash' }, o); b.max = b.hp; BRK.push(b); return b; }
+const WALK_SPD = 5;                      // a brisk walk (it was 6.2, nearly a run); the sprint, the horse and the loads are unchanged
 function hitCivilian(a) {
   a.down = 2.8; a.fall = .01; SFX.thud(); FX.dust(a.x, a.z, 3); G.st.civHits++;
   for (const b of AG) if (b !== a && b.kind === 'civ' && !b.follow && !b.fixed && b.down <= 0 && b.dp < 15) fleeFrom(b, P.x, P.z, 6);
-  // The street forgives one blow, and remembers the next: 4 Aura, then 8 and half the crowd, then 12 and all of it.
+  // The street forgives one blow with a warning, and remembers the next: 4 Aura, then 8 and half the crowd, then 12 and all of it.
   // Each three hours without striking anyone, the count steps down by one.
   const now = G.day * 1440 + G.clock, H = G.hits || (G.hits = { n: 0, at: now });
   H.n = Math.max(0, H.n - Math.floor(Math.max(0, now - H.at) / 180)) + 1; H.at = now;
-  const k = Math.min(3, H.n), n = RT.followers.length;
-  if (k === 1) addAura(-4, n ? 'You struck a neighbour. Your crowd mutters, and stays — this once.' : 'You struck a neighbour. The street saw it.');
-  else if (k === 2) { const go = RT.followers.splice(n - Math.ceil(n / 2)); for (const f of go) { if (f.kind === 'sol') { f.follow = false; f.keep = false; fleeFrom(f, P.x, P.z, 9); f.state = 'retire'; f.t = 9; } else dropFollower(f, true); } addAura(-8, n ? 'Again? Half your crowd walks away.' : 'Again? The street is losing patience with you.'); }
+  const k = Math.min(4, H.n), n = RT.followers.length;
+  if (k === 1) { toast('You struck a neighbour. People stare. Do it again and the street will hold it against you.', 'bad'); SFX.bad(); }
+  else if (k === 2) addAura(-4, n ? 'Again? Your crowd mutters, and stays — this once.' : 'Again? The street saw it.');
+  else if (k === 3) { const go = RT.followers.splice(n - Math.ceil(n / 2)); for (const f of go) { if (f.kind === 'sol') { f.follow = false; f.keep = false; fleeFrom(f, P.x, P.z, 9); f.state = 'retire'; f.t = 9; } else dropFollower(f, true); } addAura(-8, n ? 'And again. Half your crowd walks away.' : 'And again. The street is losing patience with you.'); }
   else { disperseCrowd(true); addAura(-12, n ? 'You struck a neighbour. Your crowd melts away.' : 'You struck a neighbour. The street will remember.'); }
   crime('hitCiv');
 }
@@ -3549,7 +3551,7 @@ function updatePlayer(dt) {
       const wx = fx * -my + rx * mx, wz = fz * -my + rz * mx, want = Math.atan2(wx, wz);
       const rid = P.mount > 0, tr = rid ? 5 : 11; P.h += clamp(angDiff(P.h, want), -tr * dt, tr * dt);
       const sprint = IN.sprint && P.st > 1 && !P.carry && !RT.slow;
-      let sp = rid ? (sprint ? 14 : 8.5) : sprint ? 9.4 : 6.2; if (P.carry) sp = P.carrySpd || 4.4; if (RT.slow) sp = Math.min(sp, RT.slow); sp *= clamp(mag * 1.25, .35, 1);
+      let sp = rid ? (sprint ? 14 : 8.5) : sprint ? 9.4 : WALK_SPD; if (P.carry) sp = P.carrySpd || 4.4; if (RT.slow) sp = Math.min(sp, RT.slow); sp *= clamp(mag * 1.25, .35, 1);
       if (sprint) { P.st = Math.max(0, P.st - (rid ? 6 : 15) * dt); P.stWait = .7; }
       const k = Math.max(.2, Math.cos(angDiff(P.h, want))), stp = sp * dt * k;
       P.x += Math.sin(P.h) * stp; P.z += Math.cos(P.h) * stp; P.speed = sp * k; moving = true;
@@ -3700,7 +3702,7 @@ function addAura(n, why, quiet) {
   if (quiet || (!d && !why)) return;
   toast((d >= 0 ? '+' : '') + d + ' Aura' + (why ? ' — ' + why : ''), n < 0 ? 'bad' : 'good');
   if (n > 0) tip('aura', 'Aura, the gold bar, is how far the street trusts you. The more you have, the more people follow when you rally them (' + keyName('rally') + '). Some things in Paris need a crowd.');
-  else tip('aura-', 'Strike a neighbour and the street trusts you less. Do it again and your crowd starts to walk away; keep at it and your Aura collapses.');
+  else tip('aura-', 'Strike your neighbours and the street trusts you less. Keep at it and your crowd starts to walk away, then your Aura collapses.');
   if (n < 0) SFX.bad();
 }
 function auraTier() { let t = AURA_TIERS[0][1]; for (const a of AURA_TIERS) if (G.aura >= a[0]) t = a[1]; return t; }
@@ -3943,9 +3945,9 @@ const LOC = {
 NOGO.push([-334, 184, -295, 248], [-62, -186, -4, -125], [130, -14, 186, 10], [-178, -122, -150, -108]);
 const POI = [];
 function poi(o) { if (o.r === undefined) o.r = 2.8; POI.push(o); return o; }
-function nearestPOI() {
+function nearestPOI() {            // a 'low' spot (a place to sit) gives way to anything else in reach
   let best = null, bd = 1e9, bl = null;
-  for (const p of POI) { const d = d2(p.x, p.z, P.x, P.z); if (d > p.r * p.r || d > bd) continue; const l = p.label(); if (l) { best = p; bd = d; bl = l; } }
+  for (const p of POI) { const d0 = d2(p.x, p.z, P.x, P.z); if (d0 > p.r * p.r) continue; const d = p.low ? d0 + 1e4 : d0; if (d > bd) continue; const l = p.label(); if (l) { best = p; bd = d; bl = l; } }
   if (best) best._l = bl; return best;
 }
 
@@ -4013,7 +4015,30 @@ function tavernMenu(name) {
     buttons: [
       { label: 'Lie low for an hour — 1 sou', off: G.sous < 1 || (hot && seen), fn: () => fadeDo('You nurse one cup of thin red wine for an hour.', () => { addSous(-1, 'other'); passTime(60); clearHeat(); P.hp = Math.min(100, P.hp + 40); G.st.hides++; return () => toast('The street has forgotten you. Heat cleared.', 'good'); }) },
       { label: 'Listen to the talk', fn: () => { passTime(10); talk([['Tavern talk', pick(TAVERN_TALK[G.day])]]); } },
+      { label: 'Sit a while (free)', off: hot && seen, fn: () => setTimeout(() => restCard('a bench at the back of ' + name), 0) },
       { label: 'Leave' }] });
+}
+
+/* ---- resting: waiting for something without standing about in real time ----
+   A doorstep stone, a fountain's rim or a tavern bench. Half an hour, an hour, two, or until the next big thing today.
+   Never with the Watch after you, on a job, carrying something or on horseback; never past half past eleven at night. */
+const REST_UNTIL = () => INVITES.filter(v => v.day === G.day).map(v => [v.from, v.title]).concat(G.day === 4 && !G.flags.bastilleDone ? [[12, 'the march on the Bastille']] : []);
+function canRest() { return !RT.mission && !P.carry && !P.mount && !P.drive && !P.boat && heatStars() === 0 && G.clock < 23 * 60; }
+function restCard(where) {
+  if (!canRest()) { toast(heatStars() ? 'Not with the Watch looking for you.' : 'Not now.', 'bad'); return; }
+  const now = G.clock, last = 23.5 * 60, opts = [];
+  for (const m of [30, 60, 120]) if (now + m <= last) opts.push([m, m < 60 ? 'Half an hour' : m === 60 ? 'An hour' : 'Two hours']);
+  for (const [h, what] of REST_UNTIL()) { const m = Math.round(h * 60 - now); if (m >= 15 && m <= 360) opts.push([m, 'Until ' + hm(h) + ' (' + what + ')']); }
+  const rest = m => fadeDo(pick(['You sit and watch the street go by.', 'You sit, and let your feet stop aching.', 'You sit and listen to the street: carts, bells, somebody arguing about the price of bread.']), () => {
+    passTime(m); P.st = 100; P.hp = Math.min(100, P.hp + m / 3); G.st.rests = (G.st.rests || 0) + 1; return () => toast('It is ' + hm(G.clock / 60) + '.', '');
+  });
+  card({ kick: 'Rest', title: 'Sit on ' + where, html: '<p>It is ' + hm(now / 60) + '. How long will you sit?</p>',
+    buttons: opts.map(o => ({ label: o[1], fn: () => rest(o[0]) })).concat([{ label: 'Get up' }]) });
+}
+function setupRest() {
+  const lab = t => () => P.speed < .5 && canRest() && !RT.attic && !RT.nave ? t : null;     // only once he has stopped: no prompt flicking past every doorstep
+  for (const s of W.seats) poi({ x: s[0], z: s[1], r: 1.5, low: true, label: lab('Sit on the step a while'), use: () => restCard('a doorstep') });
+  for (const f of W.fountains) poi({ x: f[0], z: f[1], r: (f[2] || 1.5) + 1.6, low: true, label: lab('Sit on the fountain’s rim'), use: () => restCard('the rim of the fountain') });
 }
 
 /* ---- people with a fixed place in the day ---- */
@@ -4209,7 +4234,8 @@ function knockout() {
     return () => { if (lost) toast('You lost ' + lost + ' sous.', 'bad'); if (m && m.title) toast('“' + m.title + '” failed. You can try again.', 'bad'); };
   });
 }
-const CLOCK_RATE = 1.5;                  // game minutes per real second: 6 am to midnight is twelve minutes of play
+const CLOCK_RATE = .5;                   // game minutes per real second: a street walk of 100 m is about ten minutes, a crossing of Paris under the hour.
+                                         // Work, sleep and story scenes jump the clock forward themselves, so a whole day runs about 40 to 60 minutes of play.
 function updateClock(dt) {
   if (RT.clockStop) return;
   const h0 = G.clock / 60, h1 = advanceClock(dt * CLOCK_RATE, Infinity, true);     // the cast's clock runs in there; the hour's warnings stay below, in their old order
@@ -4484,7 +4510,7 @@ function pamphPOI(x, z) {
 }
 function pamphMission() {
   startMission({ id: 'pamph', title: 'Pamphlets for the Street', steps: [
-    { obj: 'Hand pamphlets to passers-by (0/8) — walk up to people', enter: m => { m.n = 0; m.given = new Set(); P.carry = 'papers'; P.carrySpd = 6.2; },
+    { obj: 'Hand pamphlets to passers-by (0/8) — walk up to people', enter: m => { m.n = 0; m.given = new Set(); P.carry = 'papers'; P.carrySpd = WALK_SPD; },
       tick: m => {
         if (!RT.stepPOI || !RT.stepPOI.who || RT.stepPOI.who.dead || RT.stepPOI.who.dp > 2.8) {
           RT.stepPOI = null; let best = null, bd = 2.6;
@@ -7294,7 +7320,7 @@ function gigPressRun() {
         }
         return m.wt <= 0;
       }, exit: () => { hideMeter(); RT.rallyHook = null; } },
-    ST_.run(m => { P.carry = 'papers'; P.carrySpd = 6.2; m.left = spots.slice(); toast('Four broadsides, any order. The marker shows the nearest wall.'); }),
+    ST_.run(m => { P.carry = 'papers'; P.carrySpd = WALK_SPD; m.left = spots.slice(); toast('Four broadsides, any order. The marker shows the nearest wall.'); }),
     { obj: m => 'Paste up the broadsides across Paris (0/4)', mark: m => { let b = null, bd = 1e9; for (const s of m.left) { const d = d2(s[0], s[1], P.x, P.z); if (d < bd) { bd = d; b = s; } } m.nearS = b; return b ? [b[0], b[1], 1.8] : null; },
       tick: m => {
         const b = m.nearS; if (b && near(b, 3) && !RT.stepPOI) RT.stepPOI = { x: b[0], z: b[1], r: 3.2, label: 'Paste up a broadside — ' + b[2], use: () => { RT.stepPOI = null; m.left.splice(m.left.indexOf(b), 1); RT.props.push({ kind: 'bill', x: b[0], z: b[1], h: rnd(TAU) }); SFX.page(); FX.dust(b[0], b[1], 2); setObjective('Paste up the broadsides across Paris (' + (4 - m.left.length) + '/4)'); const d = districtAt(b[0], b[1]); if (!G.st.rallied.includes(d)) G.st.rallied.push(d); } };
@@ -10155,7 +10181,7 @@ function showHowTo() {
   card({ kick: 'How to play', title: 'Bread, Aura and Heat', html:
     '<table><tr><th>Do</th><th>Keyboard</th><th>Touch</th></tr><tr><td>Walk · run</td><td><kbd>W A S D</kbd> or arrows · hold <kbd>Shift</kbd></td><td>Left stick · push it to the edge</td></tr><tr><td>Talk, buy, enter, take a job</td><td><kbd>E</kbd> or <kbd>Enter</kbd></td><td><kbd>ACT</kbd></td></tr><tr><td>Strike, smash, fire</td><td><kbd>Space</kbd></td><td><kbd>STRIKE</kbd></td></tr><tr><td>Rally people to you</td><td><kbd>Q</kbd></td><td><kbd>RALLY</kbd></td></tr><tr><td>Pocket map &amp; ledger</td><td><kbd>M</kbd> or <kbd>Tab</kbd></td><td><kbd>MAP</kbd></td></tr><tr><td>Look around</td><td>Drag with the mouse · wheel zooms</td><td>Drag on the picture</td></tr></table>' +
     '<p><b>Bread.</b> Every day before midnight, bring a four-pound loaf home. Top-left shows your purse, today’s price and how much hunger your household can still bear. Three hungry nights and you are turned out.</p>' +
-    '<p><b>Aura</b> — the gold bar — is how far the street trusts you. It decides how many people fall in behind you when you rally them. It grows when you work beside your neighbours, share bread, carry news and stand up for them. <b>Strike your neighbours and it falls fast: the first blow costs a little, the next ones cost you your crowd.</b> Some things in Paris can only be done by a crowd.</p><p><b>No job today?</b> Help neighbours who wave you over, hand out pamphlets for the pamphleteers, or tear down the King\u2019s notices — all of it builds Aura. Crates and barrels can be smashed freely; a horse can be hired for 2 sous.</p>' +
+    '<p><b>Aura</b> — the gold bar — is how far the street trusts you. It decides how many people fall in behind you when you rally them. It grows when you work beside your neighbours, share bread, carry news and stand up for them. <b>Strike a neighbour and the street warns you once; after that every blow costs Aura, and soon your crowd.</b> Some things in Paris can only be done by a crowd.</p><p><b>No job today?</b> Help neighbours who wave you over, hand out pamphlets for the pamphleteers, or tear down the King\u2019s notices — all of it builds Aura. Crates and barrels can be smashed freely; a horse can be hired for 2 sous.</p><p><b>Getting about.</b> Crossing Paris on foot takes about three quarters of an hour of the day; a horse makes it half that. A job at the bench or on the barges takes the whole day in one go. Early for something? Sit on a doorstep, a fountain’s rim or a tavern bench and rest until it starts.</p>' +
     '<p><b>Heat</b> — the fleurs-de-lis, top-right — is the garrison’s interest in you: first the Watch, then the Gardes Françaises, then the Royal-Allemand cavalry, then the Swiss. Break their line of sight, duck into narrow alleys (horses cannot follow) or lie low in a tavern. A big enough crowd makes soldiers lose heart — and the Gardes Françaises may come over to you if you call on them.</p>' +
     '<p style="font-size:14px;color:var(--soft)">The game saves by itself. Gold markers are work and errands; red markers are the story; blue are bread and taverns.</p>' });
 }
@@ -10164,7 +10190,7 @@ function showTeacher() {
     '<div class="promo"><div class="pk">Free from History Sims</div><p><b>Liberté City is free.</b> It comes from <b>History Sims</b>, a Teachers Pay Teachers store of browser-based history simulations for grades 6–12, from ancient Rome to the Gilded Age. They run on Chromebooks with no student logins, and most come with a student packet and teacher guide.</p>' +
     '<p>Following on from this game: <i>French Revolution Simulation &amp; Inquiry: Estates General to Reign of Terror</i>, and <i>Death of Marat</i>, a Reign of Terror mystery.</p>' +
     '<a class="btn pri" href="https://www.teacherspayteachers.com/store/history-sims" target="_blank" rel="noopener">Visit the History Sims store ↗</a></div>' +
-    '<p><b>What it is.</b> A 45–60 minute open-world simulation of Paris from July 10 to 14, 1789, built as homework or a supplement, not as a lesson in itself. Students play a journeyman joiner of the Faubourg Saint-Antoine who must bring home a loaf of bread every night.</p>' +
+    '<p><b>What it is.</b> A 45–60 minute open-world simulation of Paris from July 10 to 14, 1789, built to be played at home at the student’s own pace (the five days take several hours), not in a class period. Students play a journeyman joiner of the Faubourg Saint-Antoine who must bring home a loaf of bread every night.</p>' +
     '<p><b>How much of the story is optional.</b> Bread every day, the news of Necker\u2019s dismissal and the Bastille are compulsory. The procession, the burning of the barrière, Saint-Lazare and the Invalides are invitations a student may accept, accept without the neighbour boy, or refuse — and the debrief records which. Taking the boy along to three or more of them gets him wounded at the Bastille.</p><p><b>What it is meant to teach.</b></p><ul><li>The revolution of July 1789 grew out of a subsistence crisis: two deliberately uneventful days establish the wage-and-bread squeeze <i>before</i> Necker’s dismissal.</li><li>Crowds were not random: the Aura meter makes collective action depend on trust, and punishes violence against neighbours.</li><li>The sequence and geography of July 12–14: Palais-Royal, the barrières, Saint-Lazare, the militia, the Invalides, the Bastille.</li><li>Popular ideas of justice (<i>taxation populaire</i>) and their dark edge (the death of de Launay).</li></ul>' +
     '<p><b>What students hand in.</b> The game ends with a <i>Historical Record &amp; Debrief</i>: their choices and ledger, what really happened, what the game simplified, and three or four discussion questions with answer boxes. One button copies everything as plain text for your LMS.</p>' +
     '<p><b>Good to know.</b> Progress saves in the browser (one save per device). Violence is not graphic, but the killing of de Launay is described. Prices and wages are scaled; the debrief says exactly how. It runs from a single HTML file and needs an internet connection only to load the 3D library.</p>' +
@@ -10300,7 +10326,7 @@ function beginGame(resume) {
   }
 }
 function init() {
-  try { buildWorld(); buildBarricades(); NAV.build(); initRender(); buildMapImage(); setupFixtures(); setupPOIs(); setupStreet(); setupChoices(); setupLife(); setupLittle(); setupShows(); setupFish(); setupBoat(); setupSavant(); setupHome(); setupErrands(); setupCite(); setupCast(); applyGfx(store.get('liberte-city-gfx') || 'auto'); }
+  try { buildWorld(); buildBarricades(); NAV.build(); initRender(); buildMapImage(); setupFixtures(); setupPOIs(); setupStreet(); setupChoices(); setupLife(); setupRest(); setupLittle(); setupShows(); setupFish(); setupBoat(); setupSavant(); setupHome(); setupErrands(); setupCite(); setupCast(); applyGfx(store.get('liberte-city-gfx') || 'auto'); }
   catch (e) { console.error(e); $('loadMsg').textContent = 'Paris could not be built on this device: ' + e.message; return; }
   G = newGame(); RT.props = [];
   CAM.mode = 'orbit'; CAM.otx = 168; CAM.otz = -22; CAM.oty = 9; CAM.oy = 56; CAM.odist = 138; CAM.yaw = 2.3; P.x = 168; P.z = -22;
