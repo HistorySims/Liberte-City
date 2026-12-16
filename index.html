@@ -6138,6 +6138,16 @@ async function readCode(text) {
 
 /* ---- the secret words ---- */
 function noteCode(c) { (G.codes || (G.codes = [])).includes(c) || G.codes.push(c); }
+// straight to the Marais hurdy-gurdy, song started (for trying the minigame)
+function vielleCheat(tries) {
+  tries = tries || 0;
+  if (RT.mode !== 'play' || UI.dlg) { if (tries < 80) setTimeout(() => vielleCheat(tries + 1), 150); return; }   // wait out the fade into the day
+  if (RT.mission) failMission(null, true);
+  if (hour() < 9) clockTo(9 * 60 + 5);
+  if (!vielleOpen()) { toast('The hurdy-gurdy boys have gone for the day. Try again in the morning.', 'bad'); return; }
+  const V = VIELLES[0]; if (!V) return;
+  placeAt(V.px, V.pz, V.h); updFixtures(); vielleStart(V, VL_TUNES[0]);
+}
 // jump to a day of the story, as if you had lived the days before it quietly at home
 function jumpDay(d) {
   const keep = { sous: G.sous, aura: G.aura, codes: G.codes };
@@ -6154,6 +6164,7 @@ function applyCheat(t) {
   if (w === 'rosebud') { G.sous += 1000; noteCode('rosebud'); SFX.coin(); toast('+1000 sous. Somewhere, a tax-farmer weeps.', 'coin'); return true; }
   if (w === 'maincharacter') { G.aura = 100; G.st.peakAura = 100; noteCode('maincharacter'); SFX.good(); toast('Full Aura. The whole street knows your name.', ''); return true; }
   if (day) { jumpDay(+day[1] - 1); return true; }
+  if (w === 'hurdygurdy') { noteCode('hurdygurdy'); vielleCheat(); return true; }
   return false;
 }
 
@@ -6176,10 +6187,10 @@ function showEnterCode(fromTitle) {
 }
 async function useCode(fromTitle) {
   const el = $('codeIn'), msg = $('codeMsg'), t = el ? el.value : ''; if (!t.trim()) return;
-  const isWord = /^\s*(rosebud|maincharacter|###day[1-5])\s*$/i.test(t);
+  const isWord = /^\s*(rosebud|maincharacter|hurdy\s*gurdy|###day[1-5])\s*$/i.test(t);
   if (isWord) {
     closeCard();
-    if (fromTitle) { $('title').classList.add('hide'); SFX.init(); CAM.mode = 'follow'; G = newGame(); store.del(SAVE_KEY); setMode('play'); if (!/###day/i.test(t)) startDay(0); }
+    if (fromTitle) { $('title').classList.add('hide'); SFX.init(); CAM.mode = 'follow'; G = newGame(); store.del(SAVE_KEY); setMode('play'); if (/hurdy/i.test(t)) G.flags.morn0 = 1; if (!/###day/i.test(t)) startDay(0); }
     applyCheat(t); return;
   }
   let g = null; try { g = await readCode(t); } catch (e) { g = null; }
