@@ -4518,6 +4518,7 @@ function drawDynamic(dt) {
       case 'bill': B.w(p.x, 2, p.z, p.h || 0, 0, .9, 1.2, .05, K(0xf2ecdc)); B.w(p.x, 2.35, p.z + (p.nz || 0) * .03 + .0, p.h || 0, 0, .6, .12, .07, K(0x1f1b16)); break;
       case 'ring': R.Ring.flatAt(p.x, .2, p.z, p.r || 1.6, p.col || cGold, .8 + Math.sin(t * 5) * .2); break;
       case 'flag': B.w(p.x, 4, p.z, 0, 0, .12, 8, .12, cWoodD); B.w(p.x, 7.2, p.z + .9, 0, 0, .05, 1.2, 1.8, K(0xf2ecdc)); break;
+      case 'crate': B.w(p.x, .34, p.z, p.h || 0, 0, .8, .68, .6, cWood); B.w(p.x, .69, p.z, p.h || 0, 0, .84, .04, .64, cWoodD); break;
       case 'basket': if (p.held) break; R.Cy.w(p.x, .17, p.z, 0, 0, .56, .34, .56, cWicker); if (p.fill) B.w(p.x, .35, p.z, p.h || 0, 0, .42, .05, .42, p.fill); break;
     }
   }
@@ -9210,7 +9211,7 @@ function stChase(o) {
   return { obj: o.obj, mark: m => m.th && !m.th.dead ? [m.th.x, m.th.z, 1.3] : null,
     enter: m => {
       const a = typeof o.who === 'function' ? o.who(m) : o.who; m.th = a; m.ct = T; m.caught = null; m.leg = 0; m.wp = 0;
-      if (!a) return; mis(a); if (a.fix) { a.fix.a = null; a.fix = null; }
+      if (!a) return; mis(a); if (a.fix) { a.fix.a = null; a.fix = null; } a.dp = hyp(a.x - P.x, a.z - P.z);     // a thief made this frame has no distance yet
       Object.assign(a, { culprit: true, scripted: true, nohit: false, fixed: false, noFace: true, state: 'thief', path: null, want: null, escort: false, route: null, follow: false, scene: true });
       a.onStruck = () => { m.caught = 'struck'; };
       if (o.shout) say(a, o.shout);
@@ -9256,7 +9257,10 @@ function stHold(o) {
   return { obj: o.obj, mark: [o.at[0], o.at[1], 3],
     enter: m => {
       m.items = []; m.gr = []; m.ht = T; m.next = o.first === undefined ? 3 : o.first; m.spawned = 0; m.fury = 0; m.calms = 0; m.helpers = [];
-      for (let i = 0; i < N; i++) { const p = o.itemAt ? o.itemAt(i) : [o.at[0] + (i - (N - 1) / 2) * .8, o.at[1]]; const it = { kind: 'basket', x: p[0], z: p[1], hx: p[0], hz: p[1], held: null, lost: false, back: 0, fill: o.fill }; m.items.push(it); RT.props.push(it); }
+      // protect: one person instead of the things on a stall; whoever lays hands on him is a culprit (B7)
+      const pa = o.protect ? (typeof o.protect === 'function' ? o.protect(m) : o.protect) : null;
+      if (pa) { const it = { kind: null, agent: pa, x: pa.x, z: pa.z, hx: pa.x, hz: pa.z, held: null, lost: false, back: 0 }; Object.assign(pa, { scene: true, fixed: false, route: null, path: null, want: null }); m.items.push(it); }
+      else for (let i = 0; i < N; i++) { const p = o.itemAt ? o.itemAt(i) : [o.at[0] + (i - (N - 1) / 2) * .8, o.at[1]]; const it = { kind: 'basket', x: p[0], z: p[1], hx: p[0], hz: p[1], held: null, lost: false, back: 0, fill: o.fill }; m.items.push(it); RT.props.push(it); }
       RT.rallyHook = () => {
         if (d2(P.x, P.z, o.at[0], o.at[1]) > 18 * 18) { toast('Too far from the stall to be heard.', '', 'hold'); return true; }
         if (RT.time - (m.lastCalm || -9) < 2.5) { toast('Catch your breath: they will not hear the same shout twice in a row.', '', 'calm'); return true; }
@@ -9277,6 +9281,11 @@ function stHold(o) {
       if (m.next <= 0 && m.spawned < (o.grabbers || 3) && m.items.some(it => !it.held && !it.lost)) { m.next = o.every || 7; m.spawned++; const g = o.spawn ? o.spawn(m) : holdGrabber(o.at); if (g) { g.phase = 'go'; m.gr.push(g); } }
       for (const g of m.gr) holdGrab(g, m, o, dt);
       for (const it of m.items) if (!it.held && !it.lost && it.back > 0) { it.back -= dt; if (it.back <= 0) { it.x = it.hx; it.z = it.hz; } }
+      for (const it of m.items) if (it.agent && !it.agent.dead) {          // the one they are after: dragged by a grabber, or back to his place
+        const pa = it.agent;
+        if (it.held) { pa.x = it.held.x + Math.sin(it.held.h) * -.7; pa.z = it.held.z + Math.cos(it.held.h) * -.7; pa.amp = .6; }
+        else if (!it.lost) { if (d2(pa.x, pa.z, it.hx, it.hz) > .2) step(pa, it.hx, it.hz, 3, dt); it.x = pa.x; it.z = pa.z; }
+      }
       if (o.tick) o.tick(m, dt);
       return m.ht <= 0 || m.items.every(it => it.lost);
     },
@@ -9295,7 +9304,7 @@ function holdGrab(g, m, o, dt) {
     const d = hyp(it.x - g.x, it.z - g.z);
     if (d > 1.1) { if (d < 8 && NAV.walkLine(g.x, g.z, it.x, it.z)) { g.path = null; step(g, it.x, it.z, g.gspd || 4.4, dt); } else { if (!g.path && !g.want) goTo(g, it.x, it.z); followPath(g, g.gspd || 4.4, dt); } }
     else {                                                     // caught in the act: from now on a blow costs nothing
-      it.held = g; g.carry = 'basket'; g.culprit = true; g.phase = 'run'; say(g, pick(o.grabLines || ['Mine now!', 'The people’s price!', 'Out of the way!']));
+      it.held = g; g.carry = it.agent ? null : 'basket'; g.culprit = true; g.phase = 'run'; say(g, pick(o.grabLines || ['Mine now!', 'The people’s price!', 'Out of the way!']));
       g.onStruck = () => holdDrop(g); const ax = g.x - o.at[0], az = g.z - o.at[1], ad = hyp(ax, az) || 1;
       const q = NAV.nearestFree(o.at[0] + ax / ad * 30, o.at[1] + az / ad * 30) || NAV.randomNear(o.at[0], o.at[1], 26, 34); g.path = null; if (q) goTo(g, q[0], q[1]);
     }
@@ -11181,7 +11190,7 @@ CAST.babet = {
     { at: BAB.braid.slice(0, 2), h: BAB.braid[2], when: (s, d, h) => d === 0 && h >= 7 && h < 7.5 },
     { at: BAB.shop.slice(0, 2), h: BAB.shop[2], when: (s, d, h) => d <= 1 && h >= 9 && h < 13 },
     { at: BAB.leave.slice(0, 2), h: BAB.leave[2], when: (s, d, h) => d === 2 && h >= 8.75 && h < 9.2 },
-    { at: BAB.door.slice(0, 2), h: BAB.door[2], when: (s, d, h) => d === 0 ? h >= 15 && h < 21 : d === 1 ? (h >= 7 && h < 7.5) || (h >= 16 && h < 21) : d === 2 ? h >= 9.5 && h < 21 : d === 3 ? h >= 8 && h < 14 : d === 4 ? h >= 10.5 && h < 20 : false }
+    { at: BAB.door.slice(0, 2), h: BAB.door[2], when: (s, d, h) => d === 0 ? h >= 15 && h < 21 : d === 1 ? (h >= 7 && h < 7.5) || (h >= 16 && h < 21) : d === 2 ? h >= 9.5 && h < 21 : d === 3 ? h >= 8 && h < 14 : d === 4 ? h >= 7.5 && h < 20 : false }
   ],
   gravity: () => 0,
   talk: (s, d) => { learnName('babet');
@@ -11224,7 +11233,7 @@ function gigCrate() {
     const s = castS('babet'); if (!s.shifts[d]) { s.shifts[d] = 'done'; castMeet('babet'); learnName('babet'); castRel('babet', 1, 'crates'); }
     const clean = !(G.heat > 0) && G.st.civHits + G.st.solHits === hits0;
     talk([['The forewoman', CRATE_PAY[d] + ' sous. Madame’s compliments, and she says the corners are true.'],
-      ['Babet', d === 0 ? 'Babet. I trim, you nail. You kept the sawdust off my ribbons, which is more than the last one did.' : 'Same again. You’re still here, then.']].concat(s.shifts[d] === 'done' ? babHint(d, clean) : []));
+      ['Babet', d === 0 ? 'Babet. I trim, you nail. You kept the sawdust off my ribbons, which is more than the last one did.' : 'Same again. You’re still here, then.']].concat(s.shifts[d] === 'done' ? babHint(d, clean).concat(babB1Offer(d)) : []));
   } });
 }
 /* ============ THE ROUSSELS · a trimmer's family, a few doors east of Gérard's forge ============
@@ -11643,6 +11652,295 @@ function milAnswer(r) {
   }
   rec(id, 'wrong'); deed('Gave the militia a name: ' + nameShow(id));
   talk([[CORP, 'We’ll have a word with them.']]);
+}
+/* ============ ACTION · the scenes of batch two that run, fight, carry or hold (B1–B4, B6–B8) ============
+   Batch one's rules hold: the culprit rule, soldiers stay soldiers, nobody is killed and nobody bleeds, there is
+   never a dead end, and every scene is an ordinary cast mission that gives way to the story. B5, the Garde-Meuble,
+   is its own set (step 8). */
+
+/* ---- two step helpers ---- */
+// a step that only runs when cond(m) holds when it is reached (the run that follows a sneak gone wrong)
+function stIf(cond, st) {
+  return { obj: st.obj, mark: m => m._skip ? null : typeof st.mark === 'function' ? st.mark(m) : st.mark || null,
+    enter: m => { m._skip = !cond(m); if (!m._skip && st.enter) st.enter(m); },
+    tick: (m, dt) => m._skip || st.tick(m, dt),
+    exit: m => { if (!m._skip && st.exit) st.exit(m); } };
+}
+// Run from somebody. Pursuers run at about 8.6 against the player's 9.4. Out of their sight for six seconds, or 60 m
+// clear, and they give up. Caught means shoved down and robbed of a sou, never more. A blow drops one for a moment
+// (they laid hands first: the culprit rule).
+function stFlee(o) {
+  const T = o.time || 45;
+  return { obj: o.obj || 'Get away from them!', mark: null,
+    enter: m => {
+      const L = typeof o.from === 'function' ? o.from(m) : o.from; m.pu = (L || []).filter(a => a && !a.dead); m.ft = T; m.unseen = 0; m.fl = null; m.rp = 0;
+      for (const a of m.pu) { mis(a); a.dp = hyp(a.x - P.x, a.z - P.z); if (a.fix) { a.fix.a = null; a.fix = null; } Object.assign(a, { scripted: true, fixed: false, scene: true, culprit: true, noFace: false, route: null, escort: false, follow: false, path: null, want: null, state: 'chase' }); a.onStruck = () => {}; }
+      if (o.shout && m.pu[0]) say(m.pu[0], o.shout, 2.6);
+    },
+    tick: (m, dt) => {
+      m.ft -= dt; m.rp -= dt; let seen = false, far = true, by = null;
+      for (const a of m.pu) {
+        if (a.dead) continue; if (a.dp < 60) far = false; if (a.down > 0) continue;
+        if (a.dp < 45 && NAV.los(a.x, a.z, P.x, P.z)) seen = true;
+        if (a.dp < 1.25 && P.down <= 0 && P.inv <= 0) { by = a; break; }
+        if (a.dp < 6 && NAV.walkLine(a.x, a.z, P.x, P.z)) { a.path = null; step(a, P.x, P.z, o.speed || 8.6, dt); }
+        else { if (m.rp <= 0 || (!a.path && !a.want)) goTo(a, P.x, P.z); followPath(a, o.speed || 8.6, dt); }
+      }
+      if (m.rp <= 0) m.rp = .6;
+      m.unseen = seen ? 0 : m.unseen + dt;
+      showMeter(o.meter || 'Out of their sight', Math.min(6, m.unseen).toFixed(0) + ' / 6 s', 'bar', Math.min(1, m.unseen / 6), '#a8263b');
+      if (by) { m.fl = 'caught'; hurtPlayer(6, by.x, by.z, true); if (G.sous > 0) { G.sous--; G.st.lost = (G.st.lost || 0) + 1; UI.dirty = true; } toast('They shove you down and take a sou.', 'bad'); }
+      else if (m.unseen >= 6 || far || m.ft <= 0 || !m.pu.some(a => !a.dead)) m.fl = 'lost';
+      if (!m.fl) return false;
+      for (const a of m.pu) if (!a.dead) { a.culprit = false; a.onStruck = null; chaseRelease(a); }
+      if (m.fl === 'caught' && o.onCaught) o.onCaught(m); if (m.fl === 'lost' && o.onLost) o.onLost(m);
+      return true;
+    },
+    exit: () => hideMeter() };
+}
+Object.assign(ST_, { flee: stFlee });
+// the new keys these scenes keep, deep-filled into old saves like every other cast key
+[['babet', { b1: null }], ['colas', { b2: null }], ['inspector', { b3: null, b6: null }], ['denis', { thief: null }], ['mj', { tueHome: false }]]
+  .forEach(([id, k]) => { const f = CAST[id].init; CAST[id].init = () => Object.assign(f(), k); });
+const followersNear = (x, z, r) => RT.followers.filter(a => !a.dead && d2(a.x, a.z, x, z) < r * r).length;
+const actNpc = (name, x, z, o, extra) => { const p = NAV.nearestFree(x, z) || [x, z]; return mis(mkNpc(name, p[0], p[1], 0, o, Object.assign({ fixed: false, scene: true }, extra || {}))); };
+const escortOf = (a, spd) => { Object.assign(a, { escort: true, espd: spd || 4.6, fixed: false, scene: true, route: null, path: null, want: null, noFace: false }); return a; };
+
+/* ---- B1 · the bandbox: Saturday after the crate shift, across the Pont Royal to the rue de Grenelle ---- */
+const B1 = { bridge: [-205, 137], court: LOC.comtesseCourt };
+function babB1Offer(d) {
+  const s = castS('babet'); if (d !== 1 || s.b1) return [];
+  return [[CAST.babet.name, 'Madame wants a crate and my bandbox at a comtesse’s in the rue de Grenelle. Across the river. Will you carry the crate? I’ll carry the box.', [
+    { t: 'Carry the crate', sub: 'Across the Pont Royal to the Faubourg Saint-Germain.', fn: () => babB1() },
+    { t: 'Not today', fn: () => { s.b1 = 'declined'; } }]]];
+}
+function babB1() {
+  const s = castS('babet'), B = () => CAST.babet.name;
+  castMission('babet', { id: 'bab-b1', title: 'The Bandbox', steps: [
+    { obj: 'Carry the crate to the comtesse’s hôtel in the rue de Grenelle, over the Pont Royal', mark: [B1.bridge[0], B1.bridge[1] - 20, 4],
+      enter: m => { P.carry = 'crate'; P.carrySpd = 4.0; m.b = escortOf(actNpc(B(), CRATE.door[0] + 1.2, CRATE.door[1] - 1.2, CAST.babet.outfit(), { nohit: true, keep: true })); },
+      tick: m => { if (!P.carry) { P.carry = 'crate'; P.carrySpd = 4.0; } return Math.abs(P.x - B1.bridge[0]) < 7 && P.z > 122 && P.z < 152; } },
+    ST_.chase({ obj: 'A boy has Babet’s bandbox! Run him down, or let it go', time: 30,
+      who: m => {
+        m.crateAt = [P.x, P.z]; P.carry = null; toast('You drop the crate.'); const b = m.b;
+        let p = null; for (let i = 0; i < 8 && !p; i++) { const q = NAV.randomNear(b.x, b.z, 3.5, 6); if (q && d2(q[0], q[1], P.x, P.z) > 12) p = q; } p = p || [b.x + 4, b.z];
+        const t = mkCiv('child', p[0], p[1], { name: 'A boy' }); t.dp = hyp(t.x - P.x, t.z - P.z); t.prop = 13; b.prop = 0; b.escort = false;
+        say(b, 'Leave it! It’s a year of my wages!', 3); SFX.shout(); return t;
+      },
+      onCatch: (m, a) => { m.got = true; a.prop = 0; say(a, 'Here! Take it!'); } }),
+    { obj: 'Pick the crate up again', mark: m => [m.crateAt[0], m.crateAt[1], 2],
+      enter: m => { m.cr = { kind: 'crate', x: m.crateAt[0], z: m.crateAt[1] }; RT.props.push(m.cr); m.used = false; RT.stepPOI = { x: m.cr.x, z: m.cr.z, r: 2.4, label: 'Pick up the crate', use: () => { RT.stepPOI = null; m.used = true; } }; if (m.b && !m.b.dead) { if (m.got) m.b.prop = 13; escortOf(m.b); } },
+      tick: m => m.used, exit: m => { const i = RT.props.indexOf(m.cr); if (i >= 0) RT.props.splice(i, 1); P.carry = 'crate'; P.carrySpd = 4.0; } },
+    { obj: 'Carry the crate into the comtesse’s courtyard, rue de Grenelle', mark: [B1.court[0], B1.court[1], 2.6], tick: () => { if (!P.carry) { P.carry = 'crate'; P.carrySpd = 4.0; } return near(B1.court, 2.6); }, exit: () => { P.carry = null; } }
+  ], onDone: m => {
+    castDone('bab-b1'); castMeet('denis');
+    const L = [['The coachman', 'Roussel’s work, that braid. Best trimmer in the Faubourg, and he’s in La Force for it.']];
+    if (m.got) { s.b1 = 'caught'; castRel('babet', 1, 'bandbox'); addSous(2, 'honest', 'the steward’s tip'); deed('Ran down the boy who snatched Babet’s bandbox on the Pont Royal'); L.push(['The steward', 'Two sous for your trouble. Madame leaves before the week is out. Everyone does.'], [B(), 'A year of my wages, and you ran for it. I won’t forget that.']); }
+    else { s.b1 = 'lost'; castRel('babet', -1, 'bandbox'); L.push([B(), 'Two days’ pay, Madame will dock me for that box. Two days.']); }
+    talk(L); if (m.b && !m.b.dead) castWalkOff(m.b);
+  }, onFail: m => { if (!s.b1) s.b1 = 'lost'; castDone('bab-b1'); if (m.b && !m.b.dead) castWalkOff(m.b); P.carry = null; } });
+}
+CAST_BEATS.push({ id: 'bab-b1', who: 'babet', day: 1, from: 13, to: 16, ready: () => false, label: () => '', play: () => {}, offstage: s => { if (!s.b1) s.b1 = 'none'; } });
+
+/* ---- B2 · bread through the bars: Saturday night with Colas, at La Force ---- */
+const B2 = { win: LOC.laForceWin, wa: [105.6, -48], wb: [105.6, -70], wc: [94, -66.5], wd: [110, -66.5] };
+CAST_BEATS.push({ id: 'col-b2', who: 'colas', day: 1, from: 20, to: 22, label: () => 'Talk to ' + CAST.colas.name, call: 'Joiner! I need you tonight.',
+  play: s => {
+    learnName('colas'); const C = () => CAST.colas.name;
+    talk([[C(), 'Bread for my father. Don’t ask.'], [C(), 'The turnkey takes a sou at the wicket and keeps half. Or there’s the side lane: the debtors’ windows give onto the street, and the Watch walks it.', [
+      { t: 'Pay the turnkey', sub: 'A sou, and he keeps half the loaf.', off: G.sous < 1, fn: () => colB2(s, 'wicket') },
+      { t: 'The side lane', sub: 'Get him to the window past the Watch.', fn: () => colB2(s, 'lane') },
+      { t: 'Not tonight', fn: () => { castDone('col-b2'); s.b2 = 'no'; talk([[C(), 'Then I’ll go alone.']]); } }]]]);
+  }, offstage: s => { if (!s.b2) s.b2 = 'alone'; } });
+function colB2(s, how) {
+  const c = castTake('colas'); if (!c) { castDone('col-b2'); return; }
+  const fed = () => { const d = castS('denis'); if (!d.fed.includes(G.day)) d.fed.push(G.day); s.guilt = Math.max(0, s.guilt - 1); };
+  const steps = how === 'wicket' ? [
+    { obj: 'Take Colas to the wicket of La Force', mark: [ROU.wicket[0], ROU.wicket[1], 2.4], enter: () => escortOf(c), tick: () => near(ROU.wicket, 2.4) && d2(c.x, c.z, P.x, P.z) < 25 }
+  ] : [
+    ST_.sneak({ obj: 'Get Colas to the debtors’ window in the side lane, out of the Watch’s lanterns', to: B2.win, r: 1.8, escort: () => c, espd: 4.6,
+      patrols: m => { m.w1 = patrol('guet', B2.wa, B2.wb, { pspd: 1.8 }); m.w2 = patrol('guet', B2.wc, B2.wd, { pspd: 1.6 }); return [{ a: m.w1, range: 10 }, { a: m.w2, range: 10 }]; },
+      onSeen: (m, w) => { say(w, 'You two! What are you doing in this lane?', 2.6); SFX.shout(); }, tick: m => !!m.seen }),
+    stIf(m => !!m.seen, ST_.flee({ obj: 'The Watch! Run, and lose them', from: m => [m.w1, m.w2], onCaught: m => { m.caught = true; } }))
+  ];
+  castMission('colas', { id: 'col-b2', title: 'Bread Through the Bars', steps, onDone: m => {
+    castDone('col-b2');
+    if (how === 'wicket') { G.sous -= 1; G.st.spentOther += 1; UI.dirty = true; s.b2 = 'wicket'; fed(); talk([['', 'The turnkey breaks the loaf in two in front of you and keeps the bigger half.'], [CAST.denis.name, 'Colas? Colas. Is he working? Tell me he’s working.']]); }
+    else if (!m.seen) { s.b2 = 'window'; fed(); castRel('colas', 1, 'b2'); deed('Got Colas to his father’s window at La Force past the Watch'); learnName('denis'); talk([['', 'A hand comes through the bars and closes on the bread.'], [CAST.denis.name, 'My boy. My boy. Go home before they see you.']]); }
+    else { s.b2 = 'taken'; s.patience = Math.max(0, s.patience - 1); talk([[CAST.colas.name, 'They took the bread. All of it. And Gérard will hear I was out after dark.']]); }
+    castLetGo('colas');
+  }, onFail: () => { if (!s.b2) s.b2 = 'alone'; castDone('col-b2'); castLetGo('colas'); } });
+}
+
+/* ---- B3 · the ruin, Monday morning: Barnabé's two comrades are waiting where the inspector should be ---- */
+CAST.inspector.tick = s => {
+  if (G.day !== 3 || s.ambush !== true || s.b3 || RT.mission || !castFree() || castStoryDue(.25)) return;
+  const h = hour(); if (h < 9 || h >= 10.5 || dPl(LOC.ruinIn[0], LOC.ruinIn[1]) > 7) return;
+  vasB3(s);
+};
+function vasB3(s) {
+  const o = () => Object.assign(outfit('artisan'), { top: K(0x5a4e44) }), q = LOC.ruinIn;
+  const men = [actNpc('A Lyonnais', q[0] - 1.4, q[1] - 1.5, o()), actNpc('A Lyonnais', q[0] + 1.4, q[1] - 1.8, o())];
+  men.forEach(a => { a.nohit = false; a.h = Math.atan2(P.x - a.x, P.z - a.z); });
+  const end = (how, L) => { s.b3 = how; castLog('inspector.b3.' + how); if (how !== 'faced') castRumor('lyon-joiner', FAUBOURG); if (L) talk(L); };
+  const fight = () => castMission('inspector', { id: 'vas-b3', title: 'The Ruin', stopClock: true, steps: [
+    { obj: 'They have their hands on you. Knock them down', mark: null,
+      enter: m => { m.hit = 0; m.t = 25; men.forEach(a => { Object.assign(a, { culprit: true, scripted: true, state: 'chase' }); a.onStruck = () => { m.hit++; setTimeout(() => { if (!a.dead) chaseRelease(a); }, 1500); }; }); say(men[0], 'Hold him!', 2); },
+      tick: (m, dt) => { m.t -= dt; for (const a of men) if (!a.dead && a.down <= 0 && a.culprit) step(a, P.x, P.z, 5, dt); if (m.t <= 0) { hurtPlayer(6, men[0].x, men[0].z, true); if (G.sous > 0) G.sous--; m.lost = true; return true; } return m.hit >= 2; },
+      exit: () => men.forEach(a => { if (!a.dead) { a.culprit = false; a.onStruck = null; chaseRelease(a); } }) }
+  ], onDone: m => { if (m.lost) end('shoved', [['', 'They knock you down, take a sou and walk out through the gap in the wall.']]); else { deed('Fought off two men from Lyon at the ruin'); end('fought', [['', 'They pick themselves up and go, one holding his jaw.'], ['A Lyonnais', 'We’ll be asking about a joiner. Remember that.']]); } },
+  onFail: () => { if (!s.b3) end('fled'); } });
+  const run = () => castMission('inspector', { id: 'vas-b3', title: 'The Ruin', steps: [ST_.flee({ obj: 'Run. Lose them in the streets', from: () => men, shout: 'There he goes!' })],
+    onDone: m => end(m.fl === 'caught' ? 'shoved' : 'fled'), onFail: () => { if (!s.b3) end('fled'); } });
+  talk([['A Lyonnais', 'You were seen coming here. Twice.'], ['A Lyonnais', 'Barnabé’s in the Châtelet since last night. Somebody gave his name. Somebody who comes to this ruin.', [
+    { t: 'Deny it', sub: 'They believe a man the street trusts.', fn: () => {
+      const vouch = castWarm('colas') ? 'colas' : castWarm('catherine') ? 'catherine' : null;
+      if (G.aura >= 30 || vouch) { end('faced', [['', vouch ? 'A voice from the gap in the wall: ' + CAST[vouch].name + ', who knows you. “Him? He’s a joiner. He lives on our stair.”' : 'They look at you for a long moment. Half the Faubourg knows your face, and none of it says mouche.'], ['A Lyonnais', 'Then somebody else. We’ll find him.']]); men.forEach(castWalkOff); }
+      else talk([['A Lyonnais', 'Liar.']], fight);
+    } },
+    { t: 'Fight', sub: 'They lay hands on you first.', fn: fight },
+    { t: 'Run', fn: run }]]]);
+}
+CAST_RUMORS['lyon-joiner'] = { l: ['The Lyonnais are asking about a joiner.', 'What joiner? — One who goes to the ruin.'], about: 'player', tone: 'bad' };
+
+/* ---- B4 · La Force, Monday: the gate, the debtors, and the thief at the barred window ---- */
+CAST_BEATS.push({ id: 'rou-b4', who: 'mj', day: 3, from: 11, to: 13, auto: 9, ready: () => castSlotAt('mj') === 1, label: () => 'Talk to ' + CAST.mj.name,
+  play: () => rouB4(), offstage: () => { const d = castS('denis'); if (!d.freedBy) { d.free = true; d.freedBy = 'crowd'; castLog('denis.freed.crowd'); } } });
+function rouB4() {
+  const d = castS('denis'), c = castS('colas'), M = () => CAST.mj.name; learnName('mj');
+  const g = LOC.laForce;
+  castMission('mj', { id: 'rou-b4', title: 'La Force', steps: [
+    { obj: 'The crowd is gathering at the gate of La Force', mark: [g[0], g[1] + 2, 3],
+      enter: m => { m.crowd = spawnCrowd(10, g[0], g[1] + 5, 4.5, { fx: g[0], fz: g[1], cheer: true }); m.crowd.forEach(a => { mis(a); a.ttl = 400; }); say(castAgent('mj') || m.crowd[0], 'Open it! There are fathers in there for a few livres!', 3); SFX.murmur(); },
+      tick: () => near([g[0], g[1] + 2], 4) },
+    ST_.smash('Break the gate of La Force with the crowd', () => [addBreakable({ x: g[0], z: g[1] - .2, r: 1.3, hp: 8, kind: 'door', crowd: true, label: 'Break the prison gate', onBreak: () => { SFX.cheer(1); } })]),
+    { obj: 'Find Denis Roussel among the debtors in the yard', mark: [LOC.laForceYard[0], LOC.laForceYard[1], 2.4],
+      enter: m => { m.debt = [0, 1, 2, 3].map(i => actNpc('A debtor', LOC.laForceYard[0] - 3 + i * 2, LOC.laForceYard[1] - 1.5, Object.assign(outfit('artisan'), { top: K(0x6a6258) }))); m.den = actNpc(CAST.denis.name, LOC.laForceYard[0], LOC.laForceYard[1] - .4, CAST.denis.outfit(), { nohit: true }); for (const a of m.debt) castWalkOff(a); },
+      tick: m => m.den && m.den.dp < 2.6 },
+    { obj: 'A man calls from a barred window of the criminal wing', mark: [LOC.laForceWin[0] - 3, LOC.laForceWin[1] + 1, 2.4],
+      enter: m => { m.used = false; RT.stepPOI = { x: LOC.laForceWin[0] - 3, z: LOC.laForceWin[1] + 1, r: 2.6, label: 'Go to the barred window', use: () => { RT.stepPOI = null; talk([['A prisoner', 'I took a coat in January. A coat! Let me out too.'], ['', 'The crowd is freeing debtors only. Nobody here will help you with this door.', [
+        { t: 'Open his door', sub: 'Alone. They will jeer.', fn: () => { m.thief = 'open'; m.used = true; } },
+        { t: 'Leave him', fn: () => { m.thief = 'left'; m.used = true; } }]]]); } }; },
+      tick: m => m.used },
+    stIf(m => m.thief === 'open', ST_.smash('Break open the thief’s door. The crowd won’t help', () => [addBreakable({ x: LOC.laForceWin[0] - 3, z: LOC.laForceWin[1] + .4, r: 1, hp: 6, kind: 'door', crowd: false, label: 'Break the cell door', onBreak: () => { addHeat(1); deed('Let a thief out of La Force with the debtors'); } })]))
+  ], onDone: m => {
+    castDone('rou-b4'); d.free = true; d.freedBy = colasMonday(c) === 'laForce' ? 'colas' : 'jb'; d.thief = m.thief; castLog('denis.freed.' + d.freedBy); castRel('mj', 1, 'b4'); castRel('denis', 1, 'b4');
+    if (m.thief === 'open') m.crowd.slice(0, 3).forEach((a, i) => speakLater(a, pick(['Thief-lover!', 'Debtors, we said! Debtors!', 'Let the thieves rot!']), i * 1.2, 2.4));
+    deed('Broke the gate of La Force with the crowd');
+    card({ kick: 'What really happened', title: 'La Force, 13 July 1789', html: '<p>On Monday 13 July a crowd broke into the prison of La Force and let out the men held there for debt. It left the criminals where they were.</p><p>Among the debtors who walked out was the Earl of Massereene, an Irish lord held for debt in Paris for almost twenty years.</p><p>The debts did not walk out of the ledgers. Imprisonment for debt was abolished in 1793, brought back in 1797, and only ended for good in 1867.</p>' });
+    talk([[CAST.denis.name, 'Colas? Where’s Colas? …Free. Free and owing.']]);
+    if (m.den && !m.den.dead) castWalkOff(m.den);
+  }, onFail: m => { if (m.den && !m.den.dead) castWalkOff(m.den); } });
+}
+
+/* ---- B6 · the Watch: only if Babet gave the target's name ---- */
+const B6_AT = { colas: { day: 3, from: 17, to: 19, at: () => LOC.smith }, mj: { day: 3, from: 17, to: 19, at: () => ROU.mj }, angel: { day: 4, from: 8, to: 10, at: () => { const a = castAgent('angel'); return a ? [a.x, a.z] : LOC.angel; } }, jeanne: { day: 3, from: 16, to: 18, at: () => JEA.quay } };
+function b6Due(v, d, h) { const w = B6_AT[v.watch]; return w && !v.b6 && d === w.day && h >= w.from && h < w.to; }
+CAST.babet.tick = () => {
+  const v = castS('inspector'); if (!v.watch || v.b6 || RT.mission || !castFree() || castStoryDue(.25)) return;
+  const w = B6_AT[v.watch]; if (!w || !b6Due(v, G.day, hour())) return;
+  const t = castAgent(v.watch), p = t ? [t.x, t.z] : w.at(); if (dPl(p[0], p[1]) > 22) return;
+  b6Scene(v, t, p);
+};
+function b6Scene(v, t, p) {
+  const who = v.watch;
+  castMission(who, { id: 'b6-' + who, title: 'The Watch', stopClock: true, steps: [
+    { obj: 'Two men of the Watch have come for ' + nameShow(who) + '. Stop them: rally the street (' + keyName('rally') + ') or get in their way', mark: [p[0], p[1], 2.4],
+      enter: m => {
+        m.p = p; m.hold = 0; m.t = 0;
+        m.g = [[-6, -5], [-5, -7]].map(o => { const q = NAV.nearestFree(p[0] + o[0], p[1] + o[1]) || [p[0] + o[0], p[1] + o[1]]; return mis(mkSol('guet', q[0], q[1], { state: 'march', fixed: false })); });
+        m.hp0 = m.g.map(g => g.hp); say(m.g[0], 'In the name of the Lieutenant of Police! ' + (who === 'mj' || who === 'angel' || who === 'jeanne' ? 'You, woman, come with us.' : 'You, boy, come with us.'), 3.2); SFX.drum();
+        RT.rallyHook = () => { if (dPl(p[0], p[1]) > 16) return false; say(P, pick(['Leave them be!', 'Not in this street!', 'Whose name is on your paper? Whose?']), 2.2); SFX.murmur(); m.rallied = RT.time; return false; };
+      },
+      tick: (m, dt) => {
+        m.t += dt;
+        const live = m.g.filter(g => !g.dead && g.down <= 0 && g.state !== 'retire' && g.state !== 'return');
+        if (!live.length) { m.res = 'escaped'; return true; }
+        if (followersNear(p[0], p[1], 10) >= 3) { say(live[0], 'Not worth it. Not this week.', 3); m.g.forEach(retire); m.res = 'escaped'; return true; }
+        // struck, they let go: soldiers stay soldiers, and these two are not paid enough
+        const hit = m.g.find((g, i) => g.hp < m.hp0[i]); if (hit) { say(hit, 'Enough! Let her go. Let them all go.'.replace(' her', who === 'colas' ? ' him' : ' her'), 2.4); m.g.forEach(retire); m.res = 'escaped'; return true; }
+        for (const g of live) if (g.state === 'march') step(g, p[0] + (m.g.indexOf(g) ? .9 : -.9), p[1], 2.6, dt);
+        if (live.every(g => d2(g.x, g.z, p[0], p[1]) < 2.2)) m.hold += dt; else m.hold = 0;
+        if (m.hold > 8) { m.res = 'taken'; return true; }
+        return false;
+      },
+      exit: () => { RT.rallyHook = null; } }
+  ], onDone: m => {
+    castDone('b6-' + who); v.b6 = m.res; castLog('watch.' + who + '.' + m.res);
+    if (m.res === 'escaped') { deed('Stood between the Watch and ' + nameShow(who)); castRel(who, 1, 'b6'); talk([['', 'The two men of the Watch walk off the way they came, faster than they came.']]); }
+    else { b6Taken(who); talk([['', 'They take ' + nameShow(who) + ' between them. The street watches, and lets them.']]); }
+    m.g.forEach(g => { if (!g.dead) retire(g); });
+  }, onFail: m => { if (m.g) m.g.forEach(g => { if (!g.dead) retire(g); }); } });
+}
+// nobody stopped them, or nobody was there to: what the table under "What naming the target does" says
+function b6Taken(who) {
+  if (who === 'colas') { const c = castS('colas'); c.patience = Math.max(0, c.patience - 1); }
+  if (who === 'mj') castS('mj').tueHome = true;
+  if (who === 'jeanne' && jeaOn() && castS('jeanne').antoine === 'hidden') { castS('jeanne').antoine = 'barracks'; castLog('antoine.found'); }
+}
+CAST_TIMED.push(
+  { id: 'b6-mon', who: 'inspector', day: 3, at: 19, when: s => !!s.watch && !s.b6 && B6_AT[s.watch] && B6_AT[s.watch].day === 3, fn: s => { s.b6 = 'turnedAway'; b6Taken(s.watch); castLog('watch.' + s.watch + '.offstage'); } },
+  { id: 'b6-tue', who: 'inspector', day: 4, at: 10, when: s => s.watch === 'angel' && !s.b6, fn: s => { s.b6 = 'turnedAway'; castLog('watch.angel.offstage'); } }
+);
+
+/* ---- B7 · the comtesse's coach, Monday night in the rue de Grenelle ---- */
+CAST.denis.slots.push({ at: LOC.comtesseCourt.slice(0, 2), h: 0, when: (s, d, h) => d === 3 && h >= 19 && h < 21 && s.free && !s.carriage });
+CAST_BEATS.push({ id: 'den-b7', who: 'denis', day: 3, from: 19, to: 21, ready: s => s.free, label: () => 'Talk to ' + CAST.denis.name,
+  play: s => {
+    learnName('denis'); const D = () => CAST.denis.name;
+    const opts = () => [
+      { t: 'Help him', sub: 'Keep the lackeys off him while he cuts.', fn: () => denB7Hold(s) },
+      { t: 'Stop him', sub: '“They’ll put you back in La Force.”', fn: () => { s.carriage = 'none'; castRel('denis', -1, 'b7'); castRel('mj', 1, 'b7'); castDone('den-b7'); talk([[D(), 'Back in La Force. Yes. You’re right. God damn you, you’re right.'], ['', 'He stands in the street and watches the coach go, his velvet and his braid on the inside of it.']]); } },
+      { t: 'Talk to the steward', sub: 'Get him paid something.', fn: () => {
+        if (G.aura >= 35 || followersNear(P.x, P.z, 12) >= 3) { s.carriage = 'paid'; castDone('den-b7'); deed('Got Denis Roussel a quarter of what the comtesse owed him'); castRel('denis', 2, 'b7'); talk([['The steward', 'A quarter. A quarter, and you take your people out of this courtyard.'], ['', 'He counts it into Denis’s hand. It is more money than Denis has held since May.']]); }
+        else talk([['The steward', 'Madame owes nothing to a man off the street.'], [D(), 'Then I’ll take what’s mine.', opts().slice(0, 2)]]);
+      } }];
+    talk([['', 'Lackeys are loading a coach in the courtyard: trunks, bandboxes, a dog. Denis stands at the door of it with a knife in his hand.'], [D(), 'That’s my velvet. That’s my braid. Two years she’s owed me for it, and now she’s taking it to Brussels.', opts()]]);
+  }, offstage: s => { if (!s.carriage) s.carriage = castR('denis') >= 1 || s.home === 'withColas' ? 'stripped' : 'none'; } });
+function denB7Hold(s) {
+  const a = castTake('denis'); if (!a) { s.carriage = 'stripped'; castDone('den-b7'); return; }
+  const coach = LOC.comtesseCourt;
+  castMission('denis', { id: 'den-b7', title: 'The Comtesse’s Coach', stopClock: true, steps: [
+    ST_.hold({ obj: 'Keep the comtesse’s lackeys off Denis while he cuts out his work', at: [a.x, a.z], time: 40, protect: () => a, grabbers: 4, every: 8, first: 4, meter: 'He is cutting',
+      spawn: () => { const p = NAV.randomNear(coach[0], coach[1], 6, 12); if (!p) return null; return mis(mkCiv('artisan', p[0], p[1], { name: 'A lackey', scripted: true, state: 'grab', keep: true, gspd: 4.4, scene: true, o: Object.assign(outfit('bourgeois'), { top: K(0x3a4a6a), waist: K(0xd9c07a) }) })); },
+      grabLines: ['Out of Madame’s coach!', 'Thief! Get him out!', 'Hands off the velvet!'] })
+  ], onDone: m => {
+    castDone('den-b7'); const kept = m.saved > 0;
+    s.carriage = kept ? 'stripped' : 'none';
+    if (kept) { deed('Kept the comtesse’s lackeys off Denis Roussel while he took back his work'); castRel('denis', 2, 'b7'); talk([['', 'Denis climbs down with an armful of crimson velvet and a coil of gold braid.'], [CAST.denis.name, 'Mine. Every stitch of it.'], ['', 'The coach leaves anyway, bare inside, a bandbox on its roof.']]); }
+    else talk([['', 'They drag him out into the street. The coach leaves with his work inside it.']]);
+    castLetGo('denis');
+  }, onFail: () => { if (!s.carriage) s.carriage = 'none'; castDone('den-b7'); castLetGo('denis'); } });
+}
+
+/* ---- B8 · past the barricades, Tuesday morning: Babet's three days' pay before her mistress leaves ---- */
+const B8 = { pk1: [150, 6], pk2: [62, 64], shop: CRATE.door };
+CAST_BEATS.push({ id: 'bab-b8', who: 'babet', day: 4, from: 8, to: 10, label: () => 'Talk to ' + CAST.babet.name, call: 'Moreau! Are you going west?',
+  play: s => {
+    const B = () => CAST.babet.name;
+    talk([[B(), 'Madame leaves Paris at ten. If I’m not at the shop before she goes, I lose three days’ pay. Three days!'], [B(), 'There are pickets on every corner. Will you walk with me?', [
+      { t: 'Walk with her', fn: () => babB8(s) },
+      { t: 'Not today', fn: () => { castDone('bab-b8'); talk([[B(), 'Then I’ll go alone.']]); } }]]]);
+  }, offstage: s => { if (!s.pay) s.pay = 'lost'; } });
+function babB8(s) {
+  const b = castTake('babet'); if (!b) { castDone('bab-b8'); return; }
+  const picket = (p, n) => [0, 1].map(i => { const q = NAV.nearestFree(p[0] + i * 2.2, p[1] + i) || p; return mis(mkSol('militia', q[0], q[1], { state: 'post', h: Math.PI / 2 * (i ? 1 : -1), home: [q[0], q[1], Math.PI / 2 * (i ? 1 : -1)], cock: 2, scan: .5, name: 'A picket ' + n })); });
+  const seen = (m, w) => { if (m.turned) return; m.turned = true; say(w, s.ribbon === 'on' ? 'Green! That’s Artois’s colour! Artois’s girl!' : 'Halt! Where are you two going?', 3); SFX.shout(); passTime(20); toast('Turned back at the picket: twenty minutes the long way round.', 'bad'); };
+  const talkThrough = m => G.aura >= 30 || (CAST.abbe && castWarm && castWarm('abbe'));
+  castMission('babet', { id: 'bab-b8', title: 'Past the Barricades', steps: [
+    ST_.sneak({ obj: 'Get Babet past the picket on the rue Saint-Antoine', to: [B8.pk1[0] - 14, B8.pk1[1]], r: 3, escort: () => b, espd: 4.6,
+      patrols: m => { m.p1 = picket(B8.pk1, 'of the rue Saint-Antoine'); return m.p1.map(a => ({ a, range: 10 })); },
+      onSeen: (m, w) => { if (talkThrough(m)) { m.talked = true; say(w, 'Moreau? Go on, citizen. And her.', 2.6); } else seen(m, w); } }),
+    ST_.sneak({ obj: 'And past the picket at the Grève', to: [B8.pk2[0] - 14, B8.pk2[1] - 2], r: 3, escort: () => b, espd: 4.6,
+      patrols: m => { m.p2 = picket(B8.pk2, 'at the Grève'); return m.p2.map(a => ({ a, range: 10 })); },
+      onSeen: (m, w) => { if (talkThrough(m) && !m.talked) { m.talked = true; say(w, 'Go on, then.', 2); } else seen(m, w); } }),
+    { obj: 'Get Babet to the milliner’s back door, rue Saint-Honoré, before ten', mark: [B8.shop[0], B8.shop[1], 2.6], tick: () => near(B8.shop, 2.6) || hour() >= 10 }
+  ], onDone: m => {
+    castDone('bab-b8'); (m.p1 || []).concat(m.p2 || []).forEach(a => { if (!a.dead) a.dead = true; });
+    if (hour() < 10) { s.pay = 'got'; castRel('babet', 1, 'b8'); deed('Got Babet across a city in arms in time for her pay'); talk([['', 'She comes out with her three days’ pay in her fist and watches her mistress drive off in a coach full of bandboxes.'], [CAST.babet.name, 'To Brussels, or Turin. She doesn’t know. Neither do I.']]); }
+    else { s.pay = 'lost'; talk([['', 'The shutters are nailed shut. A boy is chalking something on them.'], [CAST.babet.name, 'Three days.']]); }
+    castLetGo('babet');
+  }, onFail: m => { if (!s.pay) s.pay = 'lost'; castDone('bab-b8'); (m.p1 || []).concat(m.p2 || []).forEach(a => { if (a && !a.dead) a.dead = true; }); castLetGo('babet'); } });
 }
 /* ============================ 11 · DEBRIEF ============================ */
 const QUESTIONS = [
