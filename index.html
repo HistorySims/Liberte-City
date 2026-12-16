@@ -1949,6 +1949,109 @@ function buildWorld() {
   for (const p of [[24, 52], [62, 52], [24, 98], [-58, -50], [-2, -50], [-58, 6], [-2, 6], [-144, -14], [-110, -14], [-144, -66], [-110, -66], [-303, -8], [-247, 58], [-303, 58], [-250, 150], [-197, 142], [-36, 141], [128, 30], [186, 30], [231, -60], [231, -96], [262, 60], [300, 60], [262, 78], [220, 44], [20, -110], [-177, -106], [-1, -150]]) lamp(p[0], p[1]);
 }
 
+/* ---- batch two's places: the burnt Réveillon works, La Force, the Roussel shop, the milliner, the comtesse's hôtel,
+   the Garde-Meuble's door, the old-clothes stalls, the Faubourg's militia post ----
+   Built after the city on lots the generator left empty and on façades already there, with their own random stream,
+   so no street, block or mission location moves. */
+const B2R = mulberry32(2026), b2r = (a, b) => a + B2R() * (b - a);
+const PLACES2 = {
+  ruin: { x0: 278.6, z0: -18.4, x1: 290.4, z1: -8.6 },        // the walls of the burnt works; the lot runs 277–292 × −19.6…−7.2
+  force: { x0: 73, z0: -63.5, x1: 102, z1: -57.2, wallZ: -50.6, gateX: 87.5, gateW: 3 },  // the prison block, the yard wall and its gate
+  hotel: { x0: -154, z0: 206, x1: -128.5, z1: 212.6, wallZ: 199.2, gateX: -141, gateW: 4.2 }
+};
+function buildPlaces2() {
+  const CH = 0x2e2925, CH2 = 0x3a332c, PL = 0xb7ab92;
+  // a wall piece with a broken top: several upright chunks of different heights, solid as one segment
+  const brokenWall = (ax, az, bx, bz, h0, h1, th) => {
+    const L = hyp(bx - ax, bz - az), n = Math.max(1, Math.round(L / 1.6)), ry = Math.atan2(-(bz - az), bx - ax);
+    for (let i = 0; i < n; i++) {
+      const t = (i + .5) / n, h = b2r(h0, h1), x = ax + (bx - ax) * t, z = az + (bz - az) * t;
+      SB.box(x, 0, z, L / n + .02, h, th, B2R() < .6 ? CH : CH2, ry, .8);
+      if (B2R() < .4) SB.box(x, h, z, L / n * .5, b2r(.3, .9), th * .9, CH, ry + b2r(-.2, .2), .75);      // a ragged lump on top
+    }
+    COL.seg(ax, az, bx, bz, th + .1, h1);
+  };
+  /* -- the Réveillon works, rue de Montreuil: sacked and burned on 28 April; walls standing, no roof -- */
+  { const R0 = PLACES2.ruin, { x0, z0, x1, z1 } = R0, cx = (x0 + x1) / 2;
+    SB.flat(x0 - .6, z0 - .6, x1 + .6, z1 + .6, .07, 0x6f665a);                       // ash and trodden plaster underfoot
+    brokenWall(x0, z0, x1, z0, 3.2, 6.4, .55);                                          // the back wall, the tallest
+    brokenWall(x0, z0, x0, z1 - 3.2, 2.4, 5.6, .55); brokenWall(x1, z0, x1, z1, 1.6, 4.8, .55);
+    brokenWall(x0, z1, cx - 2, z1, 1.2, 3.6, .55); brokenWall(cx + 2.2, z1, x1, z1, 1.4, 4, .55);   // the front, broken open in the middle
+    // the plaster on the back wall's inside face, and the musket-ball marks in it (the troops fired into the yard)
+    SB.vq(cx, 1.7, z0 + .3, 5.4, 2.2, 0, 1, PL);
+    for (let i = 0; i < 26; i++) SB.vq(cx + b2r(-2.5, 2.5), b2r(.8, 2.7), z0 + .31, .07, .07, 0, 1, 0x1c1a18);
+    // rubble heaps, fallen beams, a heap of blackened tiles
+    for (const [hx, hz, s] of [[x0 + 2.4, z0 + 2.2, 1.3], [x1 - 2.6, z0 + 3, 1], [x1 - 3.2, z1 - 2.2, .8], [x0 + 3.6, z1 - 2.6, .7]]) {
+      for (let k = 0; k < 7; k++) SB.box(hx + b2r(-1, 1) * s, 0, hz + b2r(-.8, .8) * s, b2r(.4, .9) * s, b2r(.2, .6) * s, b2r(.4, .9) * s, B2R() < .5 ? 0x5e574e : 0x7a6e5e, b2r(0, 3), .85);
+      COL.circ(hx, hz, 1.1 * s, .8, true);
+    }
+    SB.box(cx - 1, 0, z0 + 4.4, .3, .3, 5.6, CH, .5, .8); SB.box(cx + 2, .4, z0 + 2.4, .28, .28, 4.8, CH2, -.9, .8);
+    SB.box(x1 - 1.4, 0, z0 + 1.2, 1.4, .5, 1, 0x7a4636, .3, .7);
+    W.mapRects.push([x0, z0, x1, z1, 0]);
+    streetSign('Rue de Montreuil', 274.6, -3.6, 0, 1);
+  }
+  /* -- Babet's door, on the house beside the ruin, with the slogan she scrubs -- */
+  doorAt(271.8, -11.4, 1, 0, 1.1, 2.2, 0x4a3a2c);
+  SIGNS.add('À bas Réveillon !', 271.86, 1.5, -13.6, 1, 0, 2.4, 'graf');
+  /* -- La Force: the prison block, a walled yard, a gate on the street; barred ground-floor windows on the side lane -- */
+  { const F = PLACES2.force, { x0, z0, x1, z1, wallZ, gateX, gateW } = F;
+    bld(x0, z0, x1, z1, 10, 0xb9ad94, C.slate, { noWin: true, roof: 'hip' });
+    for (let x = x0 + 2; x < x1 - 1; x += 3.2) for (const y of [3.6, 6.6]) { SB.vq(x, y, z1 + .04, .7, 1.1, 0, 1, C.glass); for (let b = -1; b <= 1; b++) SB.vq(x + b * .2, y, z1 + .07, .05, 1.1, 0, 1, C.iron); }
+    for (let z = z0 + 1.2; z < z1 - .8; z += 2.3) { SB.vq(x1 + .03, 1.5, z, 1.1, 1.1, 1, 0, 0xd8ccb2); SB.vq(x1 + .05, 1.5, z, .8, .8, 1, 0, 0x16171b); for (let b = -1; b <= 1; b++) SB.vq(x1 + .07, 1.5, z + b * .22, .05, .85, 1, 0, C.iron); }   // the debtors' windows
+    const H = 4.2, ST = C.stoneD;
+    for (const [ax, bx] of [[x0, gateX - gateW / 2], [gateX + gateW / 2, x1]]) { SB.box((ax + bx) / 2, 0, wallZ, bx - ax, H, .6, ST); SB.box((ax + bx) / 2, H, wallZ, bx - ax + .2, .25, .8, C.stone, 0, 1); COL.rect(ax, wallZ - .3, bx, wallZ + .3, H); }
+    for (const x of [x0, x1]) { SB.box(x, 0, (z1 + wallZ) / 2, .6, H, wallZ - z1, ST); COL.rect(x - .3, z1, x + .3, wallZ, H); }
+    for (const s of [-1, 1]) SB.box(gateX + s * (gateW / 2 + .35), 0, wallZ, .8, H + 1, .9, C.stone, 0, .9);      // the gate piers
+    SB.box(gateX, H + .4, wallZ, gateW + 1.6, .6, .9, C.stone, 0, .9);
+    SB.flat(x0 + .3, z1, x1 - .3, wallZ - .3, .08, C.pave);
+    SIGNS.add('HÔTEL DE LA FORCE', gateX, H + 1.5, wallZ + .5, 0, 1, 6.4, 'street');
+    F.gate = COL.rect(gateX - gateW / 2, wallZ - .25, gateX + gateW / 2, wallZ + .25, H);      // shut until the 13th (drawPlaces2 draws its leaves)
+    W.mapRects.push([x0, z0, x1, wallZ, 0]);
+  }
+  /* -- the Roussel shop, a few doors east of Gérard's forge: passementerie, shutters half down -- */
+  doorAt(218.4, 31, 0, -1, 1.2, 2.3, 0x3e4a3a);
+  SB.vq(221.2, 2.25, 30.93, 2.4, 1.3, 0, -1, 0x5a5040); SB.vq(221.2, 1.2, 30.95, 2.4, .8, 0, -1, C.glass);
+  for (let i = 0; i < 5; i++) SB.vq(221.2, 1.68 + i * .26, 30.9, 2.42, .04, 0, -1, 0x3a3228);          // the shutter's slats
+  SIGNS.add('PASSEMENTERIE', 220, 3.9, 30.9, 0, -1, 4.6, 'shop');
+  /* -- the milliner's on the rue Saint-Honoré, with a back door on the lane for the crate job -- */
+  doorAt(-180, 9.8, 0, 1, 1.3, 2.5, 0x2f3d55); SIGNS.add('MARCHANDE DE MODES', -177.2, 3.05, 9.9, 0, 1, 4.4, 'shop');
+  SB.vq(-174.6, 1.6, 9.86, 2.4, 1.6, 0, 1, C.glass);
+  for (let i = 0; i < 3; i++) { SB.box(-175.5 + i * .9, .95, 9.9, .34, .16, .34, [0xe8dcc0, 0xd9a9b0, 0x9fb4c8][i], 0, 1); SB.box(-175.5 + i * .9, 1.11, 9.9, .2, .14, .2, [0xe8dcc0, 0xd9a9b0, 0x9fb4c8][i], 0, 1); }   // bonnets in the window
+  doorAt(-186, -6.9, 0, -1, 1.6, 2.4, 0x4a3524);
+  for (const [x, z, s] of [[-188.4, -8, .8], [-188.6, -8.1, .6], [-183.6, -7.9, .7]]) { SB.box(x, x === -188.6 ? .64 : 0, z, s, s * .8, s, C.woodL, b2r(-.2, .2)); }
+  COL.circ(-188.4, -8, .6, 1.2, true); COL.circ(-183.6, -7.9, .5, 1, true);
+  /* -- the comtesse's hôtel, rue de Grenelle: a wall to the street, a carriage gate, a courtyard, the house at the back -- */
+  { const Hh = PLACES2.hotel, { x0, z0, x1, z1, wallZ, gateX, gateW } = Hh;
+    bld(x0, z0, x1, z1, 11, 0xd6cbb2, C.slate, { roof: 'mansard', winY: 3.6 });
+    for (const [ax, bx] of [[x0, gateX - gateW / 2], [gateX + gateW / 2, x1]]) { SB.box((ax + bx) / 2, 0, wallZ, bx - ax, 3.6, .55, C.stoneL); SB.box((ax + bx) / 2, 3.6, wallZ, bx - ax + .2, .22, .75, C.stone, 0, 1); COL.rect(ax, wallZ - .3, bx, wallZ + .3, 3.6); }
+    for (const x of [x0, x1]) { SB.box(x, 0, (z0 + wallZ) / 2, .55, 3.6, z0 - wallZ, C.stoneL); COL.rect(x - .3, wallZ, x + .3, z0, 3.6); }
+    for (const s of [-1, 1]) { SB.box(gateX + s * (gateW / 2 + .4), 0, wallZ, .9, 4.6, .9, C.stoneL, 0, .9); SB.box(gateX + s * (gateW / 2 - .15), 0, wallZ + .9 + .2, .12, 3.4, 1.9, 0x3e4a5a, s * .15, .9); }   // piers; the gate leaves standing open
+    SB.flat(x0 + .3, wallZ + .3, x1 - .3, z0, .08, C.pave);
+    W.mapRects.push([x0, wallZ, x1, z1, 0]);
+    streetSign('Rue de Grenelle', -157.6, 196.6, 0, -1);
+  }
+  /* -- the Garde-Meuble's door, between two columns of the colonnade -- */
+  doorAt(-280, -12, 0, 1, 2, 3.6, 0x2a2420);
+  /* -- the old-clothes stalls by the Pilori des Halles: coats on rails, a heap of shoes -- */
+  for (const [x, z] of [[-31.6, -19.6], [-31.6, -15.6]]) {
+    SB.box(x, 0, z, 1.5, .9, 3, C.wood); SB.box(x, 2.4, z, 2.2, .1, 3.8, 0x8a7a5a, 0, 1);
+    for (const sz of [-1, 1]) for (const sx of [-1, 1]) SB.box(x + sx * .65, .9, z + sz * 1.4, .1, 1.5, .1, C.woodD, 0, 1);
+    for (let i = 0; i < 4; i++) SB.box(x + b2r(-.3, .3), 1.3, z - 1.1 + i * .7, .14, .9, .5, [0x5a4a3a, 0x6f7d9a, 0x8a5a44, 0x4a4a44][i], b2r(-.2, .2), .9);   // coats hung over the rail
+    COL.rect(x - .75, z - 1.5, x + .75, z + 1.5, 1, true); W.stalls.push([x, z, 0]);
+  }
+  /* -- the militia post by the fountain: a table and a sentry box, standing all week, manned from Tuesday evening -- */
+  SB.box(214.6, 0, 1.4, 1.2, .8, .7, C.wood); SB.box(212.6, 0, 1.2, 1.1, 2.4, 1.1, 0x5a6a7a, 0, .9); SB.box(212.6, 2.4, 1.2, 1.4, .2, 1.4, C.slate, 0, 1);
+  COL.rect(212, .6, 215.3, 1.9, 1.2, true);
+}
+// drawn live: La Force's gate, shut or swung open
+function drawPlaces2(B) {
+  const F = PLACES2.force; if (!F.gate || d2(F.gateX, F.wallZ, P.x, P.z) > 90 * 90) return;
+  const hw = F.gateW / 2, open = F.gate.off, cw = K(0x3a2c20), ci = K(0x2a2a2e);
+  for (const s of [-1, 1]) {
+    const yaw = open ? s * 1.35 : 0, hx = F.gateX + s * hw, cx = hx - s * Math.cos(yaw) * hw / 2, cz = F.wallZ + (open ? Math.abs(Math.sin(yaw)) * hw / 2 : 0);
+    B.w(cx, 1.8, cz, yaw, 0, hw - .04, 3.6, .16, cw); B.w(cx, 1.1, cz, yaw, 0, hw, .12, .2, ci, 1.3); B.w(cx, 2.6, cz, yaw, 0, hw, .12, .2, ci, 1.3);
+  }
+}
 // Ashlar, drawn the way you would sketch it: not every joint, just a scatter of T and L marks at the corners of big
 // blocks, a little wobbly and broken, so the wall reads as large dressed stone without turning into a brick grid.
 const ASHLAR_GLSL = `
@@ -2840,7 +2943,7 @@ function setSky(hour, overcast) {
   R.scene.fog.near = lerp(90, 60, Math.max(night, oc * .6)); R.scene.fog.far = lerp(350, 250, Math.max(night, oc * .5));
   { // the haze: a morning mist that lies on the river and burns off by eleven, comes back a little in the evening
     const mist = hour < 5 ? .6 : hour < 9 ? 1 : hour < 11 ? lerp(1, 0, (hour - 9) / 2) : hour > 19 ? clamp((hour - 19) / 2, 0, .7) : 0;
-    FOG_U.fogHaze.value.set((.0028 + .0014 * mist + .0012 * oc) * (1 - night * .3), lerp(1 / 20, 1 / 10, mist), .0015 + .0065 * mist, RT.nave || RT.attic ? 0 : R.hazeK === undefined ? 1 : R.hazeK);   // (no sky-coloured haze indoors)
+    FOG_U.fogHaze.value.set((.0028 + .0014 * mist + .0012 * oc) * (1 - night * .3), lerp(1 / 20, 1 / 10, mist), .0015 + .0065 * mist, indoors() ? 0 : R.hazeK === undefined ? 1 : R.hazeK);   // (no sky-coloured haze indoors)
   }
   R.skyU.sunD.value.copy(R.sunDir); R.skyU.sunC.value.copy(R.sun.color).multiplyScalar((day ? .75 : .18) * (1 - oc * .8));   // a soft glow around the sun (or moon)
   const sy = Math.max(R.sunDir.y, .2); R.cloudU.cloudS.value.set(R.sunDir.x / sy, R.sunDir.z / sy, 0, day ? .55 * (1 - night) : 0);
@@ -3972,9 +4075,15 @@ const LOC = {
   angel: [-24, -12], bakerH: [-37.2, -54], raffin: [-34.2, -54.4], halleBle: [-78, -14.4], gunsmith: [-78.6, 11.5], pomme: [-23, 28.2],
   camille: [-139.5, -34.5], printer: [-109.8, -46], orator: [-127, -52], leaf: [-132.9, -28.4], prGarden: [-127, -32], louisXV: [-275, 25], terrace: [-186, 43],
   depotLady: [-103.5, 189], lockup: [-97, 193.6], depotGate: [-97, 189.5], lazGate: [-3.4, -155], lazOut: [1.5, -155], granary: [-24, -163.8], curtius: [70, -104.5],
-  invGate: [-252, 200.4], pensioner: [-247.2, 200.8], espl: [-252, 176]
+  invGate: [-252, 200.4], pensioner: [-247.2, 200.8], espl: [-252, 176],
+  // batch two (see buildPlaces2): where to stand at each
+  ruin: [284.5, -6.2], ruinIn: [284.5, -12.6], babetHome: [273, -11.4], rousselShop: [218.4, 29.4], laForce: [87.5, -48.6], laForceYard: [87.5, -54],
+  laForceWin: [104, -60.4], montDePiete: [81, -29], milliner: [-180, 11.4], millinerBack: [-186, -8.6], comtesse: [-141, 197.2], comtesseCourt: [-141, 202.6],
+  gmDoor: [-280, -10.2], fripier: [-29.8, -17.6], militiaPost: [214.6, 2.6]
 };
 NOGO.push([-334, 184, -295, 248], [-62, -186, -4, -125], [130, -14, 186, 10], [-178, -122, -150, -108]);
+// inside one of the sets built away from the map: the attic, the nave of Notre-Dame, the Garde-Meuble
+function indoors() { return !!(RT.attic || RT.nave || RT.gm); }
 const POI = [];
 function poi(o) { if (o.r === undefined) o.r = 2.8; POI.push(o); return o; }
 function nearestPOI() {            // a 'low' spot (a place to sit) gives way to anything else in reach
@@ -4330,6 +4439,7 @@ function drawDynamic(dt) {
     if (!burnt) { B.w(cx, 6.4, cz, 0, 0, w + .8, .8, d + .8, cSlate); B.w(cx, 7.4, cz, 0, 0, w * .6, 1.2, d * .6, cSlate, .9); }
     else { B.w(cx - w * .3, 6.4, cz, .3, .5, .4, 3.4, .4, cChar); B.w(cx + w * .2, 6.2, cz + 1, -.4, -.4, .4, 2.8, .4, cChar); if (G.day >= 3 && Math.random() < dt * 2.2) FX.smoke(cx + rnd(-2, 2), 6.5, cz + rnd(-2, 2), 1, true); }
   }
+  drawPlaces2(B);
   for (const b of W.barricades) if (!b.c1.off && d2(b.x, b.z, P.x, P.z) < 110 * 110) {
     for (const s of [-1, 1]) { const x = b.ax ? b.x + s * 3.1 : b.x, z = b.ax ? b.z : b.z + s * 4.3, yaw = b.ax ? 0 : Math.PI / 2;
       B.w(x, .7, z, yaw + .12 * s, .25, 2.8, .9, 1.5, cWood); B.w(x + (b.ax ? .4 : 0), 1.5, z + (b.ax ? 0 : .5), yaw - .2, -.3, 2.2, .14, .9, cWoodD);
@@ -4417,7 +4527,7 @@ let _papT = 0;
 function updPapers(dt) {
   _papT -= dt;
   if (_papT <= 0) {
-    _papT = .7; const pr = districtAt(P.x, P.z) === 'Palais-Royal', want = RT.attic || RT.nave ? 0 : Math.round((1 + G.day * 2 + (pr ? 6 : 0)) * (R.gfx === 'low' ? .5 : 1));
+    _papT = .7; const pr = districtAt(P.x, P.z) === 'Palais-Royal', want = indoors() ? 0 : Math.round((1 + G.day * 2 + (pr ? 6 : 0)) * (R.gfx === 'low' ? .5 : 1));
     if (PAPERS.length < want) { const p = NAV.randomNear(P.x, P.z, 6, 26); if (p) PAPERS.push({ x: p[0], y: 0, z: p[1], vx: 0, vy: 0, vz: 0, yaw: rnd(TAU), pitch: 0, t: rnd(.5, 4), yel: rnd() < .4 }); }
     else if (PAPERS.length > want) PAPERS.length = want;
     for (const s of PAPERS) s.gy = groundY(s.x, s.z);
@@ -5422,7 +5532,7 @@ function updDung(dt) {
   if (P.muck > 0) P.muck -= dt;
   for (let i = PRINTS.length - 1; i >= 0; i--) if ((PRINTS[i].t -= dt) <= 0) PRINTS.splice(i, 1);
   if (!DUNG) {
-    if (G.flags.dung !== 1 || RT.mission || P.mount || P.drive || P.boat || RT.attic || RT.nave || hour() < 7 || hour() > 20) return;
+    if (G.flags.dung !== 1 || RT.mission || P.mount || P.drive || P.boat || indoors() || hour() < 7 || hour() > 20) return;
     for (let i = 0; i < 2 && i < LIVERY.length; i++) {
       const a = LIVERY[i].fix.a; if (!a || a.dead) continue; const d = dPl(a.x, a.z); if (d > 9 || d < 2.5) continue;
       const s = Math.sin(a.h), c = Math.cos(a.h);
@@ -6306,7 +6416,7 @@ function updWayfind(dt) {
   WAY.dir = Math.atan2(ax - P.x, az - P.z);
 }
 function drawWayfind() {
-  if (WAY.dir === null || RT.mode !== 'play' || P.down > 0 || RT.attic || RT.nave) return;
+  if (WAY.dir === null || RT.mode !== 'play' || P.down > 0 || indoors()) return;
   WAY.cur = WAY.cur === undefined ? WAY.dir : WAY.cur + clamp(angDiff(WAY.cur, WAY.dir), -.15, .15);
   const h = WAY.cur, c = Math.cos(h), s = Math.sin(h), r = 2.4 + Math.sin(RT.time * 3) * .1, x = P.x + s * r, z = P.z + c * r, y = (P.y || 0) + .12;
   const col = G.target ? cWayBlue : cWayGold;                          // gold for the story, blue for a place you picked
@@ -7156,7 +7266,7 @@ const SND = { t: 0, lap: 1, roar: 10 };
 const CITY_DAY = [.22, .34, .62, .78, .92];                  // the far-off murmur, Friday the 10th to Tuesday the 14th
 function updSound(dt) {
   if ((SND.t -= dt) > 0) return; SND.t = .25;
-  const h = hour(), inside = !!(RT.attic || RT.nave);
+  const h = hour(), inside = indoors();
   const awake = h < 5 || h >= 23 ? .3 : h < 7 ? lerp(.3, 1, (h - 5) / 2) : h > 21.5 ? lerp(1, .3, (h - 21.5) / 1.5) : 1;
   let n = 0; if (!RT.attic) for (const a of AG) if (a.dp < 26 && a.kind === 'civ') n++;
   const crowd = Math.min(1, n / 16) * (h > 21.5 ? .5 : 1) * (RT.nave ? .35 : 1);
@@ -8694,7 +8804,7 @@ function castSkipDay(k) {
 const castNextDawn = () => (G.day + 1) * 1440 + 360;
 // Something happens in plain sight (she falls, she is carried home): a short card covers the change, if he is there to see it.
 function castSeen(html, x, z, r) {
-  if (_castSkip || RT.mode !== 'play' || UI.dlg || RT.mission || RT.attic || RT.nave || dPl(x, z) > (r || 40)) return false;
+  if (_castSkip || RT.mode !== 'play' || UI.dlg || RT.mission || indoors() || dPl(x, z) > (r || 40)) return false;
   fadeDo(html, null, 1800 + html.length * 12); return true;
 }
 
@@ -8949,7 +9059,7 @@ function castRunners(dt) {
   if (_castGone.length && !UI.dlg) for (const a of _castGone.splice(0)) if (!a.dead) castWalkOff(a);   // a neighbour's child, once the message is given
   if (q) {
     const a = q.a, b = q.b;
-    if (!a || a.dead || C.done[b.id] || C.done['r:' + b.id] || !beatOpen(b, d, h) || h >= q.until || RT.mission || RT.attic || RT.nave || castStoryDue(0)) { castRunEnd(); return; }
+    if (!a || a.dead || C.done[b.id] || C.done['r:' + b.id] || !beatOpen(b, d, h) || h >= q.until || RT.mission || indoors() || castStoryDue(0)) { castRunEnd(); return; }
     if (!castFree()) return;                                                       // a dialogue, the horse: he waits
     if (!q.called && a.dp < 26) { q.called = true; say(a, q.call, 3); SFX.shout(); }
     // held up by a stall or a knot of people, she gives the message from where she stands if she is near (an escort
@@ -10839,7 +10949,7 @@ function meleeNear() {
 function tryStrike() {
   if (P.down > 0 || P.atk > 0 || P.carry || RT.freeze) return;
   if (P.mount) { toast('No fighting from the saddle. ' + keyName('act') + ' to get down.', '', 'horse'); return; }
-  if (P.boat || RT.attic || RT.nave) return;
+  if (P.boat || indoors()) return;
   if (P.drive) { toast('Both hands on the reins. ' + keyName('act') + ' to climb down.', '', 'drive'); return; }
   if (G.ammo > 0 && P.reload <= 0 && !meleeNear()) { playerShoot(); return; }
   P.atk = .01; P.atkHit = false; SFX.swing(); scarePigeons(P.x, P.z, 5); littleStrike();
@@ -10892,7 +11002,7 @@ function update(dt) {
   updSound(dt); _slow -= dt;
   if (_slow <= 0) {
     _slow = .5; updFixtures(); if (RT.attic) setSky(15.5, .55); else if (RT.nave) naveSky(); else setSky(hour(), DAYS[G.day].oc);
-    const d = RT.attic || RT.nave ? RT.lastDistrict : districtAt(P.x, P.z);
+    const d = indoors() ? RT.lastDistrict : districtAt(P.x, P.z);
     if (d !== RT.lastDistrict) { RT.lastDistrict = d; setText('hDistrict', d); if (!G.seen[d]) { G.seen[d] = 1; if (UI.bannerT <= 0) banner(d, DISTRICT_SUB[d] || ''); } }
   }
   _save -= dt; if (_save <= 0) { _save = 20; if (!RT.mission) save(); }
@@ -10956,7 +11066,7 @@ function beginGame(resume) {
   }
 }
 function init() {
-  try { buildWorld(); buildBarricades(); NAV.build(); initRender(); buildMapImage(); setupFixtures(); setupPOIs(); setupStreet(); setupChoices(); setupLife(); setupRest(); setupLittle(); setupShows(); setupVielle(); setupFish(); setupBoat(); setupSavant(); setupHome(); setupErrands(); setupCite(); setupCast(); applyGfx(store.get('liberte-city-gfx') || 'auto'); }
+  try { buildWorld(); buildPlaces2(); buildBarricades(); NAV.build(); initRender(); buildMapImage(); setupFixtures(); setupPOIs(); setupStreet(); setupChoices(); setupLife(); setupRest(); setupLittle(); setupShows(); setupVielle(); setupFish(); setupBoat(); setupSavant(); setupHome(); setupErrands(); setupCite(); setupCast(); applyGfx(store.get('liberte-city-gfx') || 'auto'); }
   catch (e) { console.error(e); $('loadMsg').textContent = 'Paris could not be built on this device: ' + e.message; return; }
   G = newGame(); RT.props = [];
   CAM.mode = 'orbit'; CAM.otx = 168; CAM.otz = -22; CAM.oty = 9; CAM.oy = 56; CAM.odist = 138; CAM.yaw = 2.3; P.x = 168; P.z = -22;
