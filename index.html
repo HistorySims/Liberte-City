@@ -189,6 +189,9 @@ body.fbite #tAct{background:rgba(210,26,48,.97);animation:tpulse .28s infinite a
 #dlgWho{font-family:var(--sans);font-size:11px;font-weight:800;letter-spacing:.22em;text-transform:uppercase;color:var(--red)}
 #dlgText{font-family:var(--serif);font-size:clamp(15px,2.2vw,18px);line-height:1.45;margin-top:3px;min-height:2.9em}
 #dlgChoices{display:flex;flex-direction:column;gap:7px;margin-top:9px}
+#dlgField{margin-top:10px}
+#dlgField input{display:block;width:100%;box-sizing:border-box;font-family:inherit;font-size:16px;font-weight:600;line-height:1.3;padding:10px 12px;border:1px solid #8a7a5a;border-radius:4px;background:#fbf7ec;color:#2a2420;outline:none}
+#dlgField input:focus{border-color:#a8263b;box-shadow:0 0 0 2px rgba(168,38,59,.18)}
 #dlgChoices .btn{text-align:left;text-transform:none;letter-spacing:.01em;font-size:14px;font-weight:600;padding:9px 12px}
 #dlgChoices .btn small{display:block;font-weight:400;font-size:12px;opacity:.75;margin-top:1px}
 #dlgNext{font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--soft);text-align:right;margin-top:5px}
@@ -374,7 +377,7 @@ body.fbite #tAct{background:rgba(210,26,48,.97);animation:tpulse .28s infinite a
 
 <div id="card" class="ovl hide"><div id="cardBox" class="parch"><div class="kick" id="cardKick"></div><h2 id="cardTitle"></h2><div class="tri"><i></i><i></i><i></i></div><div id="cardBody"></div><div class="btns" id="cardBtns"></div></div></div>
 
-<div id="dlg" class="parch hide"><div id="dlgWho"></div><div id="dlgText"></div><div id="dlgChoices"></div><div id="dlgNext"></div></div>
+<div id="dlg" class="parch hide"><div id="dlgWho"></div><div id="dlgText"></div><div id="dlgField" class="hide"></div><div id="dlgChoices"></div><div id="dlgNext"></div></div>
 
 <div id="mapO" class="ovl hide">
   <button class="plq ib" id="mapX" aria-label="Close the map">✕</button>
@@ -3965,14 +3968,48 @@ function talk(lines, done) { IN.flush(); if (document.activeElement && document.
 function showLine() {
   const D = UI.dlg, L = D.lines[D.i]; $('dlgWho').textContent = L[0]; $('dlgText').textContent = L[1]; SFX.ui();
   const ch = $('dlgChoices'); ch.innerHTML = ''; D.choices = L[2] || null;
+  D.field = !!(L[3] && L[3].field && D.choices); fieldClear(); if (D.field) fieldOpen(D);
   if (D.choices) {
     D.choices.forEach((c, i) => { const b = document.createElement('button'); b.className = 'btn'; b.innerHTML = (IN.touchMode ? '' : '<b>' + (i + 1) + '.</b> ') + esc(c.t) + (c.sub ? '<small>' + esc(c.sub) + '</small>' : ''); if (c.off) b.disabled = true; b.onclick = () => chooseLine(i); ch.appendChild(b); });
     $('dlgNext').textContent = IN.touchMode ? 'Choose' : 'Press 1–' + D.choices.length + ' or click';
+    if (D.field) $('dlgNext').textContent = IN.touchMode ? 'Type, then choose' : 'Enter to give it · Esc to say nothing';
   } else $('dlgNext').textContent = (D.i < D.lines.length - 1 ? 'Continue' : 'Close') + ' ▸ ' + (IN.touchMode && IN.usedTouch ? 'tap' : 'E / Space');
 }
-function chooseLine(i) { const D = UI.dlg; if (!D || !D.choices || !D.choices[i] || D.choices[i].off) return; const c = D.choices[i]; endTalk(true); if (c.fn) c.fn(); }
+function chooseLine(i) { const D = UI.dlg; if (!D || !D.choices || !D.choices[i] || D.choices[i].off) return; const c = D.choices[i]; const r = D.field ? fieldTake(i === 0) : undefined; endTalk(true); if (c.fn) c.fn(r); }
+/* The name field: one line of text inside the talk panel, for the few moments someone asks Jean-Baptiste for a name.
+   What is typed goes straight to matchName and the field is emptied and removed: the words are never kept, shown
+   again, logged or sent anywhere. Only the result of the match leaves fieldTake. Game keys are off while it has
+   focus (isTyping); Enter gives the name, Escape says nothing. On a phone the panel rides above the keyboard. */
+function fieldOpen(D) {
+  const box = $('dlgField'), el = document.createElement('input');
+  el.type = 'text'; el.id = 'nameIn'; el.maxLength = 60; el.spellcheck = false; el.enterKeyHint = 'done'; el.placeholder = 'A name';
+  for (const [k, v] of [['autocomplete', 'off'], ['autocorrect', 'off'], ['autocapitalize', 'words'], ['aria-label', 'A name'], ['data-lpignore', 'true'], ['data-form-type', 'other']]) el.setAttribute(k, v);
+  el.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); chooseLine(0); } else if (e.key === 'Escape') { e.preventDefault(); chooseLine(1); } });
+  el.addEventListener('click', e => e.stopPropagation()); el.addEventListener('focus', fieldLift); el.addEventListener('blur', () => setTimeout(fieldLift, 60));
+  box.appendChild(el); box.classList.remove('hide');
+  if (window.visualViewport) { visualViewport.addEventListener('resize', fieldLift); visualViewport.addEventListener('scroll', fieldLift); }
+  setTimeout(() => { if (UI.dlg === D && el.isConnected) el.focus({ preventScroll: true }); }, 60);
+}
+function fieldTake(give) { const el = $('nameIn'); const r = matchName(give && el ? el.value : ''); fieldClear(); return r; }
+function fieldClear() {
+  const box = $('dlgField'), el = $('nameIn'); if (el) { el.value = ''; el.blur(); }
+  box.innerHTML = ''; box.classList.add('hide');
+  if (window.visualViewport) { visualViewport.removeEventListener('resize', fieldLift); visualViewport.removeEventListener('scroll', fieldLift); }
+  $('dlg').style.bottom = '';
+}
+// iOS keeps the layout viewport under the keyboard, so a panel fixed to the bottom would sit behind it: lift it by
+// the keyboard's height. (Android shrinks the layout viewport itself, and the lift comes out as nothing.)
+function fieldLift() {
+  const vv = window.visualViewport, el = $('nameIn'), dlg = $('dlg');
+  if (!vv || !el || document.activeElement !== el) { dlg.style.bottom = ''; return; }
+  const kb = innerHeight - vv.height - vv.offsetTop; dlg.style.bottom = kb > 40 ? (kb + 10) + 'px' : '';
+}
+// ask for a name: the answer reaches onResult as a match result ({ k: 'id', id }, 'amb', 'family', 'unknown' or 'none')
+function nameAsk(who, text, onResult, give) {
+  talk([[who, text, [{ t: give || 'Give the name', fn: r => onResult(r) }, { t: 'Say nothing', fn: r => onResult(r) }], { field: true }]]);
+}
 function nextLine() { const D = UI.dlg; if (!D || D.choices) return; if (++D.i >= D.lines.length) endTalk(); else showLine(); }
-function endTalk(skipDone) { IN.flush(); const D = UI.dlg; UI.dlg = null; $('dlg').classList.add('hide'); setMode(UI.dlgPrev === 'dialog' ? 'play' : UI.dlgPrev || 'play'); if (!skipDone && D && D.done) D.done(); }
+function endTalk(skipDone) { IN.flush(); fieldClear(); const D = UI.dlg; UI.dlg = null; $('dlg').classList.add('hide'); setMode(UI.dlgPrev === 'dialog' ? 'play' : UI.dlgPrev || 'play'); if (!skipDone && D && D.done) D.done(); }
 $('dlg').addEventListener('click', e => { if (e.target.closest('button')) return; nextLine(); });
 function fadeDo(html, fn, hold) {
   const f = $('fade'); $('fadeTxt').innerHTML = html || ''; f.classList.add('on'); const prev = RT.mode === 'fade' ? 'play' : RT.mode; setMode('fade'); setPrompt(null);
@@ -10848,7 +10885,7 @@ const NAMES = {
   colas:     { first: ['colas', 'nicolas'], last: ['roussel'] },
   denis:     { first: ['denis'], last: ['roussel'] },
   mj:        { first: ['mariejeanne'], last: ['roussel'] },
-  babet:     { first: ['babet', 'elisabeth'], last: ['garnier'] },
+  babet:     { first: ['babet', 'babette', 'elisabeth'], last: ['garnier'] },      // 'babette': the usual spelling of the name
   inspector: { first: ['etienne'], last: ['vasseur'] },
   stranger:  { first: ['barnabe'], last: ['lagrange'] },
   catherine: { first: ['catherine'], last: ['bourdon'] },
@@ -10875,6 +10912,81 @@ function castNamed(id, known, anon) {
   Object.defineProperty(CAST[id], 'name', { enumerable: true, get: () => nameKnown(id) ? (typeof known === 'function' ? known() : known) : anon });
   if (!CAST[id].talkLabel) CAST[id].talkLabel = () => 'Talk to ' + (nameKnown(id) ? CAST[id].name : anon.replace(/^(A|An|The) /, w => w.toLowerCase()));
 }
+
+/* ---- matching a typed name ----
+   The typed text lives only inside matchName (and the field that hands it over). Nothing here stores, returns, logs
+   or repeats it: the answer is a result object holding ids, never words. */
+const NAME_TITLES = ['monsieur', 'madame', 'mademoiselle', 'mere', 'maitre', 'citoyen', 'citoyenne', 'pere', 'inspecteur', 'inspector', 'mr', 'mme', 'mlle', 'mrs', 'miss'];
+// optimal string alignment distance: insertions, deletions, substitutions and swapped neighbours each cost one
+function nameDist(a, b, cap) {
+  if (Math.abs(a.length - b.length) > cap) return cap + 1;
+  const n = a.length, m = b.length, D = [];
+  for (let i = 0; i <= n; i++) { D[i] = [i]; for (let j = 1; j <= m; j++) D[i][j] = i ? 0 : j; }
+  for (let i = 1; i <= n; i++) for (let j = 1; j <= m; j++) {
+    const c = a[i - 1] === b[j - 1] ? 0 : 1; D[i][j] = Math.min(D[i - 1][j] + 1, D[i][j - 1] + 1, D[i - 1][j - 1] + c);
+    if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) D[i][j] = Math.min(D[i][j], D[i - 2][j - 2] + 1);
+  }
+  return D[n][m];
+}
+const nameNear = (tok, alias) => tok.length >= 3 && nameDist(tok, alias, alias.length <= 6 ? 1 : 2) <= (alias.length <= 6 ? 1 : 2);
+const NAME_COMPOUND = (() => { const out = []; for (const id in NAMES) for (const f of NAMES[id].first) for (const [a, b] of [['marie', 'jeanne'], ['jean', 'baptiste']]) if (f === a + b) out.push([a, b, f, b]); return out; })();
+// → { k: 'id', id } | { k: 'amb', ids } | { k: 'family' } | { k: 'unknown' } | { k: 'none' }
+function matchName(raw, known) {
+  const isKnown = known || nameKnown;
+  let s = String(raw || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z\s-]/g, ' ');
+  s = s.replace(/\s*-\s*/g, '-').replace(/-+/g, '-').replace(/(^|\s)-|-(\s|$)/g, ' ');
+  let toks = s.split(/\s+/).filter(Boolean).map(t => t.replace(/-/g, ''));
+  toks = toks.filter(t => !NAME_TITLES.includes(t));
+  for (let i = 0; i < toks.length - 1; i++) for (const [a, b, f] of NAME_COMPOUND) if (nameNear(toks[i], a) && nameNear(toks[i + 1], b) && nameNear(toks[i] + toks[i + 1], f)) { toks.splice(i, 2, f); break; }
+  toks = toks.filter(t => t.length >= 2);
+  if (!toks.length) return { k: 'none' };
+  const score = {};
+  for (const id in NAMES) {
+    if (!isKnown(id)) continue; const N = NAMES[id]; let sc = 0;
+    for (const t of toks) {
+      let best = 0;
+      if (N.last.some(a => nameNear(t, a))) best = 2;
+      else if (N.first.some(a => nameNear(t, a) || (NAME_COMPOUND.some(c => c[2] === a) && nameNear(t, NAME_COMPOUND.find(c => c[2] === a)[3])))) best = 1;
+      sc += best;
+    }
+    if (sc) score[id] = sc;
+  }
+  const top = Math.max(0, ...Object.values(score)); if (!top) return { k: 'unknown' };
+  const ids = Object.keys(score).filter(id => score[id] === top);
+  if (ids.length === 1) return { k: 'id', id: ids[0] };
+  if (ids.every(id => NAMES[id].family || NAMES[id].self)) return { k: 'family' };
+  return { k: 'amb', ids };
+}
+const nameRes = r => r.k === 'id' ? r.id : r.k === 'amb' ? 'amb:' + r.ids.sort().join('+') : r.k;
+
+/* ---- the developer's check: a fixed list of inputs, with everyone heard except the stranger ---- */
+const NAME_TESTS = [
+  ['Colas', 'colas'], ['colsa', 'colas'], ['Nicolas Roussel', 'colas'], ['COLAS ROUSSEL', 'colas'], ['Denis', 'denis'], ['Dennis', 'denis'],
+  ['Marie-Jeanne', 'mj'], ['marie jeanne', 'mj'], ['Marie Jeanne Roussel', 'mj'], ['Marie-Jeane', 'mj'], ['Jeanne', 'amb:jeanne+mj'], ['Roussel', 'amb:colas+denis+mj'],
+  ['Babet', 'babet'], ['Babette', 'babet'], ['Babbet', 'babet'], ['Élisabeth Garnier', 'babet'], ['garnier', 'babet'],
+  ['Vasseur', 'inspector'], ['Inspecteur Vaseur', 'inspector'], ['Étienne', 'inspector'],
+  ['Mère Angélique', 'angel'], ['angelique', 'angel'], ['Ravet', 'angel'], ['Catherine Bourdon', 'catherine'], ['Mère Catherine', 'catherine'],
+  ['Antoine', 'antoine'], ['Antoine Ferrand', 'antoine'], ['Abbé Vallée', 'abbe'], ['Gérard', 'gerard'], ['Maître Brune', 'brune'],
+  ['Lucie', 'lucie'], ['Toinot', 'toinot'], ['Moreau', 'family'], ['Jean-Baptiste', 'jb'], ['jean baptiste moreau', 'jb'],
+  ['', 'none'], ['   ', 'none'], ['!!! ???', 'none'], ['Monsieur', 'none'],
+  ['Pierre Dupont', 'unknown'], ['Barnabé Lagrange', 'unknown', 'stranger'], ['Lagrange', 'unknown', 'stranger']
+];
+function __nameTest() {
+  const out = [], all = id => true; let bad = 0;
+  for (const [inp, want, hide] of NAME_TESTS) {
+    const got = nameRes(matchName(inp, id => id !== hide));
+    const ok = got === want; if (!ok) bad++; out.push((ok ? 'ok   ' : 'FAIL ') + JSON.stringify(inp) + ' -> ' + got + (ok ? '' : ' (want ' + want + ')'));
+  }
+  // the stranger, once heard
+  { const got = nameRes(matchName('Barnabé Lagrange', all)); if (got !== 'stranger') bad++; out.push((got === 'stranger' ? 'ok   ' : 'FAIL ') + '"Barnabé Lagrange", heard -> ' + got); }
+  // only heard names count, with the game's own memory
+  if (G && G.cast) { const keep = JSON.stringify(G.cast.learned); G.cast.learned = {}; const got = nameRes(matchName('Colas')); G.cast.learned = JSON.parse(keep); if (got !== 'unknown') bad++; out.push((got === 'unknown' ? 'ok   ' : 'FAIL ') + '"Colas", never heard -> ' + got); }
+  // names kept apart: no alias within the matcher's reach of another person's
+  for (const a in NAMES) for (const b in NAMES) if (a < b) for (const x of NAMES[a].first.concat(NAMES[a].last)) for (const y of NAMES[b].first.concat(NAMES[b].last))
+    if (x !== y && (nameNear(x, y) || nameNear(y, x))) { bad++; out.push('FAIL too close: ' + a + ':' + x + ' / ' + b + ':' + y); }
+  out.push(bad ? 'FAILED ' + bad : 'ALL OK'); return out.join('\n');
+}
+if (location.hash === '#dev') window.__nameTest = () => { const r = __nameTest(); console.log(r); return r; };      // fixed inputs only, never anything a player typed
 /* ============ INSPECTOR VASSEUR · the police of the Saint-Antoine quarter ============
    Étienne Vasseur, about fifty, inspector for this quarter fourteen years. He stood behind the troops at Réveillon's
    in April. Since then he has been afraid of the soldiers, not the people: if he knows the names before a crowd
@@ -10897,7 +11009,7 @@ function vasAtRuin(s, d, h) {
 }
 CAST.inspector = {
   b2: true, home: FAUBOURG, net: 'police', allies: [],
-  init: () => ({ meet: 0, lead: null, paid: 0, lies: 0, dropped: false, forges: null, fate: null, rec: null, recBy: null }),
+  init: () => ({ meet: 0, lead: null, paid: 0, lies: 0, dropped: false, forges: null, fate: null, rec: null, recBy: null, refused: 0, suspects: [], looked: false, got: {} }),
   outfit: () => ({ type: 'bourgeois', top: K(0x6c6c68), legs: K(0x4a4a46), skin: COLS.skin[1], hair: K(0x9a968c), hat: 1, hatC: COLS.black, coat: true, waist: K(0x5a5a56) }),
   slots: [
     { at: VAS.ruin.slice(0, 2), h: VAS.ruin[2], when: (s, d, h) => vasAtRuin(s, d, h) },
@@ -10939,6 +11051,51 @@ function gigRubble() {
     talk([['Réveillon’s clerk', 'Six sous. Count them.'], ['Réveillon’s clerk', 'There was a man in grey across the street the whole time you worked. Watching. Not me he was watching.']]);
   } });
 }
+
+/* ---- giving him a name: the outcome table ----
+   lead: 'first' (the stranger) or 'target'; want: the id the lead describes. Pay never tops 6 sous a name or 15 a
+   week. He never repeats what was typed: every line below is fixed, or names a person by id. G.cast.named keeps
+   [day, by, to, who, kind] with ids only. done(kind) follows, with kind 'true', 'wrong', 'lie' or 'none'. */
+const VAS_PAY = { first: 5, target: 6, wrong: 3, lie: 3 };
+function vasPay(n) {
+  const s = castS('inspector'), p = Math.max(0, Math.min(n, 6, 15 - s.paid)); if (!p) return 0;
+  s.paid += p; addSous(p, 'shadow', 'the inspector’s coins'); return p;
+}
+function vasAsk(lead, want, done) { nameAsk(CAST.inspector.name, 'The name.', r => vasAnswer(r, lead, want, done, false)); }
+function vasAnswer(r, lead, want, done, again) {
+  const s = castS('inspector'), C = castInit(), W = CAST.inspector.name, d = G.day;
+  const rec = (who, kind) => { C.named.push([d, 'jb', 'inspector', who, kind]); castLog('inspector.named.' + kind); };
+  const coins = p => p ? [['', 'He sets ' + p + ' sous on a stone and steps back.']] : [];
+  const end = (L, kind) => talk(L, () => { if (done) done(kind); });
+  if (r.k === 'amb' && !again) { talk([[W, 'Which one? I know more than one.']], () => nameAsk(W, 'The name.', r2 => vasAnswer(r2, lead, want, done, true))); return; }
+  if (r.k === 'amb') r = { k: 'unknown' };                                          // a second ambiguous answer counts as nobody
+  const id = r.k === 'id' ? r.id : null;
+  if (r.k === 'none') {
+    s.refused++; rec('unknown', 'none');
+    if (s.refused >= 3) s.dropped = true;                                           // he says nothing about it; he simply isn't there next time
+    return end([[W, s.refused === 1 ? 'Then come back when you have one.' : 'Then why are you here?']], 'none');
+  }
+  if (r.k === 'family' || (id && NAMES[id].family)) { rec(id || 'unknown', 'none'); castRel('inspector', -1, 'family'); return end([[W, 'Your own family? Go home, Moreau.']], 'none'); }
+  if (id === 'inspector') { rec('inspector', 'none'); return end([[W, 'I know where I live.']], 'none'); }
+  if (id === 'jb') { rec('jb', 'none'); return end([[W, 'Very good. Next.']], 'none'); }
+  if (id === 'babet') { rec('babet', 'wrong'); castRel('babet', -2, 'namedToVas'); return end([[W, 'I know her better than you do.']], 'wrong'); }
+  if (id === 'gerard') { rec('gerard', 'wrong'); if (!s.forges) s.forges = 'listed'; return end([[W, 'Forges. Yes. I have a list.']], 'wrong'); }
+  if (id && id === want) {
+    rec(id, 'true'); s.got[lead] = d; const p = vasPay(VAS_PAY[lead]);
+    deed('Gave the inspector a name: ' + (CAST[id] ? CAST[id].name : NAMES_SHOW[id] || id));
+    return end([[W, 'Good.'], ['', 'He writes it down.']].concat(coins(p)), 'true');
+  }
+  if (id) {                                                                          // a real name, and an innocent pays
+    rec(id, 'wrong'); if (!s.suspects.includes(id)) s.suspects.push(id); const p = vasPay(VAS_PAY.wrong);
+    deed('Gave the inspector a name: ' + (CAST[id] ? CAST[id].name : NAMES_SHOW[id] || id));
+    return end([[W, 'That one was nowhere near where I sent you. I’ll keep the name anyway.']].concat(coins(p)), 'wrong');
+  }
+  s.lies++; s.looked = true; rec('unknown', 'lie'); if (s.lies >= 2) s.dropped = true;
+  deed('Gave the inspector a name that belongs to nobody');
+  const p = vasPay(VAS_PAY.lie);
+  return end([[W, 'There’s no such man in this quarter. I’ll look.']].concat(coins(p)), 'lie');
+}
+const NAMES_SHOW = { stranger: 'Barnabé Lagrange', gerard: 'Gérard the smith', brune: 'Maître Brune' };
 /* ============ BABET GARNIER · a milliner's girl from beside the ruin ============
    Élisabeth "Babet" Garnier, seventeen, trims bonnets for a marchande de modes off the rue Saint-Honoré and walks
    across Paris every morning to get there. Her father printed wallpaper at Réveillon's and has had no work since
