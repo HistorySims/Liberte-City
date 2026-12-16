@@ -10929,47 +10929,72 @@ function nameDist(a, b, cap) {
   return D[n][m];
 }
 const nameNear = (tok, alias) => tok.length >= 3 && nameDist(tok, alias, alias.length <= 6 ? 1 : 2) <= (alias.length <= 6 ? 1 : 2);
+// the generous net, tried only when nothing is near: wider spelling, a name begun but not finished, or one spelled as
+// it sounds. Whatever it catches, the inspector asks before he takes it ("Colas Roussel? Gérard's apprentice?")
+const nameFold = t => t.replace(/ph/g, 'f').replace(/[kq]/g, 'c').replace(/y/g, 'i').replace(/z/g, 's').replace(/ou/g, 'u').replace(/(.)\1+/g, '$1').replace(/([^aeiou])e$/, '$1').replace(/[stx]$/, '');
+function nameLoose(tok, alias) {
+  if (tok.length < 3) return false;
+  if (nameNear(tok, alias)) return true;
+  const cap = alias.length <= 4 ? 1 : alias.length <= 7 ? 2 : 3;
+  if (tok.length > cap + 1 && nameDist(tok, alias, cap) <= cap) return true;
+  if (tok.length >= 4 && alias.startsWith(tok)) return true;
+  const a = nameFold(tok), b = nameFold(alias); return a.length >= 3 && (a === b || (b.length >= 6 && nameDist(a, b, 1) <= 1));
+}
 const NAME_COMPOUND = (() => { const out = []; for (const id in NAMES) for (const f of NAMES[id].first) for (const [a, b] of [['marie', 'jeanne'], ['jean', 'baptiste']]) if (f === a + b) out.push([a, b, f, b]); return out; })();
-// → { k: 'id', id } | { k: 'amb', ids } | { k: 'family' } | { k: 'unknown' } | { k: 'none' }
+// → { k: 'id', id, sure } | { k: 'amb', ids } | { k: 'family' } | { k: 'unknown' } | { k: 'none' }
+// sure: every word that counted is spelled exactly as the name is. Otherwise the inspector checks it with the player.
 function matchName(raw, known) {
   const isKnown = known || nameKnown;
-  let s = String(raw || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z\s-]/g, ' ');
+  let s = String(raw || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z\s-]/g, ' ');
   s = s.replace(/\s*-\s*/g, '-').replace(/-+/g, '-').replace(/(^|\s)-|-(\s|$)/g, ' ');
   let toks = s.split(/\s+/).filter(Boolean).map(t => t.replace(/-/g, ''));
   toks = toks.filter(t => !NAME_TITLES.includes(t));
-  for (let i = 0; i < toks.length - 1; i++) for (const [a, b, f] of NAME_COMPOUND) if (nameNear(toks[i], a) && nameNear(toks[i + 1], b) && nameNear(toks[i] + toks[i + 1], f)) { toks.splice(i, 2, f); break; }
+  let joinedLoose = false;
+  for (let i = 0; i < toks.length - 1; i++) for (const [a, b, f] of NAME_COMPOUND) if (nameNear(toks[i], a) && nameNear(toks[i + 1], b) && nameNear(toks[i] + toks[i + 1], f)) { if (toks[i] + toks[i + 1] !== f) joinedLoose = true; toks.splice(i, 2, f); break; }
   toks = toks.filter(t => t.length >= 2);
   if (!toks.length) return { k: 'none' };
-  const score = {};
-  for (const id in NAMES) {
-    if (!isKnown(id)) continue; const N = NAMES[id]; let sc = 0;
+  const part = a => { const c = NAME_COMPOUND.find(c => c[2] === a); return c ? c[3] : null; };
+  // each word goes to the closest names it could be: "Gerrard" is one letter from Gérard and two from Ferrand
+  const dist = (t, a) => t === a ? 0 : nameDist(t, a, 3);
+  const pass = near => {
+    const score = {}, exact = {}, hits = {};
     for (const t of toks) {
-      let best = 0;
-      if (N.last.some(a => nameNear(t, a))) best = 2;
-      else if (N.first.some(a => nameNear(t, a) || (NAME_COMPOUND.some(c => c[2] === a) && nameNear(t, NAME_COMPOUND.find(c => c[2] === a)[3])))) best = 1;
-      sc += best;
+      const got = [];
+      for (const id in NAMES) {
+        if (!isKnown(id)) continue; const N = NAMES[id]; let best = null;
+        for (const [list, w] of [[N.last, 2], [N.first, 1]]) for (const a of list) for (const x of part(a) && w === 1 ? [a, part(a)] : [a])
+          if (near(t, x)) { const d = dist(t, x); if (!best || d < best.d || (d === best.d && w > best.w)) best = { d, w }; }
+        if (best) got.push([id, best]);
+      }
+      if (!got.length) continue;
+      const min = Math.min(...got.map(g => g[1].d));
+      for (const [id, b] of got) if (b.d === min) { score[id] = (score[id] || 0) + b.w; exact[id] = (exact[id] !== false) && b.d === 0; }
     }
-    if (sc) score[id] = sc;
-  }
-  const top = Math.max(0, ...Object.values(score)); if (!top) return { k: 'unknown' };
-  const ids = Object.keys(score).filter(id => score[id] === top);
-  if (ids.length === 1) return { k: 'id', id: ids[0] };
-  if (ids.every(id => NAMES[id].family || NAMES[id].self)) return { k: 'family' };
-  return { k: 'amb', ids };
+    const top = Math.max(0, ...Object.values(score)); if (!top) return null;
+    const ids = Object.keys(score).filter(id => score[id] === top);
+    if (ids.length === 1) return { k: 'id', id: ids[0], sure: near === nameNear && exact[ids[0]] && !joinedLoose };
+    if (ids.every(id => NAMES[id].family || NAMES[id].self)) return { k: 'family' };
+    return { k: 'amb', ids };
+  };
+  return pass(nameNear) || pass(nameLoose) || { k: 'unknown' };
 }
-const nameRes = r => r.k === 'id' ? r.id : r.k === 'amb' ? 'amb:' + r.ids.sort().join('+') : r.k;
+const nameRes = r => r.k === 'id' ? r.id + (r.sure ? '' : '?') : r.k === 'amb' ? 'amb:' + r.ids.sort().join('+') : r.k;
 
 /* ---- the developer's check: a fixed list of inputs, with everyone heard except the stranger ---- */
-const NAME_TESTS = [
-  ['Colas', 'colas'], ['colsa', 'colas'], ['Nicolas Roussel', 'colas'], ['COLAS ROUSSEL', 'colas'], ['Denis', 'denis'], ['Dennis', 'denis'],
-  ['Marie-Jeanne', 'mj'], ['marie jeanne', 'mj'], ['Marie Jeanne Roussel', 'mj'], ['Marie-Jeane', 'mj'], ['Jeanne', 'amb:jeanne+mj'], ['Roussel', 'amb:colas+denis+mj'],
-  ['Babet', 'babet'], ['Babette', 'babet'], ['Babbet', 'babet'], ['Élisabeth Garnier', 'babet'], ['garnier', 'babet'],
-  ['Vasseur', 'inspector'], ['Inspecteur Vaseur', 'inspector'], ['Étienne', 'inspector'],
+const NAME_TESTS = [      // 'id?' means a near miss the inspector checks with the player before he takes it
+  ['Colas', 'colas'], ['colsa', 'colas?'], ['Nicolas Roussel', 'colas'], ['COLAS ROUSSEL', 'colas'], ['Denis', 'denis'], ['Dennis', 'denis?'],
+  ['Marie-Jeanne', 'mj'], ['marie jeanne', 'mj'], ['Marie Jeanne Roussel', 'mj'], ['Marie-Jeane', 'mj?'], ['marie jeane', 'mj?'], ['Jeanne', 'amb:jeanne+mj'], ['Roussel', 'amb:colas+denis+mj'],
+  ['Babet', 'babet'], ['Babette', 'babet'], ['Babbet', 'babet?'], ['Élisabeth Garnier', 'babet'], ['garnier', 'babet'],
+  ['Vasseur', 'inspector'], ['Inspecteur Vaseur', 'inspector?'], ['Étienne', 'inspector'],
   ['Mère Angélique', 'angel'], ['angelique', 'angel'], ['Ravet', 'angel'], ['Catherine Bourdon', 'catherine'], ['Mère Catherine', 'catherine'],
   ['Antoine', 'antoine'], ['Antoine Ferrand', 'antoine'], ['Abbé Vallée', 'abbe'], ['Gérard', 'gerard'], ['Maître Brune', 'brune'],
   ['Lucie', 'lucie'], ['Toinot', 'toinot'], ['Moreau', 'family'], ['Jean-Baptiste', 'jb'], ['jean baptiste moreau', 'jb'],
+  // the generous net: wider misspellings, names begun, names spelled as they sound
+  ['Kolass', 'colas?'], ['Vass', 'inspector?'], ['Garnie', 'babet?'], ['Babeth', 'babet?'], ['Gerrard', 'gerard?'], ['Angelik', 'angel?'],
+  ['Katrine', 'catherine?'], ['Bourdin', 'catherine?'], ['Rousel', 'amb:colas+denis+mj'], ['Marie', 'mj?'], ['Ferand', 'antoine?'],
   ['', 'none'], ['   ', 'none'], ['!!! ???', 'none'], ['Monsieur', 'none'],
-  ['Pierre Dupont', 'unknown'], ['Barnabé Lagrange', 'unknown', 'stranger'], ['Lagrange', 'unknown', 'stranger']
+  ['Pierre Dupont', 'unknown'], ['Paul', 'unknown'], ['Louis', 'unknown'], ['Thomas', 'unknown'], ['Jacques', 'unknown'], ['Michel', 'unknown'], ['Bob', 'unknown'],
+  ['Barnabé Lagrange', 'unknown', 'stranger'], ['Lagrange', 'unknown', 'stranger'], ['Lagranj', 'unknown', 'stranger']
 ];
 function __nameTest() {
   const out = [], all = id => true; let bad = 0;
@@ -10978,7 +11003,7 @@ function __nameTest() {
     const ok = got === want; if (!ok) bad++; out.push((ok ? 'ok   ' : 'FAIL ') + JSON.stringify(inp) + ' -> ' + got + (ok ? '' : ' (want ' + want + ')'));
   }
   // the stranger, once heard
-  { const got = nameRes(matchName('Barnabé Lagrange', all)); if (got !== 'stranger') bad++; out.push((got === 'stranger' ? 'ok   ' : 'FAIL ') + '"Barnabé Lagrange", heard -> ' + got); }
+  for (const [inp, want] of [['Barnabé Lagrange', 'stranger'], ['Lagranj', 'stranger?']]) { const got = nameRes(matchName(inp, all)); if (got !== want) bad++; out.push((got === want ? 'ok   ' : 'FAIL ') + JSON.stringify(inp) + ', heard -> ' + got); }
   // only heard names count, with the game's own memory
   if (G && G.cast) { const keep = JSON.stringify(G.cast.learned); G.cast.learned = {}; const got = nameRes(matchName('Colas')); G.cast.learned = JSON.parse(keep); if (got !== 'unknown') bad++; out.push((got === 'unknown' ? 'ok   ' : 'FAIL ') + '"Colas", never heard -> ' + got); }
   // names kept apart: no alias within the matcher's reach of another person's
@@ -11067,8 +11092,17 @@ function vasAnswer(r, lead, want, done, again) {
   const rec = (who, kind) => { C.named.push([d, 'jb', 'inspector', who, kind]); castLog('inspector.named.' + kind); };
   const coins = p => p ? [['', 'He sets ' + p + ' sous on a stone and steps back.']] : [];
   const end = (L, kind) => talk(L, () => { if (done) done(kind); });
-  if (r.k === 'amb' && !again) { talk([[W, 'Which one? I know more than one.']], () => nameAsk(W, 'The name.', r2 => vasAnswer(r2, lead, want, done, true))); return; }
-  if (r.k === 'amb') r = { k: 'unknown' };                                          // a second ambiguous answer counts as nobody
+  const ask = (who, again2) => nameAsk(W, who, r2 => vasAnswer(r2, lead, want, done, again2));
+  const no = () => again ? vasAnswer({ k: 'unknown' }, lead, want, done, true) : talk([[W, 'Then who?']], () => ask('The name.', true));
+  if (r.k === 'amb') {                                  // he knows more than one: he says who, and the player picks
+    let ids = r.ids.filter(i => !NAMES[i].family && !NAMES[i].self); if (!ids.length) ids = r.ids;
+    const ch = ids.slice(0, 3).map(i => ({ t: nameShow(i), sub: vasWho(i), fn: () => vasAnswer({ k: 'id', id: i, sure: true }, lead, want, done, again) }));
+    talk([[W, 'Which one? I know more than one.', ch.concat([{ t: 'Neither', fn: no }])]]); return;
+  }
+  if (r.k === 'id' && !r.sure && !NAMES[r.id].family && !NAMES[r.id].self && r.id !== 'inspector') {
+    const i = r.id;                                     // a near miss: he says the name as he knows it, never as it was typed
+    talk([[W, nameShow(i) + '? ' + vasWho(i), [{ t: 'Yes', fn: () => vasAnswer({ k: 'id', id: i, sure: true }, lead, want, done, again) }, { t: 'No', fn: no }]]]); return;
+  }
   const id = r.k === 'id' ? r.id : null;
   if (r.k === 'none') {
     s.refused++; rec('unknown', 'none');
@@ -11078,7 +11112,12 @@ function vasAnswer(r, lead, want, done, again) {
   if (r.k === 'family' || (id && NAMES[id].family)) { rec(id || 'unknown', 'none'); castRel('inspector', -1, 'family'); return end([[W, 'Your own family? Go home, Moreau.']], 'none'); }
   if (id === 'inspector') { rec('inspector', 'none'); return end([[W, 'I know where I live.']], 'none'); }
   if (id === 'jb') { rec('jb', 'none'); return end([[W, 'Very good. Next.']], 'none'); }
-  if (id === 'babet') { rec('babet', 'wrong'); castRel('babet', -2, 'namedToVas'); return end([[W, 'I know her better than you do.']], 'wrong'); }
+  if (id === 'babet') {                                // his own informer: he tells her, and he trusts the player less
+    rec('babet', 'wrong'); castRel('babet', -2, 'namedToVas'); castRel('inspector', -2, 'namedBabet');
+    s.lies++; if (s.lies >= 2) s.dropped = true; deed('Tried to sell the inspector a name he already owned');
+    return end([['', 'He looks at you for a long moment.'], [W, 'She is mine, Moreau. She was mine before you ever came to this wall.'],
+      [W, 'Did you think I would pay you for my own people? I know her better than you do.'], [W, 'And now I know you a little better too.']], 'wrong');
+  }
   if (id === 'gerard') { rec('gerard', 'wrong'); if (!s.forges) s.forges = 'listed'; return end([[W, 'Forges. Yes. I have a list.']], 'wrong'); }
   if (id && id === want) {
     rec(id, 'true'); s.got[lead] = d; const p = vasPay(VAS_PAY[lead]);
@@ -11096,6 +11135,14 @@ function vasAnswer(r, lead, want, done, again) {
   return end([[W, 'There’s no such man in this quarter. I’ll look.']].concat(coins(p)), 'lie');
 }
 const NAMES_SHOW = { stranger: 'Barnabé Lagrange', gerard: 'Gérard the smith', brune: 'Maître Brune' };
+const nameShow = id => NAMES_SHOW[id] || (CAST[id] && CAST[id].name) || id;
+// how the inspector places each person when he checks a name: what the police of the quarter would know
+const VAS_WHO = {
+  colas: 'Gérard’s apprentice? The Roussel boy?', denis: 'The one in La Force for debt?', mj: 'The woman with the trimming shop? Her husband’s in La Force?',
+  babet: 'The milliner’s girl?', stranger: 'The Lyonnais who talks big in the wine shops by the port?', catherine: 'The old herring-woman on your stair?',
+  angel: 'The fishwife at the Halle? The one who lends?', jeanne: 'The laundress on the boats below Saint-Germain?', antoine: 'The Garde from Picardy?',
+  abbe: 'The little priest at Notre-Dame?', gerard: 'The smith?', brune: 'The printer at the Palais-Royal?' };
+const vasWho = id => VAS_WHO[id] || 'I know the name.';
 /* ============ BABET GARNIER · a milliner's girl from beside the ruin ============
    Élisabeth "Babet" Garnier, seventeen, trims bonnets for a marchande de modes off the rue Saint-Honoré and walks
    across Paris every morning to get there. Her father printed wallpaper at Réveillon's and has had no work since
