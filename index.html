@@ -83,7 +83,7 @@ h1,h2,h3{font-family:var(--serif);font-weight:700;margin:0;letter-spacing:.02em}
 #hHeat.hot{animation:heat 1s infinite}
 @keyframes heat{50%{box-shadow:0 0 0 2px rgba(244,238,223,.93),0 0 0 3px var(--red),0 0 18px rgba(168,38,59,.8)}}
 #heatLbl{font-size:10px;letter-spacing:.1em;text-transform:uppercase;font-weight:700;max-width:120px;line-height:1.1}
-#miniWrap{width:138px;height:138px;border-radius:50%;overflow:hidden;border:3px solid #8a6a1a;box-shadow:0 0 0 1px var(--ink),0 4px 14px rgba(0,0,0,.45);background:#d8ccb0;position:relative}
+#miniWrap{pointer-events:auto;cursor:pointer;-webkit-tap-highlight-color:transparent;width:138px;height:138px;border-radius:50%;overflow:hidden;border:3px solid #8a6a1a;box-shadow:0 0 0 1px var(--ink),0 4px 14px rgba(0,0,0,.45);background:#d8ccb0;position:relative}
 #mini{width:100%;height:100%;display:block}
 #miniN{position:absolute;top:3px;left:50%;transform:translateX(-50%);font:700 10px var(--serif);color:var(--red)}
 #hDistrict{font-family:var(--serif);font-style:italic;font-size:13px;color:#fff;text-shadow:0 1px 3px #000,0 0 8px #000;text-align:right;max-width:170px}
@@ -584,6 +584,7 @@ const SFX = (() => {
       g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v, t + .025); g.gain.setValueAtTime(v, t + d * .75); g.gain.exponentialRampToValueAtTime(.0001, t + d);
       os.connect(fl); fl.connect(g); g.connect(out); os.start(t); lf.start(t); os.stop(t + d + .05); lf.stop(t + d + .05);
     },
+    squeal() { noise(.22, { f: 2600, to: 3600, type: 'bandpass', q: 5, v: .07 }); tone(1900, .2, { to: 2600, type: 'square', v: .015 }); },   // a hurdy-gurdy wheel cranked too fast
     squelch() { noise(.2, { f: 520, to: 200, type: 'bandpass', q: 1.1, v: .09 }); tone(110, .14, { to: 60, v: .035 }); noise(.06, { f: 2200, type: 'bandpass', q: 2, v: .03, at: .09 }); },
     plop() { tone(330, .08, { to: 150, v: .06 }); noise(.07, { f: 1400, type: 'bandpass', q: 1.5, v: .05 }); },
     laugh() { for (let i = 0; i < 5; i++) tone(rnd(230, 300), .09, { to: rnd(180, 220), type: 'sawtooth', v: .03, at: i * .13 }); },
@@ -630,12 +631,12 @@ addEventListener('keydown', e => {
   if (live && (e.code === 'Tab' || e.code === 'Space' || e.code.startsWith('Arrow'))) e.preventDefault();
   if (e.repeat) return;
   keys[e.code] = true; IN.usedTouch = false;
-  const m = KEYMAP[e.code]; if (m) IN.hit[m] = true;
+  const m = KEYMAP[e.code]; if (m) IN.hit[m] = true; if (m === 'rally') IN.rallyAt = performance.now();
   if (e.code.startsWith('Digit')) IN.digit = +e.code.slice(5);
   if (e.code.startsWith('Numpad') && e.code.length === 7) IN.digit = +e.code.slice(6);
   SFX.init();
 });
-addEventListener('keyup', e => { keys[e.code] = false; });
+addEventListener('keyup', e => { keys[e.code] = false; if (KEYMAP[e.code] === 'rally') IN.rallyAt = 0; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 IN.poll = () => {
   let x = 0, y = 0;
@@ -664,8 +665,8 @@ IN.poll = () => {
   joy.addEventListener('pointerup', jend); joy.addEventListener('pointercancel', jend); joy.addEventListener('lostpointercapture', jend);
   [['tAct', 'act'], ['tStr', 'strike'], ['tRal', 'rally'], ['tMap', 'map']].forEach(([id, n]) => {
     const b = $(id);
-    b.addEventListener('pointerdown', e => { IN.hit[n] = true; b.classList.add('dn'); IN.usedTouch = true; IN.tbT = performance.now(); SFX.init(); e.preventDefault(); });
-    const up = () => b.classList.remove('dn');
+    b.addEventListener('pointerdown', e => { IN.hit[n] = true; if (n === 'rally') IN.rallyAt = performance.now(); b.classList.add('dn'); IN.usedTouch = true; IN.tbT = performance.now(); SFX.init(); e.preventDefault(); });
+    const up = () => { b.classList.remove('dn'); if (n === 'rally') IN.rallyAt = 0; };
     b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('pointerleave', up);
   });
   // A tap on ACT opens a dialogue at once; the browser's follow-up click must not land on it and skip the first line.
@@ -3156,6 +3157,16 @@ function makeFollower(a, quiet) {
   G.st.peakCrowd = Math.max(G.st.peakCrowd, RT.followers.length);
 }
 function dropFollower(a, flee) { a.follow = false; a.keep = false; a.amb = true; a.prop = undefined; if (flee) fleeFrom(a, P.x, P.z, 7); else { a.state = 'idle'; a.t = 1; } }
+// Sent home with thanks: they go back to their own business, and nobody holds it against you.
+function dismissCrowd() {
+  const n = RT.followers.length; if (!n) return;
+  const sp = RT.followers.find(a => a.kind === 'civ' && !a.dead); if (sp) say(sp, pick(['Good night, citizen!', 'Call us when you need us.', 'Until tomorrow, then.', 'Vive la Nation!']), 3);
+  for (const a of RT.followers) { if (a.kind === 'sol') { a.follow = false; a.keep = false; a.state = 'retire'; a.t = 9; continue; } dropFollower(a, false); a.state = 'idle'; a.t = rnd(.5, 2); }
+  RT.followers.length = 0; P.wave = .9; toast(n === 1 ? 'You send your companion home.' : 'You send your ' + n + ' followers home.', ''); UI.dirty = true;
+}
+// Lost in the crowd: with neighbours packed round him, a soldier has to be close to pick him out, and the heat fades faster.
+function crowdCover() { let n = 0; for (const f of RT.followers) if (f.kind === 'civ' && f.down <= 0 && d2(f.x, f.z, P.x, P.z) < 20) n++; return n; }
+function coverSight(s) { const n = RT.coverN || 0; return n >= 6 ? s * .35 : n >= 3 ? s * .6 : s; }
 function disperseCrowd(flee) { for (const a of RT.followers) { if (a.kind === 'sol') { a.follow = false; a.keep = false; a.state = 'retire'; a.t = 9; fleeFrom(a, P.x, P.z, 9); a.state = 'retire'; continue; } dropFollower(a, flee); } RT.followers.length = 0; }
 function woundFollower(a) { a.follow = false; a.keep = false; a.state = 'out'; a.down = 999; a.fall = .01; a.ttl = 30; G.st.lost++; FX.dust(a.x, a.z, 4); }
 function armedFollowers() { let n = 0; for (const a of RT.followers) if (a.kind === 'sol' || a.prop === PROP.musket) n++; return n; }
@@ -3284,14 +3295,14 @@ function updSol(a, dt) {
       default: a.amp *= .8; if (a.scan) a.h = a.home[2] + Math.sin(RT.time * a.scan + a.id) * .9;
     }
     // does he notice a wanted man?
-    if (!a.ally && G.heat > 0 && heatStars() >= U.tier && dp < U.sight && a.cool <= 0 && NAV.los(a.x, a.z, P.x, P.z)) { a.hostile = true; a.state = 'chase'; a.fixed = false; a.path = null; say(a, pick(HALT)); }
+    if (!a.ally && G.heat > 0 && heatStars() >= U.tier && dp < coverSight(U.sight) && a.cool <= 0 && NAV.los(a.x, a.z, P.x, P.z)) { a.hostile = true; a.state = 'chase'; a.fixed = false; a.path = null; say(a, pick(HALT)); }
     return;
   }
   if (U.nerve > 0) {                       // a soldier facing a crowd loses heart
     const n = crowdNear(a.x, a.z, 17);
     if (n >= 3) { a.nerve -= U.nerve * n * dt; if (a.nerve <= 0) return breakSoldier(a); } else a.nerve = Math.min(100, a.nerve + 5 * dt);
   }
-  const see = dp < U.sight && NAV.los(a.x, a.z, P.x, P.z);
+  const see = dp < coverSight(U.sight) && NAV.los(a.x, a.z, P.x, P.z);
   if (see) RT.unseen = 0;
   switch (a.state) {
     case 'chase':
@@ -3530,6 +3541,7 @@ function playerRally() {
   }
   joined += castRally();                                // a warm neighbour's people come beyond the cap
   const tally = ' (' + RT.followers.length + ' with you; your Aura holds ' + cap + ')';
+  if (joined) tip('dismiss', 'When you no longer need them, hold ' + keyName('rally') + ' to send your followers home.');
   if (joined) { toast((joined === 1 ? 'One more falls in behind you' : joined + ' people fall in behind you') + tally, 'good', 'rally'); SFX.cheer(.5 + joined * .1); }
   else if (full) toast('They hear you — but your Aura cannot hold a bigger crowd' + tally, '', 'rally');
   else if (heard) toast(D.mood < .6 ? 'They glance at you and go back to their business. Paris is not ready to follow — yet.' : 'They hesitate. Try again — or earn more Aura.', '', 'rally');
@@ -3590,7 +3602,7 @@ function updateCamera(dt) {
   CAM.manual -= dt;
   if (CAM.manual <= 0 && P.speed > .5) { const df = angDiff(CAM.yaw, P.h + Math.PI); CAM.yaw += Math.sin(df) * Math.min(1, P.speed / 6) * 2.1 * dt; }
   // in a narrow lane the camera drops in close and low and widens, so the houses lean in overhead
-  const cl = P.boat ? 9 : NAV.clear[NAV.idx(P.x, P.z)], laneT = cl <= 1 ? 1 : cl === 2 ? .45 : 0;   // (the river is not a narrow lane)
+  const cl = P.boat ? 9 : NAV.clear[NAV.idx(P.x, P.z)], laneT = VIEL.on ? .7 : cl <= 1 ? 1 : cl === 2 ? .45 : 0;   // (the river is not a narrow lane)
   CAM.lane += (laneT - CAM.lane) * Math.min(1, dt * 1.6); const LN = CAM.lane, dist = CAM.dist * (1 - .4 * LN) * (P.drive ? 1.35 : 1);
   // fishing: high over the shoulder on the rod side, aimed at the float (over the quay parapet, clear of his head on a phone)
   CAM.fk = (CAM.fk || 0) + ((FISH.on ? 1 : 0) - (CAM.fk || 0)) * Math.min(1, dt * 2.5); const FK = CAM.fk > .002 ? CAM.fk : 0;
@@ -4128,7 +4140,9 @@ function tierUnit(t) { return G.day >= 3 ? [null, 'militia', 'militia', 'swiss',
 const TIER_N = [0, 2, 3, 3, 4];
 function updateHeat(dt) {
   RT.unseen += dt; const stars = heatStars();
-  if (G.heat > 0 && !RT.heatLock && RT.unseen > 4) G.heat = Math.max(0, G.heat - dt * (NAV.isAlley(P.x, P.z) ? 1.7 : 1) / 9);
+  RT.coverN = crowdCover();
+  if (G.heat > 0 && RT.coverN >= 3 && heatStars() > 0) tip('cover', 'Your crowd closes round you: soldiers have to come close to pick you out, and they lose you sooner. Hold ' + keyName('rally') + ' to send your people home when you are done.');
+  if (G.heat > 0 && !RT.heatLock && RT.unseen > 4) G.heat = Math.max(0, G.heat - dt * (NAV.isAlley(P.x, P.z) ? 1.7 : 1) * (1 + Math.min(RT.coverN, 8) * .1) / 9);
   if (stars !== RT.lastStars) {
     if (stars < (RT.lastStars || 0)) { for (const a of AG) if (a.kind === 'sol' && a.hostile && (a.pursuer ? a.ptier : a.u.tier) > stars) retire(a); if (!stars) { toast('You have lost them.', 'good'); const seen = AG.filter(a => a.kind === 'civ' && a.dp < 24).length;
       if (RT.lastCrime && RT.lastCrime !== 'hitCiv' && RT.lastCrime !== 'theft' && seen >= 3 && (G.gigs.escape || 0) < 2) { G.gigs.escape = (G.gigs.escape || 0) + 1; addAura(2, 'the street enjoyed watching you lose the Watch'); } } }
@@ -5717,7 +5731,7 @@ function drawSingers() {
 /* ---- wiring ---- */
 function resetTalk() { HEARD.clear(); TQ.length = 0; RT.gosBusy = 0; for (const S of SINGERS) { S.next = 0; S.vi = 0; } }
 function updTalk(dt) { updGossip(dt); updShows(dt); updSingers(dt); }
-function drawShows() { const cx = R.cam.position.x, cz = R.cam.position.z; for (const bo of BOOTHS) if (d2(bo.x, bo.z, cx, cz) < 8100) drawBooth(bo); drawSingers(); }
+function drawShows() { const cx = R.cam.position.x, cz = R.cam.position.z; for (const bo of BOOTHS) if (d2(bo.x, bo.z, cx, cz) < 8100) drawBooth(bo); drawSingers(); drawVielle(); }
 /* ============ FISHING THE SEINE ============
    Paris lived off its river. Licensed fishermen worked it with nets and boats (the rights were the Crown's, leased out);
    poor Parisians tried their luck from the quays with a line and a worm. The water through the city was foul with
@@ -6124,6 +6138,16 @@ async function readCode(text) {
 
 /* ---- the secret words ---- */
 function noteCode(c) { (G.codes || (G.codes = [])).includes(c) || G.codes.push(c); }
+// straight to the Marais hurdy-gurdy, song started (for trying the minigame)
+function vielleCheat(tries) {
+  tries = tries || 0;
+  if (RT.mode !== 'play' || UI.dlg) { if (tries < 80) setTimeout(() => vielleCheat(tries + 1), 150); return; }   // wait out the fade into the day
+  if (RT.mission) failMission(null, true);
+  if (hour() < 9) clockTo(9 * 60 + 5);
+  if (!vielleOpen()) { toast('The hurdy-gurdy boys have gone for the day. Try again in the morning.', 'bad'); return; }
+  const V = VIELLES[0]; if (!V) return;
+  placeAt(V.px, V.pz, V.h); updFixtures(); vielleStart(V, VL_TUNES[0]);
+}
 // jump to a day of the story, as if you had lived the days before it quietly at home
 function jumpDay(d) {
   const keep = { sous: G.sous, aura: G.aura, codes: G.codes };
@@ -6140,6 +6164,7 @@ function applyCheat(t) {
   if (w === 'rosebud') { G.sous += 1000; noteCode('rosebud'); SFX.coin(); toast('+1000 sous. Somewhere, a tax-farmer weeps.', 'coin'); return true; }
   if (w === 'maincharacter') { G.aura = 100; G.st.peakAura = 100; noteCode('maincharacter'); SFX.good(); toast('Full Aura. The whole street knows your name.', ''); return true; }
   if (day) { jumpDay(+day[1] - 1); return true; }
+  if (w === 'hurdygurdy') { noteCode('hurdygurdy'); vielleCheat(); return true; }
   return false;
 }
 
@@ -6162,10 +6187,10 @@ function showEnterCode(fromTitle) {
 }
 async function useCode(fromTitle) {
   const el = $('codeIn'), msg = $('codeMsg'), t = el ? el.value : ''; if (!t.trim()) return;
-  const isWord = /^\s*(rosebud|maincharacter|###day[1-5])\s*$/i.test(t);
+  const isWord = /^\s*(rosebud|maincharacter|hurdy\s*gurdy|###day[1-5])\s*$/i.test(t);
   if (isWord) {
     closeCard();
-    if (fromTitle) { $('title').classList.add('hide'); SFX.init(); CAM.mode = 'follow'; G = newGame(); store.del(SAVE_KEY); setMode('play'); if (!/###day/i.test(t)) startDay(0); }
+    if (fromTitle) { $('title').classList.add('hide'); SFX.init(); CAM.mode = 'follow'; G = newGame(); store.del(SAVE_KEY); setMode('play'); if (/hurdy/i.test(t)) G.flags.morn0 = 1; if (!/###day/i.test(t)) startDay(0); }
     applyCheat(t); return;
   }
   let g = null; try { g = await readCode(t); } catch (e) { g = null; }
@@ -7122,6 +7147,259 @@ function updSound(dt) {
   // from Sunday the 12th, a roar goes up somewhere across the city now and then, more often each day
   if (G.day >= 2 && h > 8 && h < 22.5 && (SND.roar -= .25) <= 0) { SND.roar = rnd(14, 32) / (1 + (G.day - 2) * .6); SFX.roar((inside ? .3 : 1) * rnd(.5, 1) * (G.day > 2 ? 1 : .7)); }
 }
+
+/* ============================ THE HURDY-GURDY ============================
+   Two Savoyard boys on empty corners of the walk west: the rue Saint-Antoine in the Marais, and the rue Saint-Honoré.
+   In 1789 the street hurdy-gurdy (la vielle) was very often played by poor boys from Savoy, with a marmot in a box.
+   The player can borrow the instrument: one hand turns the crank to a steady beat, the other plays notes in six lanes.
+   A note sounds only if the crank is turning at the right speed when it is struck: that is the whole skill. */
+const VL_HZ = [293.66, 329.63, 369.99, 392, 440, 493.88];          // the six lanes: D E F# G A B
+const VL_NAME = ['D', 'E', 'F♯', 'G', 'A', 'B'];
+const VL_KEYS = ['KeyH', 'KeyJ', 'KeyK', 'KeyL', 'Semicolon', 'Quote'];
+const VIELLE_AH = [   // [lane, beats]  lanes 0..5 = D E F# G A B
+  [0, 1], [0, 1], [4, 1], [4, 1], [5, 1], [5, 1], [4, 2], [3, 1], [3, 1], [2, 1], [2, 1], [1, 1], [1, 1], [0, 2],
+  [4, 1], [4, 1], [3, 1], [3, 1], [2, 1], [2, 1], [1, 2], [4, 1], [4, 1], [3, 1], [3, 1], [2, 1], [2, 1], [1, 2],
+  [0, 1], [0, 1], [4, 1], [4, 1], [5, 1], [5, 1], [4, 2], [3, 1], [3, 1], [2, 1], [2, 1], [1, 1], [1, 1], [0, 2]
+];
+// a tune: its notes, how long a beat lasts, and the crank's target (one turn a beat)
+const VL_TUNES = [{ id: 'ah', title: 'Ah ! vous dirai-je, maman', notes: VIELLE_AH, bpm: 88, turnsPerBeat: 1 }];
+const VL_GOOD = .13, VL_PERFECT = .06, VL_BAND = .3, VL_LEAD = 3.2;     // hit windows (s), crank tolerance, seconds to get the crank going
+const VIELLES = [];
+const VIEL = { on: false };
+
+function vielleOpen() { const h = hour(); return h >= 9 && (G.day < 4 ? h < 19 : h < 12); }   // Tuesday afternoon: everyone is at the Bastille
+function setupVielle() {
+  const inRes = (x, z) => W.res.some(r => x > r[0] && x < r[2] && z > r[1] && z < r[3]);
+  for (const [x0, z0, key, dist, name] of [[95, 12, 'vielleMarais', 'The Marais', 'the rue Saint-Antoine'], [-205, 12, 'vielleHonore', 'Saint-Honoré', 'the rue Saint-Honoré']]) {
+    let q = null;
+    for (let r = 0; r < 12 && !q; r += 2) for (let k = 0; k < 8 && !q; k++) { const a = k / 8 * TAU, c = NAV.nearestFree(x0 + Math.sin(a) * r, z0 + Math.cos(a) * r); if (c && !inRes(c[0], c[1]) && districtAt(c[0], c[1]) === dist) q = c; }
+    if (!q) continue;
+    const h = openDir(q[0], q[1]), V = { key, name, x: q[0], z: q[1], h, bar: 0, next: 0, ni: 0, sitUp: 0 };
+    // the player stands a step out into the street, the boy a little to one side of him
+    V.px = q[0] + Math.sin(h) * 1.3; V.pz = q[1] + Math.cos(h) * 1.3;
+    LOC[key] = [V.x, V.z];
+    VIELLES.push(V);
+    V.fix = fixture(V.x, V.z, h, () => {
+      const a = mkCiv('child', V.x, V.z, { state: 'idle', t: 9, name: 'A Savoyard boy', vielle: V });
+      Object.assign(a.o, { top: K(0x6a4a2e), legs: K(0x4a3a2a), hat: 5, hatC: K(0x3a2e22), coat: true, scale: .66 }); return a;
+    }, vielleOpen);
+    poi({ x: V.px, z: V.pz, r: 2.4, mk: 'gig', map: 'A hurdy-gurdy (play for the crowd)', show: vielleOpen,
+      label: () => RT.mission || !vielleOpen() || !V.fix.a ? null : 'Ask to play the hurdy-gurdy', use: () => vielleAsk(V) });
+  }
+}
+function vielleAsk(V) {
+  if (RT.mission) return;
+  talk([['A Savoyard boy', pick(['Go on. Half of what they throw is mine.', 'You want a turn? Go on. Half of what they throw is mine.'])],
+    ['', 'He lifts the strap over his head. “Turn the handle steady, like this. Too slow and she whispers; too fast and she squeals.”', [
+      { t: 'Play “' + VL_TUNES[0].title + '”', sub: 'Crank with ' + (IN.touchMode ? 'circles of your left thumb' : 'A and D, turn about') + '; play the notes with ' + (IN.touchMode ? 'the six buttons' : 'H J K L ; \''), fn: () => vielleStart(V, VL_TUNES[0]) },
+      { t: 'Not now' }]]]);
+}
+
+/* ---- the boy plays when nobody else is: slowly, and a little badly; heard from about 40 m ---- */
+function updVielleBoys(dt) {
+  for (const V of VIELLES) {
+    const a = V.fix && V.fix.a; if (!a || a.dead || !vielleOpen() || (VIEL.on && VIEL.V === V)) { V.next = 0; continue; }
+    const d = dPl(a.x, a.z); if (d > 42) { V.next = 0; continue; }
+    const v = .055 * clamp(1 - d / 44, 0, 1), beat = 60 / 64;          // he takes it at 64, not 88
+    if (!V.next) V.next = RT.time + .2;
+    if (RT.time > V.next - .3) {
+      let at = Math.max(0, V.next - RT.time), len = 0;
+      // a phrase at a time: the drone under it, then seven notes, now and then a slip of the finger
+      const ph = (V.ni / 7 | 0) % 6, notes = VIELLE_AH.slice(ph * 7, ph * 7 + 7);
+      for (const n of notes) {
+        const slip = rnd() < .08, lane = slip ? clamp(n[0] + (rnd() < .5 ? -1 : 1), 0, 5) : n[0], dur = n[1] * beat;
+        if (!(slip && rnd() < .4)) SFX.note(VL_HZ[lane], dur * .92, { at, v });
+        at += dur; len += dur;
+      }
+      for (let t = 0; t < len + .4; t += .5) { SFX.note(146.83, .7, { at: Math.max(0, V.next - RT.time) + t, v: v * .4, lp: 650 }); SFX.note(220, .7, { at: Math.max(0, V.next - RT.time) + t, v: v * .28, lp: 650 }); }
+      V.ni += 7; V.next += len + (ph === 5 ? 2.2 : .5);
+    }
+    V.sitUp = Math.max(0, V.sitUp - dt) || (rnd() < dt * .15 ? rnd(3, 7) : 0);   // the marmot sits up now and then to look about
+  }
+}
+
+/* ---- the minigame ---- */
+function vielleStart(V, tune) {
+  if (RT.mission || VIEL.on) return;
+  const beat = 60 / tune.bpm; let t = VL_LEAD;
+  const notes = tune.notes.map(n => { const o = { lane: n[0], t, dur: n[1] * beat, hit: 0 }; t += n[1] * beat; return o; });
+  Object.assign(VIEL, { on: true, V, tune, beat, target: tune.turnsPerBeat / beat, notes, end: t + 1.2, t: 0, wall: performance.now(),
+    turns: 0, hist: [[0, 0]], speed: 0, lastKey: null, streak: 0, best: 0, hits: 0, perfect: 0, miss: 0, flash: [], msg: '', msgT: 0, droneNext: 0, squealT: 0, quit: false,
+    crank: { id: null, cx: 0, cy: 0, ang: null } });
+  placeAt(V.px, V.pz, V.h); CAM.yaw = V.h + .5; CAM.x = P.x + Math.sin(CAM.yaw) * CAM.dist; CAM.z = P.z + Math.cos(CAM.yaw) * CAM.dist;     // facing the street, the boy at his shoulder; the camera stands where the audience will
+  RT.freeze = true; IN.flush(); vielleUI(true); SFX.init();
+  VIEL.msg = IN.touchMode ? 'Draw circles with your left thumb to turn the crank' : 'Turn the crank: A, D, A, D…'; VIEL.msgT = VL_LEAD;
+}
+function vielleEnd(why) {
+  if (!VIEL.on) return; VIEL.on = false; RT.freeze = false; vielleUI(false); VIEL.V.next = RT.time + 4;     // the boy takes it back, and starts again after a moment
+  const n = VIEL.notes.length, got = VIEL.hits;
+  if (why === 'beat') toast('The boy takes his hurdy-gurdy back: something is happening in the street.', '');
+  else if (why === 'quit') toast('You hand the hurdy-gurdy back.', '');
+  else toast(got === n ? 'Every note sounded. Best streak ' + VIEL.best + '.' : got + ' of ' + n + ' notes sounded. Best streak ' + VIEL.best + '.', got > n * .7 ? 'good' : '');
+  G.st.vielle = (G.st.vielle || 0) + 1;
+}
+// the song's clock, read between frames so a key press lands where it was pressed, not where the frame fell
+function vlNow() { return VIEL.t + (performance.now() - VIEL.wall) / 1000; }
+function vlTurn(dTurns, t) { VIEL.turns += dTurns; VIEL.hist.push([t, VIEL.turns]); }
+function vlSpeed(t) {          // turns a second, averaged over the last second
+  const H = VIEL.hist; while (H.length > 2 && H[1][0] < t - 1) H.shift();
+  const old = H[0], span = Math.max(.25, t - old[0]); return t - old[0] > 1.6 ? 0 : Math.abs(VIEL.turns - old[1]) / Math.max(1, span);
+}
+function vlBand() { const r = VIEL.speed / VIEL.target; return r < .15 ? 'stop' : r < 1 - VL_BAND ? 'slow' : r > 1 + VL_BAND ? 'fast' : 'ok'; }
+function vlStrike(lane, t) {
+  if (!VIEL.on) return;
+  let best = null, bd = 1e9;
+  for (const n of VIEL.notes) if (!n.hit && n.lane === lane) { const d = Math.abs(n.t - t); if (d < bd) { bd = d; best = n; } }
+  VIEL.flash.push({ lane, t: .18, ok: false });
+  if (!best || bd > VL_GOOD) return;                                    // a stray press: nothing to play
+  const band = vlBand(), f = VIEL.flash[VIEL.flash.length - 1];
+  best.hit = band === 'ok' ? (bd <= VL_PERFECT ? 2 : 1) : -1;
+  if (band === 'ok') {
+    SFX.note(VL_HZ[lane], best.dur * .95, { v: .065, lp: 1800 }); f.ok = true; VIEL.hits++; if (best.hit === 2) VIEL.perfect++;
+    VIEL.streak++; VIEL.best = Math.max(VIEL.best, VIEL.streak); VIEL.msg = best.hit === 2 ? 'Perfect' : 'Good'; VIEL.msgT = .5;
+  } else {
+    VIEL.streak = 0; VIEL.miss++;
+    if (band === 'fast') { SFX.squeal(); VIEL.msg = 'Too fast: the wheel squeals'; } else { SFX.note(VL_HZ[lane], .12, { v: .008, lp: 500 }); VIEL.msg = 'Turn the crank!'; }
+    VIEL.msgT = .9;
+  }
+}
+function vielleTick(dt) {
+  const V = VIEL; V.t += dt; V.wall = performance.now(); IN.flush();
+  if (V.quit) { vielleEnd('quit'); return; }
+  if (RT.mission) { vielleEnd('beat'); return; }
+  const t = V.t; V.speed = vlSpeed(t); const band = vlBand();
+  // the drone strings: always there while the wheel turns, fading when it is too slow, squealing when too fast
+  if (t >= V.droneNext - .15) {
+    const r = V.speed / V.target, dv = band === 'stop' ? 0 : band === 'slow' ? .05 * clamp((r - .15) / .55, .1, 1) : .05;
+    if (dv > 0) { const at = Math.max(0, V.droneNext - t); SFX.note(146.83, .62, { at, v: dv * .42, lp: band === 'slow' ? 420 : 700 }); SFX.note(220, .62, { at, v: dv * .3, lp: band === 'slow' ? 420 : 700 }); }
+    V.droneNext = Math.max(V.droneNext, t) + .45;
+  }
+  if (band === 'fast' && (V.squealT -= dt) <= 0) { SFX.squeal(); V.squealT = .5; }
+  // notes that went by unplayed
+  for (const n of V.notes) if (!n.hit && t > n.t + VL_GOOD) { n.hit = -2; V.streak = 0; V.miss++; }
+  for (const f of V.flash) f.t -= dt; V.flash = V.flash.filter(f => f.t > 0); V.msgT -= dt;
+  if (t > V.end) vielleEnd('done');
+}
+
+/* ---- the overlay: a crank dial on the left, six lanes on the right ---- */
+function vielleUI(on) {
+  let el = $('vielle');
+  if (!el) {
+    el = document.createElement('div'); el.id = 'vielle'; el.innerHTML = '<canvas id="vlCv"></canvas><button id="vlX" type="button" aria-label="Stop playing">✕</button>'; document.body.appendChild(el);
+    const st = document.createElement('style');
+    st.textContent = '#vielle{position:fixed;inset:0;z-index:8;touch-action:none;user-select:none;-webkit-user-select:none}#vielle.hide{display:none}#vlCv{width:100%;height:100%;display:block}' +
+      '#vlX{position:absolute;bottom:calc(16px + env(safe-area-inset-bottom,0px));left:calc(16px + env(safe-area-inset-left,0px));width:44px;height:44px;border-radius:50%;border:2px solid #e8dcc0;background:rgba(30,20,12,.7);color:#e8dcc0;font:700 18px sans-serif;cursor:pointer}' +
+      'body.vielling #touch,body.vielling #hPrompt,body.vielling #hObj,body.vielling #miniWrap,body.vielling #hDistrict{display:none!important}';
+    document.head.appendChild(st);
+    $('vlX').addEventListener('click', e => { e.stopPropagation(); VIEL.quit = true; });
+    const cv = $('vlCv');
+    cv.addEventListener('pointerdown', e => {
+      if (!VIEL.on) return; e.preventDefault(); const L = vlLayout(), x = e.clientX, y = e.clientY, t = vlNow();
+      const b = L.buttons && L.buttons.findIndex(r => x >= r[0] && x <= r[0] + r[2] && y >= r[1] && y <= r[1] + r[3]);
+      if (b !== undefined && b >= 0) { vlStrike(b, t); return; }
+      if (VIEL.crank.id === null && (IN.touchMode ? x < innerWidth * .5 : true)) { VIEL.crank = { id: e.pointerId, cx: x, cy: y, ang: null, px: [] }; try { cv.setPointerCapture(e.pointerId); } catch (_) { } }
+    });
+    cv.addEventListener('pointermove', e => {
+      const C = VIEL.crank; if (!VIEL.on || e.pointerId !== C.id) return;
+      // every sample the browser gathered since the last frame, so a busy phone still sees the whole circle
+      for (const p of (e.getCoalescedEvents && e.getCoalescedEvents().length ? e.getCoalescedEvents() : [e])) vlCrankPt(C, p.clientX, p.clientY);
+    });
+    const up = e => { if (e.pointerId === VIEL.crank.id) VIEL.crank = { id: null, ang: null, px: [] }; };
+    cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  }
+  el.classList.toggle('hide', !on); document.body.classList.toggle('vielling', !!on);
+  if (on) { const cv = $('vlCv'), k = Math.min(2, devicePixelRatio || 1); cv.width = innerWidth * k; cv.height = innerHeight * k; VIEL.k = k; }
+}
+addEventListener('keydown', e => {
+  if (!VIEL.on || e.repeat) return;
+  const t = vlNow();
+  if (e.code === 'KeyA' || e.code === 'KeyD') { if (VIEL.lastKey && VIEL.lastKey !== e.code) vlTurn(.5, t); VIEL.lastKey = e.code; return; }
+  const lane = VL_KEYS.indexOf(e.code); if (lane >= 0) { e.preventDefault(); vlStrike(lane, t); return; }
+  if (e.code === 'Escape' || e.code === 'KeyW' || e.code === 'KeyS' || e.code === 'ArrowUp' || e.code === 'ArrowDown') { VIEL.quit = true; IN.hit.pause = false; }
+});
+// a point of the thumb's circle: the centre follows the recent path, so any comfortable circle works
+function vlCrankPt(C, x, y) {
+  C.px.push([x, y]); if (C.px.length > 24) C.px.shift();
+  let sx = 0, sy = 0; for (const p of C.px) { sx += p[0]; sy += p[1]; } C.cx = sx / C.px.length; C.cy = sy / C.px.length;
+  const dx = x - C.cx, dy = y - C.cy; if (hyp(dx, dy) < 10) return;
+  const a = Math.atan2(dy, dx); if (C.ang !== null) { let d = a - C.ang; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; if (Math.abs(d) < 2.6) vlTurn(Math.abs(d) / TAU, vlNow()); } C.ang = a;
+}
+// where everything goes: on a phone the lanes run sideways into six buttons down the right edge; on a computer the notes fall
+function vlLayout() {
+  const W_ = innerWidth, H_ = innerHeight;
+  if (IN.touchMode) {
+    // sideways: the lanes take the right half, clear of the player in the middle; upright: the lower half
+    const wide = W_ > H_, gap = 6, bw = Math.min(70, W_ * (wide ? .09 : .16));
+    const top = wide ? 56 : H_ * .5, bh = Math.min(58, (H_ - top - 18 - gap * 5) / 6), x = W_ - bw - 12;
+    const buttons = []; for (let i = 0; i < 6; i++) buttons.push([x, top + (5 - i) * (bh + gap), bw, bh]);   // high notes at the top
+    return { touch: true, buttons, hitX: x - 8, startX: wide ? W_ * .56 : 14, laneY: i => buttons[i][1] + bh / 2, laneH: bh,
+      dial: wide ? [W_ * .2, H_ * .62, Math.min(64, H_ * .16)] : [W_ * .3, H_ * .32, Math.min(56, W_ * .14)] };
+  }
+  const lw = Math.min(60, W_ * .055), x0 = W_ - lw * 6 - Math.max(40, W_ * .05), top = Math.max(150, H_ * .3), hit = H_ - 110;
+  return { touch: false, laneX: i => x0 + i * lw + lw / 2, lw, top, hitY: hit, dial: [Math.max(130, W_ * .14), H_ - 170, Math.min(80, H_ * .11)] };
+}
+function drawVielleUI() {
+  if (!VIEL.on) return; const cv = $('vlCv'); if (!cv) return; const g = cv.getContext('2d'), k = VIEL.k || 1, L = vlLayout(), t = vlNow(), V = VIEL;
+  g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, innerWidth, innerHeight);
+  const ink = '#f3e9d2', band = vlBand(), lookahead = 2.2;
+  // the lanes
+  g.lineWidth = 2;
+  if (L.touch) {
+    g.fillStyle = 'rgba(25,18,10,.42)'; g.fillRect(L.startX - 10, L.buttons[5][1] - 8, L.hitX - L.startX + 20, L.buttons[0][1] + L.laneH - L.buttons[5][1] + 16);
+    for (let i = 0; i < 6; i++) { const y = L.laneY(i); g.strokeStyle = 'rgba(243,233,210,.18)'; g.beginPath(); g.moveTo(L.startX, y); g.lineTo(L.hitX, y); g.stroke(); }
+    g.strokeStyle = ink; g.beginPath(); g.moveTo(L.hitX, L.buttons[5][1] - 4); g.lineTo(L.hitX, L.buttons[0][1] + L.laneH + 4); g.stroke();
+    for (const n of V.notes) { if (n.hit > 0 || n.t - t > lookahead || t - n.t > .3) continue; const x = L.hitX - (n.t - t) / lookahead * (L.hitX - L.startX), y = L.laneY(n.lane), w = Math.max(14, n.dur / lookahead * (L.hitX - L.startX) * .8);
+      g.fillStyle = n.hit < 0 ? 'rgba(160,80,70,.6)' : '#e0b030'; g.fillRect(x - w, y - L.laneH * .28, w, L.laneH * .56); }
+    for (let i = 0; i < 6; i++) { const r = L.buttons[i], f = V.flash.find(q => q.lane === i);
+      g.fillStyle = f ? (f.ok ? 'rgba(224,176,48,.95)' : 'rgba(150,60,50,.85)') : 'rgba(40,28,16,.8)'; g.fillRect(r[0], r[1], r[2], r[3]);
+      g.strokeStyle = ink; g.strokeRect(r[0] + .5, r[1] + .5, r[2] - 1, r[3] - 1); g.fillStyle = ink; g.font = '700 18px Georgia,serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(VL_NAME[i], r[0] + r[2] / 2, r[1] + r[3] / 2); }
+  } else {
+    const x0 = L.laneX(0) - L.lw / 2; g.fillStyle = 'rgba(25,18,10,.55)'; g.fillRect(x0 - 8, L.top - 40, L.lw * 6 + 16, L.hitY - L.top + 102);
+    for (let i = 0; i < 6; i++) { const x = L.laneX(i); g.strokeStyle = 'rgba(243,233,210,.18)'; g.beginPath(); g.moveTo(x, L.top); g.lineTo(x, L.hitY); g.stroke(); }
+    g.strokeStyle = ink; g.beginPath(); g.moveTo(x0, L.hitY); g.lineTo(x0 + L.lw * 6, L.hitY); g.stroke();
+    for (const n of V.notes) { if (n.hit > 0 || n.t - t > lookahead || t - n.t > .3) continue; const y = L.hitY - (n.t - t) / lookahead * (L.hitY - L.top), x = L.laneX(n.lane), h = Math.max(12, n.dur / lookahead * (L.hitY - L.top) * .8);
+      g.fillStyle = n.hit < 0 ? 'rgba(160,80,70,.6)' : '#e0b030'; g.fillRect(x - L.lw * .32, y - h, L.lw * .64, h); }
+    for (let i = 0; i < 6; i++) { const x = L.laneX(i), f = V.flash.find(q => q.lane === i);
+      g.fillStyle = f ? (f.ok ? 'rgba(224,176,48,.95)' : 'rgba(150,60,50,.85)') : 'rgba(40,28,16,.85)'; g.beginPath(); g.arc(x, L.hitY + 24, L.lw * .36, 0, TAU); g.fill(); g.strokeStyle = ink; g.stroke();
+      g.fillStyle = ink; g.font = '700 15px Georgia,serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(VL_NAME[i], x, L.hitY + 24); g.font = '12px sans-serif'; g.fillText(['H', 'J', 'K', 'L', ';', '\''][i], x, L.hitY + 52); }
+  }
+  // the crank dial: a green band for the right speed, a needle for yours
+  const [cx, cy, R0] = L.dial, a0 = Math.PI * .8, a1 = Math.PI * 2.2, ang = r => a0 + clamp(r / 2, 0, 1) * (a1 - a0);
+  g.fillStyle = 'rgba(25,18,10,.6)'; g.beginPath(); g.arc(cx, cy, R0 + 18, 0, TAU); g.fill();
+  g.lineWidth = 10; g.strokeStyle = 'rgba(243,233,210,.2)'; g.beginPath(); g.arc(cx, cy, R0, a0, a1); g.stroke();
+  g.strokeStyle = '#5fa04a'; g.beginPath(); g.arc(cx, cy, R0, ang(1 - VL_BAND), ang(1 + VL_BAND)); g.stroke();
+  const r = V.speed / V.target, na = ang(r); g.lineWidth = 3; g.strokeStyle = band === 'ok' ? '#e0b030' : band === 'fast' ? '#d04030' : ink;
+  g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(na) * (R0 - 4), cy + Math.sin(na) * (R0 - 4)); g.stroke();
+  const wa = V.turns * TAU; g.fillStyle = ink; g.beginPath(); g.arc(cx + Math.cos(wa) * R0 * .45, cy + Math.sin(wa) * R0 * .45, 6, 0, TAU); g.fill();   // the handle going round
+  g.font = '600 13px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'top'; g.fillStyle = ink;
+  g.fillText(band === 'ok' ? 'Steady' : band === 'fast' ? 'Too fast' : band === 'slow' ? 'Faster' : (L.touch ? 'Circle here' : 'A  D  A  D'), cx, cy + R0 + 24);
+  if (L.touch && V.crank.id !== null) { g.strokeStyle = 'rgba(243,233,210,.35)'; g.lineWidth = 2; g.beginPath(); g.arc(V.crank.cx, V.crank.cy, 40, 0, TAU); g.stroke(); }
+  // the streak and a word of feedback
+  g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillStyle = ink; g.font = '700 22px Georgia,serif';
+  const mx = L.touch ? (L.startX + L.hitX) / 2 : L.laneX(2.5);
+  g.font = '700 18px Georgia,serif'; if (L.touch) g.fillText(V.tune.title, L.dial[0], L.dial[1] + L.dial[2] + 62); else g.fillText(V.tune.title, mx, L.top - 16);
+  if (V.streak > 1) { g.font = '700 30px Georgia,serif'; g.fillText(V.streak + ' in a row', L.dial[0], L.dial[1] - L.dial[2] - 34); }
+  if (V.msgT > 0 && V.msg) { g.font = '600 16px sans-serif'; g.fillStyle = /fast|crank|Turn/.test(V.msg) ? '#f0a090' : ink; g.fillText(V.msg, L.dial[0], L.dial[1] - L.dial[2] - 70); }
+}
+
+/* ---- drawn each frame: the boy's instrument (or yours), the marmot in its box ---- */
+function drawVielle() {
+  if (VIEL.on && RT.mode !== 'play' && VIEL.t > .3) vielleEnd('beat');     // a card or a conversation has cut in: the song stops politely
+  const B = R.B, cx = R.cam.position.x, cz = R.cam.position.z;
+  for (const V of VIELLES) {
+    const a = V.fix && V.fix.a; if (!a || a.dead || d2(a.x, a.z, cx, cz) > 3600) continue;
+    const ac = Math.cos(a.h), as = Math.sin(a.h), mine = VIEL.on && VIEL.V === V;
+    if (!mine) { B.part(a.x, 0, a.z, ac, as, 0, 0, .66, .2, 0, 0, .3, .16, .15, K(0x7a4a2a)); B.part(a.x, 0, a.z, ac, as, 0, .18, .7, .2, 0, 0, .05, .05, .05, K(0x3a2a1a)); }
+    // the box at his feet, and the marmot: up on its haunches while he plays, or when you play well
+    const up = (!VIEL.on && V.sitUp > 0) || (mine && VIEL.streak > 5) || (!VIEL.on && dPl(a.x, a.z) < 42 && (RT.time % 9) < 4);
+    B.part(a.x, 0, a.z, ac, as, 0, .45, .12, .25, 0, 0, .32, .24, .26, K(0x5a3a22));
+    if (up) { B.part(a.x, 0, a.z, ac, as, 0, .45, .4, .25, 0, 0, .12, .24, .1, K(0x8a6a44)); B.part(a.x, 0, a.z, ac, as, 0, .45, .56, .27, 0, 0, .09, .08, .09, K(0x7a5a38)); }
+    else B.part(a.x, 0, a.z, ac, as, 0, .45, .28, .25, 0, 0, .16, .08, .14, K(0x8a6a44));
+  }
+  if (VIEL.on) { const c = Math.cos(P.h), s = Math.sin(P.h), k = Math.sin(VIEL.turns * TAU) * .05;
+    B.part(P.x, 0, P.z, c, s, 0, 0, 1.0, .3, 0, 0, .42, .22, .2, K(0x7a4a2a)); B.part(P.x, 0, P.z, c, s, 0, .26 + k, 1.05 + k, .3, 0, 0, .08, .08, .08, K(0x3a2a1a)); }
+  drawVielleUI();
+}
 /* ============================ 10 · MISSIONS ============================ */
 // A mission is a list of steps: { obj, mark, enter(m), tick(m, dt) -> true when finished, exit(m) }.
 function startMission(def) {
@@ -7245,9 +7523,25 @@ function gigWater() {
   } });
 }
 const NEWS = ['', 'The Assembly at Versailles has asked the King to send his regiments away from Paris. The King answers that the troops are there to keep order…', '“…M. Necker is dismissed. Citizens, there is not a moment to lose…”', 'The Electors of Paris call every citizen to enrol in the militia of his district. Its colours shall be blue and red…', 'To arms! The muskets are at the Invalides. The powder is at the Bastille…'];
+// what the street says back, day by day: the people at the fountain answer the news, in their own voices
+const NEWS_SAY = [[],
+  ['Keep order! Thirty thousand foreign soldiers round Paris, to keep order on us?', 'And the bread? Does it say anything about the bread?', 'The King listens to the Queen’s people, not to the Assembly.'],
+  ['Necker gone? Then there is nobody left at Versailles who cares whether we eat.', 'They mean to starve Paris, and shoot whatever is left.', 'Shut the theatres! No dancing while they do this to us!', 'To the Palais-Royal — they will know what to do there.'],
+  ['Blue and red, the colours of the city!', 'A militia of our own. Let them see the Faubourg can march too.', 'Enrol, yes. But who gives out the muskets?'],
+  ['To the Invalides, then! The old soldiers will not stop us.', 'The powder at the Bastille, and its guns pointing down our street.', 'Today, or never.']];
 function readNews() {
   const list = spawnCrowd(7, 220, 9, 4.5, { fx: 221.8, fz: 9.4 }); list.forEach(a => { a.ttl = 45; });
-  fadeDo('', () => { G.pamphlet--; G.gigs.news = 1; passTime(25); return () => talk([['You read aloud', NEWS[G.day] || NEWS[1]], ['', 'You read slowly, a finger under the line, the way your father taught you. Half the people listening cannot read a word — in the Faubourg, news travels by voice.']], () => { addAura(6, 'you brought the news home'); deed('Read the news aloud at the fountain'); endCrowd(list); }); }, 350);
+  const first = !G.flags.readAloud; G.flags.readAloud = 1;
+  const how = first ? 'You read slowly, a finger under the line, the way your father taught you. Half the people listening cannot read a word — in the Faubourg, news travels by voice.'
+    : pick(['The crowd presses in to hear. Somebody at the back shouts for you to read it again, louder.', 'You read it twice: the second time, people mouth the words along with you.', 'Before you are halfway through, they are already passing it on to the street behind.']);
+  fadeDo('', () => { G.pamphlet--; G.gigs.news = 1; passTime(25); return () => talk([['You read aloud', NEWS[G.day] || NEWS[1]], ['', how]], () => {
+    addAura(6, 'you brought the news home'); deed('Read the news aloud at the fountain');
+    // they answer: two or three voices, one after another, and the rest shout with them
+    const says = (NEWS_SAY[G.day] || NEWS_SAY[1]).slice(), who = list.filter(a => !a.dead);
+    who.forEach(a => { a.cheer = true; }); if (G.day >= 2) SFX.cheer(.8);
+    for (let i = 0; i < Math.min(3, says.length, who.length); i++) { const a = who[i], line = says.splice(Math.floor(rnd() * says.length), 1)[0]; setTimeout(() => { if (!a.dead) say(a, line, 4.2); }, 300 + i * 2600); }
+    setTimeout(() => endCrowd(list), 9000);
+  }); }, 350);
 }
 
 /* ---------------- the shadow economy ---------------- */
@@ -10181,7 +10475,7 @@ function showHowTo() {
   card({ kick: 'How to play', title: 'Bread, Aura and Heat', html:
     '<table><tr><th>Do</th><th>Keyboard</th><th>Touch</th></tr><tr><td>Walk · run</td><td><kbd>W A S D</kbd> or arrows · hold <kbd>Shift</kbd></td><td>Left stick · push it to the edge</td></tr><tr><td>Talk, buy, enter, take a job</td><td><kbd>E</kbd> or <kbd>Enter</kbd></td><td><kbd>ACT</kbd></td></tr><tr><td>Strike, smash, fire</td><td><kbd>Space</kbd></td><td><kbd>STRIKE</kbd></td></tr><tr><td>Rally people to you</td><td><kbd>Q</kbd></td><td><kbd>RALLY</kbd></td></tr><tr><td>Pocket map &amp; ledger</td><td><kbd>M</kbd> or <kbd>Tab</kbd></td><td><kbd>MAP</kbd></td></tr><tr><td>Look around</td><td>Drag with the mouse · wheel zooms</td><td>Drag on the picture</td></tr></table>' +
     '<p><b>Bread.</b> Every day before midnight, bring a four-pound loaf home. Top-left shows your purse, today’s price and how much hunger your household can still bear. Three hungry nights and you are turned out.</p>' +
-    '<p><b>Aura</b> — the gold bar — is how far the street trusts you. It decides how many people fall in behind you when you rally them. It grows when you work beside your neighbours, share bread, carry news and stand up for them. <b>Strike a neighbour and the street warns you once; after that every blow costs Aura, and soon your crowd.</b> Some things in Paris can only be done by a crowd.</p><p><b>No job today?</b> Help neighbours who wave you over, hand out pamphlets for the pamphleteers, or tear down the King\u2019s notices — all of it builds Aura. Crates and barrels can be smashed freely; a horse can be hired for 2 sous.</p><p><b>Getting about.</b> Crossing Paris on foot takes about three quarters of an hour of the day; a horse makes it half that. A job at the bench or on the barges takes the whole day in one go. Early for something? Sit on a doorstep, a fountain’s rim or a tavern bench and rest until it starts.</p>' +
+    '<p><b>Aura</b> — the gold bar — is how far the street trusts you. It decides how many people fall in behind you when you rally them. It grows when you work beside your neighbours, share bread, carry news and stand up for them. <b>Strike a neighbour and the street warns you once; after that every blow costs Aura, and soon your crowd.</b> Some things in Paris can only be done by a crowd, and a crowd round you hides you from soldiers. <b>Hold ' + keyName('rally') + ' to send your people home</b> when you are done with them.</p><p><b>No job today?</b> Help neighbours who wave you over, hand out pamphlets for the pamphleteers, or tear down the King\u2019s notices — all of it builds Aura. Crates and barrels can be smashed freely; a horse can be hired for 2 sous.</p><p><b>Getting about.</b> Crossing Paris on foot takes about three quarters of an hour of the day; a horse makes it half that. A job at the bench or on the barges takes the whole day in one go. Early for something? Sit on a doorstep, a fountain’s rim or a tavern bench and rest until it starts.</p>' +
     '<p><b>Heat</b> — the fleurs-de-lis, top-right — is the garrison’s interest in you: first the Watch, then the Gardes Françaises, then the Royal-Allemand cavalry, then the Swiss. Break their line of sight, duck into narrow alleys (horses cannot follow) or lie low in a tavern. A big enough crowd makes soldiers lose heart — and the Gardes Françaises may come over to you if you call on them.</p>' +
     '<p style="font-size:14px;color:var(--soft)">The game saves by itself. Gold markers are work and errands; red markers are the story; blue are bread and taverns.</p>' });
 }
@@ -10224,7 +10518,7 @@ function updatePrompt() {
   const sp = RT.stepPOI;
   if (sp && d2(sp.x, sp.z, P.x, P.z) < sp.r * sp.r) { RT.near = sp; setPrompt('act', typeof sp.label === 'function' ? sp.label() : sp.label); return; }
   const p = nearestPOI(); if (p) { RT.near = p; setPrompt('act', p._l); return; }
-  if (P.mount) { RT.near = DISMOUNT; setPrompt('act', 'Get down from the horse'); return; }
+  if (P.mount && P.speed < 1) { RT.near = DISMOUNT; setPrompt('act', 'Get down from the horse'); return; }     // only once he reins in: not in the way while riding
   RT.near = null; const reach = weaponReach() + 1.2;
   // street clutter: the reminder that it can be smashed only shows now and then (every few hours of game time), and stays
   // up while you are at that crate; anything a mission wants broken is always marked
@@ -10245,10 +10539,12 @@ let _slow = 0, _save = 0, _mini = 0;
 function update(dt) {
   updateClock(dt); if (RT.mode !== 'play') return;
   if (RT.mg) updTiming(dt);
+  else if (VIEL.on) vielleTick(dt);                            // the hurdy-gurdy has both hands
   else if (FISH.on) fishInput();                               // the line has the keys while you fish
   else {
     if (IN.take('act') && RT.near) { SFX.ui(); RT.near.use(); if (RT.mode !== 'play') return; }
     if (IN.take('rally') && P.down <= 0) playerRally();
+    if (IN.rallyAt && RT.followers.length && performance.now() - IN.rallyAt > 800) { IN.rallyAt = 0; if (RT.mission) toast('Not now: they are part of what you are doing.', 'bad'); else dismissCrowd(); }     // held: send them home
     if (IN.take('strike')) tryStrike();
   }
   updatePlayer(dt);
@@ -10258,7 +10554,7 @@ function update(dt) {
     for (const a of AG) { if (a.dead) continue; if (a.kind === 'sol' && a.hostile) { if (a.mount) nw = true; else nf = true; } else if (a.escort || a.lead) nf = true; }
     if (nf) NAV.flood(NAV.field, P.x, P.z, false, 150); if (nw) NAV.flood(NAV.fieldW, P.x, P.z, true, 190);
   }
-  updateAgents(dt); POP.update(dt); updateHeat(dt); updateMission(dt); if (RT.mode !== 'play') return; if (!RT.attic && !RT.nave) { updateStory(dt); updChoices(dt); updCast(dt); }   /* news and invitations wait at the foot of the stairs */ crowdSmash(dt); updBarks(dt); updRats(dt); updPapers(dt); updStreet(dt); updPigeons(dt); updLittle(dt); updTalk(dt); updFish(dt); updBoat(dt); updSavant(dt); updWayfind(dt); updHome(dt); updCite(dt); updatePrompt();
+  updateAgents(dt); POP.update(dt); updateHeat(dt); updateMission(dt); if (RT.mode !== 'play') return; if (!RT.attic && !RT.nave) { updateStory(dt); updChoices(dt); updCast(dt); }   /* news and invitations wait at the foot of the stairs */ crowdSmash(dt); updBarks(dt); updRats(dt); updPapers(dt); updStreet(dt); updPigeons(dt); updLittle(dt); updTalk(dt); updVielleBoys(dt); updFish(dt); updBoat(dt); updSavant(dt); updWayfind(dt); updHome(dt); updCite(dt); updatePrompt();
   updSound(dt); _slow -= dt;
   if (_slow <= 0) {
     _slow = .5; updFixtures(); if (RT.attic) setSky(15.5, .55); else if (RT.nave) naveSky(); else setSky(hour(), DAYS[G.day].oc);
@@ -10326,7 +10622,7 @@ function beginGame(resume) {
   }
 }
 function init() {
-  try { buildWorld(); buildBarricades(); NAV.build(); initRender(); buildMapImage(); setupFixtures(); setupPOIs(); setupStreet(); setupChoices(); setupLife(); setupRest(); setupLittle(); setupShows(); setupFish(); setupBoat(); setupSavant(); setupHome(); setupErrands(); setupCite(); setupCast(); applyGfx(store.get('liberte-city-gfx') || 'auto'); }
+  try { buildWorld(); buildBarricades(); NAV.build(); initRender(); buildMapImage(); setupFixtures(); setupPOIs(); setupStreet(); setupChoices(); setupLife(); setupRest(); setupLittle(); setupShows(); setupVielle(); setupFish(); setupBoat(); setupSavant(); setupHome(); setupErrands(); setupCite(); setupCast(); applyGfx(store.get('liberte-city-gfx') || 'auto'); }
   catch (e) { console.error(e); $('loadMsg').textContent = 'Paris could not be built on this device: ' + e.message; return; }
   G = newGame(); RT.props = [];
   CAM.mode = 'orbit'; CAM.otx = 168; CAM.otz = -22; CAM.oty = 9; CAM.oy = 56; CAM.odist = 138; CAM.yaw = 2.3; P.x = 168; P.z = -22;
@@ -10338,6 +10634,7 @@ function init() {
   $('bNew').onclick = () => { SFX.init(); if (sv) { UI.prevMode = 'title'; card({ kick: 'New game', title: 'Start Again?', html: '<p style="text-align:center">This replaces your saved game (' + DAYS[sv.day].dow + ', ' + DAYS[sv.day].date + ').</p>', buttons: [{ label: 'Start a new game', pri: true, fn: () => beginGame(null) }, { label: 'Cancel' }] }); } else beginGame(null); };
   $('bHow').onclick = () => { SFX.init(); showHowTo(); }; $('bTeach').onclick = () => { SFX.init(); showTeacher(); };
   $('bMap').onclick = () => { if (RT.mode === 'play') openMap(); else if (RT.mode === 'map') closeMap(); };
+  { const mw = $('miniWrap'); mw.addEventListener('pointerdown', e => e.stopPropagation()); mw.addEventListener('click', e => { e.stopPropagation(); if (RT.mode === 'play') openMap(); }); }     // the little map in the corner opens the big one
   $('bPause').onclick = () => { if (RT.mode === 'play') showPause(); }; $('bMute').onclick = toggleMute; if (SFX.muted) { $('bMute').style.opacity = .45; $('bMute').textContent = '×'; }
   $('mapO').addEventListener('click', e => { if (e.target === $('mapO')) closeMap(); }); $('mapX').onclick = closeMap;
   document.addEventListener('visibilitychange', () => { if (document.hidden && G && RT.mode === 'play' && !RT.mission) save(); });
