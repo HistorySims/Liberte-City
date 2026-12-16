@@ -11248,14 +11248,14 @@ function rouSay(id, L) { return L.map(t => [CAST[id].name, t]); }
 
 CAST.colas = {
   b2: true, home: FAUBOURG, net: 'forge', allies: ['mj', 'denis'], lead: 'lead.colas',
-  init: () => ({ patience: 3, guilt: 2, glory: 1, monday: null, armour: false, sword: false, apprentice: 'kept', tue: null }),
+  init: () => ({ patience: 3, guilt: 2, glory: 1, monday: null, armour: false, sword: false, apprentice: 'kept', tue: null, cover: null }),
   outfit: () => ({ type: 'artisan', top: K(0x8a7a64), sleeve: K(0x3a302a), legs: K(0x4a4038), skin: COLS.skin[2], hair: COLS.hair[0], hat: 2, hatC: K(0x5a2a26), apron: K(0x3a2a20), prop: 5, scale: .94 }),
   slots: [
     { at: ROU.wicket.slice(0, 2), h: ROU.wicket[2], when: (s, d, h) => d === 0 && h >= 12 && h < 13.5 },
     { at: ROU.gate.slice(0, 2).map((v, i) => v + (i ? .4 : -1.6)), h: Math.PI, when: (s, d, h) => d === 3 && h >= 11 && h < 15 && colasMonday(s) === 'laForce' },
     { at: ROU.gm.slice(0, 2), h: ROU.gm[2], when: (s, d, h) => d === 3 && h >= 11 && h < 15 && colasMonday(s) === 'gm' },
     { at: ROU.bellows.slice(0, 2), h: ROU.bellows[2], when: (s, d, h) => d === 0 ? (h >= 7 && h < 12) || (h >= 13.5 && h < 19) : d === 1 ? h >= 7 && h < 19 : d === 2 ? h >= 7 && h < 14 : d === 3 ? (h >= 6.5 && h < 11) || (h >= 15.5 && h < 18) : d === 4 ? h >= 7 && h < 12 : false },
-    { at: ROU.colasDoor.slice(0, 2), h: ROU.colasDoor[2], when: (s, d, h) => d <= 3 && h >= 19 && h < 21.5 }
+    { at: ROU.colasDoor.slice(0, 2), h: ROU.colasDoor[2], when: (s, d, h) => d <= 3 && h >= 19 && h < (d === 2 ? 22 : 21.5) }
   ],
   gravity: () => 0,
   talk: (s, d) => { learnName('colas');
@@ -11303,6 +11303,75 @@ CAST.mj = {
   outcome: s => s.creditor || 'refused'
 };
 castNamed('mj', 'Marie-Jeanne Roussel', 'The woman at the trimming shop');
+
+/* ---- the Roussels' scenes without a fight in them (step 6): "Cover for me", the creditor's offer, Colas's Sunday
+   night choice, the homecoming, and Marie-Jeanne waiting at her door on Tuesday ---- */
+const GERARD = 'Gérard the smith';
+const capUp = (s, k) => { s[k] = Math.min(3, s[k] + 1); }, patienceDown = s => { s.patience = Math.max(0, s.patience - 1); };
+CAST_BEATS.push(
+  // Friday before noon at the bellows: he means to run to La Force with his bread
+  { id: 'col-cover', who: 'colas', day: 0, from: 10.5, to: 12, label: () => CAST.colas.talkLabel(), call: 'Joiner! You’re the joiner, aren’t you?',
+    play: s => {
+      learnName('colas'); const C = () => CAST.colas.name;
+      talk([[C(), 'You’re the joiner. Can you lie to a smith?'], [C(), 'My father’s in La Force. At noon they let you talk through the wicket for a sou, and I’ve kept him half my bread.'],
+        [C(), 'Gérard won’t let me go. Tell him I went for charcoal.', [
+          { t: 'Tell Gérard he went for charcoal', sub: 'The lie is yours.', fn: () => {
+            s.cover = 'lie'; castRel('colas', 1, 'covered'); castDone('col-cover'); deed('Lied to Gérard so Colas could visit his father'); castLog('colas.cover');
+            talk([[GERARD, 'Charcoal? At noon on a Friday?'], ['', 'He looks at you for a long moment, and then at the empty bellows.'], [GERARD, 'Very well. Charcoal. Tell him the charcoal had better be back by half past one.']]);
+          } },
+          { t: 'Refuse', fn: () => { s.cover = 'refused'; patienceDown(s); castRel('colas', -1, 'refused'); castDone('col-cover'); castLog('colas.refused'); talk([[C(), 'Then I’ll go anyway.']]); } },
+          { t: 'Go with him', sub: 'Gérard will notice.', fn: () => { s.cover = 'with'; patienceDown(s); capUp(s, 'guilt'); castDone('col-cover'); castLog('colas.with'); talk([[C(), 'Come on, then. Run. La Force, by the rue Saint-Antoine.']]); } }]]]);
+    }, offstage: s => { if (!s.cover) { s.cover = 'none'; patienceDown(s); } } },
+  // Sunday night at his door: tomorrow, his father or the armour
+  { id: 'col-fork', who: 'colas', day: 2, from: 21, to: 22, label: () => CAST.colas.talkLabel(), call: 'Joiner. Come here.',
+    play: s => {
+      learnName('colas'); const C = () => CAST.colas.name;
+      talk([[C(), 'Tomorrow. La Force or the Garde-Meuble?'], [C(), 'They say the crowd will open the prisons. And the King’s Garde-Meuble on the Place Louis XV is full of the old kings’ armour. Swords. Helmets. Nobody guarding it.'],
+        [C(), 'You choose. I can’t.', [
+          { t: 'Go to your father', sub: 'La Force.', fn: () => { s.monday = 'laForce'; capUp(s, 'guilt'); castDone('col-fork'); castLog('colas.monday.laForce'); talk([[C(), 'La Force. Yes. He’d want me at the forge, but he’d want that more.']]); } },
+          { t: 'Go and get your armour', sub: 'The Garde-Meuble.', fn: () => { s.monday = 'gm'; capUp(s, 'glory'); castDone('col-fork'); castLog('colas.monday.gm'); talk([[C(), 'A king’s armour. On me. Wait till Toinot sees.']]); } }]]]);
+    }, offstage: s => { if (!s.monday) s.monday = s.guilt >= s.glory ? 'laForce' : 'gm'; } },
+  // Saturday afternoon: the lender's man at the shop
+  { id: 'mj-creditor', who: 'mj', day: 1, from: 15, to: 17, ready: s => !s.creditor, label: () => CAST.mj.talkLabel(), call: 'Joiner! A moment of your time.',
+    play: s => {
+      learnName('mj'); const M = () => CAST.mj.name, L = 'The creditor’s man';
+      talk([['', 'A man in a good black coat stands in the half-open shop with a paper and a pen.'],
+        [L, 'Sign over the stock and the lease by Monday, madame, and your husband walks out of La Force on Tuesday. Properly released. Papers and all.'],
+        [M(), 'And if I don’t, he sits there until the comtesse pays, which is never.'],
+        [M(), 'Sign or wait. You tell me, joiner.', [
+          { t: 'Sign', sub: 'The law’s slow way out. The shop goes.', fn: () => { s.creditor = 'signed'; castDone('mj-creditor'); castLog('mj.signed'); talk([['', 'She signs. Her hand is steady. The man blots it and bows.'], [M(), 'There. Now we own nothing, and he comes home on Tuesday.']]); } },
+          { t: 'Wait', sub: 'Gamble on the comtesse, and on the crowd.', fn: () => { s.creditor = 'refused'; castDone('mj-creditor'); castLog('mj.refused'); talk([[L, 'As madame pleases. The offer stands until Monday.'], [M(), 'Monday. Everyone says Monday.']]); } }]]]);
+    }, offstage: () => {} },
+  // Monday evening, the first time he passes the shop after Denis is home
+  { id: 'rou-home', who: 'denis', day: 3, from: 15.5, to: 24, auto: 6, ready: () => rouFreed(3, hour()) && (colasMonday(castS('colas')) === 'laForce' || hour() >= 17),
+    label: () => CAST.denis.talkLabel(),
+    play: s => {
+      learnName('denis'); const D = () => CAST.denis.name, c = castS('colas');
+      if (colasMonday(c) === 'laForce') { s.home = 'withColas'; talk([['', 'Marie-Jeanne holds the door. Colas stands behind his father. Nobody speaks.'], [D(), 'So. The debt walked out with me.']], () => castDone('rou-home')); }
+      else { s.home = 'noColas'; talk([['', 'Denis is at the table when Colas comes in ' + (c.armour ? 'in a breastplate from a king’s cabinet' : 'with an old helmet under his arm') + '. Denis looks at him for a long time.'], [D(), 'Take that off before your mother sees it.'], ['', 'She has already seen it.']], () => castDone('rou-home')); }
+    }, offstage: s => { if (!s.home) s.home = colasMonday(castS('colas')) === 'laForce' ? 'withColas' : 'noColas'; } }
+);
+CAST_TIMED.push(
+  // Sunday at two he slips off to the Palais-Royal
+  { id: 'col-slip', who: 'colas', day: 2, at: 14, fn: s => { patienceDown(s); castLog('colas.slipped'); } },
+  // without advice, she decides on Saturday night
+  { id: 'mj-decide', who: 'mj', day: 1, at: 23.5, when: s => !s.creditor, fn: s => { s.creditor = s.stock >= 2 ? 'refused' : 'signed'; } }
+);
+CAST.mj.setup = () => {
+  const x = ROU.mj[0] + 1.5, z = ROU.mj[1] - .4;
+  fixture(x, z, -Math.PI / 2, () => mkNpc('The creditor’s man', x, z, -Math.PI / 2, { type: 'bourgeois', top: K(0x2a2a2a), legs: K(0x2a2a2a), skin: COLS.skin[0], hair: COLS.hair[3], hat: 1, hatC: COLS.black, coat: true, waist: K(0x3a3a3a), prop: PROP.paper }),
+    () => G.day === 1 && hour() >= 15 && hour() < 17 && !castS('mj').creditor);
+};
+// Tuesday: she stays at the shop door, waiting, like most of Paris
+CAST.mj.passBy = (s, d) => d === 4 && !castS('colas').tue ? ['Have you seen my Colas? Or Denis? Either of them?'] : null;
+{ const t0 = CAST.mj.talk;
+  CAST.mj.talk = (s, d) => {
+    if (d !== 4) return t0(s, d);
+    learnName('mj'); const t = castS('colas').tue;
+    const L = t === 'heldBack' ? ['Denis brought him back by the collar. Whole. Sulking, and whole.'] : t === 'wounded' ? ['A cut on his arm. He says it’s nothing. He’s proud of it, the fool.']
+      : t === 'front' ? ['He was in the courtyard when it fell. In the courtyard! I’ll kill him myself.'] : ['I’ll be here when they come back.', 'Have you seen them? Colas went to the Place at noon, and his father after him.'];
+    return rouSay('mj', L);
+  }; }
 /* ============ THE INFORMER THREAD · the inspector's meetings, his leads, and the names that go into his book ============
    Two ways in (Babet's hint after a crate shift, the rubble job), two leads (a stranger, then whoever the player has
    grown closest to), a notebook burning on Tuesday night, and the militia post, where the same field points the other
