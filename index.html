@@ -1957,7 +1957,8 @@ const B2R = mulberry32(2026), b2r = (a, b) => a + B2R() * (b - a);
 const PLACES2 = {
   ruin: { x0: 278.6, z0: -18.4, x1: 290.4, z1: -8.6 },        // the walls of the burnt works; the lot runs 277–292 × −19.6…−7.2
   force: { x0: 73, z0: -63.5, x1: 102, z1: -57.2, wallZ: -50.6, gateX: 87.5, gateW: 3 },  // the prison block, the yard wall and its gate
-  hotel: { x0: -154, z0: 206, x1: -128.5, z1: 212.6, wallZ: 199.2, gateX: -141, gateW: 4.2 }
+  hotel: { x0: -154, z0: 206, x1: -128.5, z1: 212.6, wallZ: 199.2, gateX: -141, gateW: 4.2 },
+  carts: [[-180.4, -13.4], [290.4, -3.7]]
 };
 function buildPlaces2() {
   const CH = 0x2e2925, CH2 = 0x3a332c, PL = 0xb7ab92;
@@ -2042,6 +2043,15 @@ function buildPlaces2() {
   /* -- the militia post by the fountain: a table and a sentry box, standing all week, manned from Tuesday evening -- */
   SB.box(214.6, 0, 1.4, 1.2, .8, .7, C.wood); SB.box(212.6, 0, 1.2, 1.1, 2.4, 1.1, 0x5a6a7a, 0, .9); SB.box(212.6, 2.4, 1.2, 1.4, .2, 1.4, C.slate, 0, 1);
   COL.rect(212, .6, 215.3, 1.9, 1.2, true);
+  /* -- two handcarts for the day jobs: behind the milliner's (crates) and outside the ruin (rubble) -- */
+  for (const [x, z] of PLACES2.carts) {
+    SB.box(x, .62, z, 2.2, .1, 1.2, C.wood); SB.box(x, .72, z - .58, 2.2, .34, .06, C.woodD, 0, .9); SB.box(x, .72, z + .58, 2.2, .34, .06, C.woodD, 0, .9);
+    SB.box(x - 1.12, .72, z, .06, .34, 1.2, C.woodD, 0, .9); SB.box(x + 1.12, .72, z, .06, .34, 1.2, C.woodD, 0, .9);
+    for (const s of [-1, 1]) { SB.box(x, .08, z + s * .7, .84, .84, .07, C.woodD, 0, .8); SB.box(x, .08, z + s * .7, .6, .84, .07, C.woodD, Math.PI / 4, .8); }   // the wheels
+    for (const s of [-1, 1]) SB.box(x + 1.9, .62, z + s * .42, 1.8, .06, .06, C.woodD, 0, .9);                                               // the shafts
+    SB.box(x - 1.6, 0, z + .3, .08, .66, .08, C.woodD, 0, .9);                                                                              // a prop leg
+    COL.rect(x - 1.2, z - .65, x + 1.2, z + .65, 1, true);
+  }
 }
 // drawn live: La Force's gate, shut or swung open
 function drawPlaces2(B) {
@@ -3136,6 +3146,7 @@ function drawPerson(a) {
     case 10: P_(B, .2, 1.1, .22, 0, .8, .06, 1.7, .06, COLS.wood); P_(B, .2, 1.1, .22, 0, 1.8, .34, .42, .28, COLS.white); P_(B, .2, 1.1, .22, 0, 1.5, .46, .2, .34, COLS.black); break;
     case 11: atHand(RH, B, .06, .06, .1, .34, COLS.iron); atHand(LH, B, .06, .06, .1, .34, COLS.iron); break;
     case 12: P_(B, -.36, 1.02, .12, 0, 0, .2, .2, .56, COLS.canvas, .78); break;
+    case 13: P_(R.Cy, -.4, .98, .08, 0, 0, .44, .3, .44, cBandbox); P_(R.Cy, -.4, 1.14, .08, 0, 0, .47, .05, .47, cBandLid); break;     // a milliner's round bandbox at the hip
   }
   if (a.lantern && R.night > .3) atHand(LH, B, .14, .17, .24, .17, COLS.lant, 0, 1.6);
   switch (a.carry) {
@@ -3148,6 +3159,7 @@ function drawPerson(a) {
     case 'stone': P_(B, 0, 1.08, .4, 0, 0, .36, .22, .3, cStoneCarry); break;
     case 'loaf': P_(B, 0, 1.1, .36, 0, 0, .56, .2, .26, COLS.canvas, .8); break;
     case 'basket': P_(R.Cy, 0, 1.02, .42, 0, 0, .52, .32, .52, cWicker); break;
+    case 'crate': P_(B, 0, 1.14, .44, 0, 0, .7, .5, .56, COLS.woodL); P_(B, 0, 1.14, .44, 0, 0, .72, .07, .58, COLS.wood); break;
     case 'logs': P_(R.Cy, -.13, 1.08, .44, Math.PI / 2, 0, .13, .74, .13, cLog); P_(R.Cy, .13, 1.08, .44, Math.PI / 2, 0, .13, .74, .13, cLog); P_(R.Cy, 0, 1.25, .44, Math.PI / 2, 0, .13, .7, .13, cLog, 1.12); break;
   }
 }
@@ -4177,7 +4189,7 @@ function restCard(where) {
     buttons: opts.map(o => ({ label: o[1], fn: () => rest(o[0]) })).concat([{ label: 'Get up' }]) });
 }
 function setupRest() {
-  const lab = t => () => P.speed < .5 && canRest() && !RT.attic && !RT.nave ? t : null;     // only once he has stopped: no prompt flicking past every doorstep
+  const lab = t => () => P.speed < .5 && canRest() && !indoors() ? t : null;     // only once he has stopped: no prompt flicking past every doorstep
   for (const s of W.seats) poi({ x: s[0], z: s[1], r: 1.5, low: true, label: lab('Sit on the step a while'), use: () => restCard('a doorstep') });
   for (const f of W.fountains) poi({ x: f[0], z: f[1], r: (f[2] || 1.5) + 1.6, low: true, label: lab('Sit on the fountain’s rim'), use: () => restCard('the rim of the fountain') });
 }
@@ -7914,7 +7926,7 @@ function travel(html, x, z, h, mins, after) {
 const HIRE = { atelier: 11.5, barge: 12, press: 13 }, HIRE_WHO = { atelier: 'Dubois', barge: 'the barge master', press: 'Brune the printer' };
 function hmN(h) { return h === 12 ? 'noon' : hm(h); }
 function shift(full) { return Math.round(clamp(18 * 60 - G.clock, 240, full)); }
-function workedToday() { return G.gigs.atelier || G.gigs.barge || G.gigs.press; }
+function workedToday() { return G.gigs.atelier || G.gigs.barge || G.gigs.press || G.gigs.crate; }
 function openJobs() { return ['atelier', 'barge', 'press'].filter(id => sideSt(id) === 'open').sort((a, b) => HIRE[a] - HIRE[b]); }
 function timeWarnings(h0, h1) {
   if (!workedToday() && !(RT.mission && HIRE[RT.mission.id])) for (const id of openJobs()) if (h0 < HIRE[id] - 1 && h1 >= HIRE[id] - 1 && h1 < HIRE[id]) toast('An hour left to find a day’s work: ' + HIRE_WHO[id] + ' takes on hands until ' + hmN(HIRE[id]) + '.', '', 'hire');
@@ -8694,7 +8706,8 @@ const CASTRT = {};             // per character, this session only: fixtures, pr
 /* ---- state ---- */
 function castNew() {
   return { v: 1, seed: (Math.random() * 2 ** 31) | 0, rel: {}, st: {}, done: {}, out: {}, met: {}, heard: {},
-    rumors: [], promises: [], log: [], greeted: {}, day0: null, dayEnd: -1, mline: null, dawn: -1 };
+    rumors: [], promises: [], log: [], greeted: {}, day0: null, dayEnd: -1, mline: null, dawn: -1,
+    learned: {}, named: [], target: null, leads: [] };      // batch two: names heard, names given (ids only), the inspector's target, leads taken
 }
 let _castG = null;
 // Old saves only carry what fixSave fills at the top level, so the cast is filled out key by key here, and the days
@@ -8707,10 +8720,12 @@ function castInit() {
   const C = G.cast;
   for (const k in b) { const want = b[k], have = C[k];
     if (have === undefined || (obj(want) && !obj(have)) || Array.isArray(want) !== Array.isArray(have) || (typeof want === 'number' && !Number.isFinite(have))) C[k] = want; }
-  for (const k of ['rel', 'st', 'done', 'out', 'met', 'heard', 'greeted']) if (!obj(C[k])) C[k] = {};
+  for (const k of ['rel', 'st', 'done', 'out', 'met', 'heard', 'greeted', 'learned']) if (!obj(C[k])) C[k] = {};
   C.rumors = C.rumors.filter(r => obj(r) && typeof r.id === 'string' && Number.isFinite(r.born));
   C.log = C.log.filter(e => Array.isArray(e) && Number.isFinite(e[0]) && typeof e[1] === 'string');
   C.promises = C.promises.filter(p => typeof p === 'string');
+  C.named = C.named.filter(e => Array.isArray(e) && e.length === 5 && e.every(x => typeof x === 'string' || Number.isFinite(x)));
+  C.leads = C.leads.filter(x => typeof x === 'string'); if (C.target !== null && typeof C.target !== 'string') C.target = null;
   for (const id in CAST) {
     if (!obj(C.st[id])) C.st[id] = {}; const s = C.st[id], init = CAST[id].init();
     for (const k in init) if (s[k] === undefined) s[k] = init[k];
@@ -8936,7 +8951,7 @@ function castCluster(id, a, n) {
 function castClusterEnd(rt) { for (const b of rt.clu) if (!b.dead) b.dead = true; rt.clu = []; }
 const castSpeaking = a => a.gosT > RT.time || UI.says.some(s => s.a === a && s.t > 0);      // a line showing over her head, or about to, is not talked over
 function castBusy(a) { return !a || a.dead || a.scene || a.escort || a.mis || (a.down > 0 && !a.lying) || a.route; }
-function castFree() { return !RT.mission && !RT.invite && !UI.dlg && RT.mode === 'play' && !RT.attic && !RT.nave && !P.mount && !P.boat && !P.drive; }
+function castFree() { return !RT.mission && !RT.invite && !UI.dlg && RT.mode === 'play' && !indoors() && !P.mount && !P.boat && !P.drive; }
 function castLabel(id) {
   if (RT.mission || RT.mode !== 'play') return null;
   const a = castAgent(id); if (!a || castBusy(a) || a.dp > 3.2) return null;
@@ -8998,7 +9013,9 @@ function setupCast() {
       const at = typeof sl.at === 'function' ? sl.at() : sl.at, h0 = typeof sl.h === 'function' ? sl.h() : (sl.h || 0);
       rt.fx.push(fixture(at[0], at[1], h0, f => {
         const o = typeof c.outfit === 'function' ? c.outfit() : Object.assign({}, c.outfit || outfit('woman'));
-        return mkNpc(c.name, f.x, f.z, f.h, o, Object.assign({ cast: id }, sl.extra || {}));
+        const a = mkNpc(c.name, f.x, f.z, f.h, o, Object.assign({ cast: id }, sl.extra || {}));
+        if (c.b2) Object.defineProperty(a, 'name', { get: () => c.name });          // batch two: the tag changes when the name is heard
+        return a;
       }, () => castSlot(id) === i));
     });
     const p0 = rt.fx.length ? [rt.fx[0].x, rt.fx[0].z] : [0, 0];
@@ -10821,6 +10838,252 @@ function quarterHtml() {
 function quarterText() { return castQuarter().map(q => '• ' + q.name + ': ' + q.line); }
 const QUESTION_QUARTER = 'Choose one person from your quarter. What did 14 July change for them, and what did it leave the same?';
 function debriefQuestions() { return castMetCount() >= 3 ? QUESTIONS.concat([QUESTION_QUARTER]) : QUESTIONS; }
+/* ============ NAMES · who the player can name, and whose names he has heard ============
+   Batch two's informer thread asks Jean-Baptiste for a name. Only a name he has heard spoken can count, so every
+   line that says a name aloud calls learnName(id). G.cast.learned keeps the day each was first heard: ids only.
+   Batch-one neighbours count as heard once he has met them; Gérard, Brune and the family he has always known.
+   Aliases are lower case, without accents; a compound first name is one token (matched in matchName, step 4).
+   No alias may sit within one edit of another person's, or the matcher would confuse them (see __nameTest). */
+const NAMES = {
+  colas:     { first: ['colas', 'nicolas'], last: ['roussel'] },
+  denis:     { first: ['denis'], last: ['roussel'] },
+  mj:        { first: ['mariejeanne'], last: ['roussel'] },
+  babet:     { first: ['babet', 'elisabeth'], last: ['garnier'] },
+  inspector: { first: ['etienne'], last: ['vasseur'] },
+  stranger:  { first: ['barnabe'], last: ['lagrange'] },
+  catherine: { first: ['catherine'], last: ['bourdon'] },
+  angel:     { first: ['angelique'], last: ['ravet'] },
+  jeanne:    { first: ['jeanne'], last: [] },
+  antoine:   { first: ['antoine'], last: ['ferrand'] },
+  abbe:      { first: ['abbe'], last: ['vallee'] },
+  gerard:    { first: ['gerard'], last: [] },
+  brune:     { first: [], last: ['brune'] },
+  lucie:     { first: ['lucie'], last: ['moreau'], family: true },
+  toinot:    { first: ['toinot'], last: ['moreau'], family: true },
+  mother:    { first: [], last: ['moreau'], family: true },
+  jb:        { first: ['jeanbaptiste'], last: ['moreau'], self: true }
+};
+const NAMES_KNOWN = ['gerard', 'brune', 'lucie', 'toinot', 'mother', 'jb'];      // known before the week begins
+function learnName(id) { const C = castInit(); if (C && NAMES[id] && C.learned[id] === undefined) C.learned[id] = G.day; }
+function nameKnown(id) {
+  const C = G && G.cast; if (!C || !NAMES[id]) return false;
+  if (NAMES_KNOWN.includes(id) || (C.learned && C.learned[id] !== undefined)) return true;
+  return !!(CAST[id] && !CAST[id].b2 && C.met && C.met[id] !== undefined);       // batch one: met is heard
+}
+// a batch-two character's name, as the player knows it: a description until it has been said aloud
+function castNamed(id, known, anon) {
+  Object.defineProperty(CAST[id], 'name', { enumerable: true, get: () => nameKnown(id) ? (typeof known === 'function' ? known() : known) : anon });
+  if (!CAST[id].talkLabel) CAST[id].talkLabel = () => 'Talk to ' + (nameKnown(id) ? CAST[id].name : anon.replace(/^(A|An|The) /, w => w.toLowerCase()));
+}
+/* ============ INSPECTOR VASSEUR · the police of the Saint-Antoine quarter ============
+   Étienne Vasseur, about fifty, inspector for this quarter fourteen years. He stood behind the troops at Réveillon's
+   in April. Since then he has been afraid of the soldiers, not the people: if he knows the names before a crowd
+   forms, the army never comes. He believes it, he is partly right, and that makes him dangerous. (Invented.)
+   He has no warm wave and nobody stands with him. He is seen in only a few places: the Faubourg street on Friday
+   evening, the burnt works when he has business there, the Palais-Royal garden on Sunday, the Châtelet on Monday. */
+const VAS = {
+  street: [238.2, 3.6, -1.3],                  // Friday evening: a grey man walking slowly, looking at doors
+  ruin: [284.2, -15.6, 0],                     // by the marked plaster, facing whoever comes in through the gap
+  watch: [279.6, -4.4, 1.1],                   // across the street while the rubble is cleared
+  garden: [-131.2, -31.6, -1.2],               // the Palais-Royal, in the crowd round Desmoulins
+  chatelet: [-17.6, 73.2, 2.6]
+};
+const vasOn = s => s.rec !== null && !s.dropped && s.fate !== 'taken';
+// the burnt works on the mornings he may be waiting there; the informer thread (step 5) settles which ones count
+function vasAtRuin(s, d, h) {
+  if (d === 4) return h >= 20 && h < 22 && s.fate === null;
+  if (!vasOn(s)) return false;
+  return (d === 1 && h >= 12 && h < 13.5) || (d === 2 && h >= 9 && h < 10.5) || (d === 3 && h >= 9 && h < 10.5);
+}
+CAST.inspector = {
+  b2: true, home: FAUBOURG, net: 'police', allies: [],
+  init: () => ({ meet: 0, lead: null, paid: 0, lies: 0, dropped: false, forges: null, fate: null, rec: null, recBy: null }),
+  outfit: () => ({ type: 'bourgeois', top: K(0x6c6c68), legs: K(0x4a4a46), skin: COLS.skin[1], hair: K(0x9a968c), hat: 1, hatC: COLS.black, coat: true, waist: K(0x5a5a56) }),
+  slots: [
+    { at: VAS.ruin.slice(0, 2), h: VAS.ruin[2], when: (s, d, h) => vasAtRuin(s, d, h) },
+    { at: VAS.watch.slice(0, 2), h: VAS.watch[2], when: (s, d, h) => (d === 1 || d === 2) && h >= 8 && h < 11 && !G.gigs.rubble },      // he watches who works there
+    { at: VAS.street.slice(0, 2), h: VAS.street[2], when: (s, d, h) => d === 0 && h >= 18 && h < 19 },
+    { at: VAS.garden.slice(0, 2), h: VAS.garden[2], when: (s, d, h) => d === 2 && h >= 15 && h < 19 },
+    { at: VAS.chatelet.slice(0, 2), h: VAS.chatelet[2], when: (s, d, h) => d === 3 && h >= 19 && h < 21 && vasOn(s) }
+  ],
+  gravity: () => 0,
+  talkLabel: () => null,                       // nobody walks up to him: he finds you (step 5)
+  talk: () => [['A man in grey', 'Not now.']],
+  setup: () => setupRubble(),
+  outcome: s => s.fate || 'burned'
+};
+castNamed('inspector', 'Inspector Vasseur', 'A man in grey');
+
+/* ---- the rubble job: two hours clearing Réveillon's burnt works, Saturday or Sunday morning ----
+   Réveillon's wallpaper works in the rue de Montreuil were sacked and burned on 28 April 1789, and the troops
+   fired on the crowd. Réveillon himself took refuge in the Bastille. Six sous; the inspector is watching who works. */
+const RUBBLE = { pay: 6, heap: [284.5, -13.6], cart: [288.4, -4.9], clerk: [286.4, -6.6, -2.2] };
+function rubbleSt() { return (G.day < 1 || G.day > 2) ? 'closed' : G.gigs.rubble ? 'today' : (hour() < 8 || hour() >= 11) ? 'late' : 'open'; }
+SIDE.push({ id: 'rubble', title: 'Clearing the Burnt Works', where: 'Réveillon’s burnt works, rue de Montreuil, Faubourg', what: 'Saturday and Sunday, 8 to 11 am: two hours carrying rubble out to the cart. +' + RUBBLE.pay + ' sous.', st: rubbleSt });
+function setupRubble() {
+  const c = RUBBLE.clerk;
+  fixture(c[0], c[1], c[2], () => mkNpc('Réveillon’s clerk', c[0], c[1], c[2], { type: 'bourgeois', top: K(0x3e3a34), legs: K(0x3a3a30), skin: COLS.skin[0], hair: COLS.hair[3], hat: 1, hatC: COLS.black, coat: true, waist: K(0xd9cfa0) }),
+    () => (G.day === 1 || G.day === 2) && hour() >= 7.5 && hour() < 11.5);
+  poi({ x: LOC.ruin[0], z: LOC.ruin[1], r: 2.8, mk: 'gig', map: 'Clearing Réveillon’s burnt works (6 sous)', show: () => rubbleSt() === 'open',
+    label: () => RT.mission || rubbleSt() === 'closed' ? null : rubbleSt() === 'open' ? 'Clear rubble for Réveillon’s clerk (+' + RUBBLE.pay + ' sous)' : 'Talk to Réveillon’s clerk',
+    use: () => { const s = rubbleSt(); if (s === 'open') gigRubble(); else talk([['Réveillon’s clerk', s === 'today' ? 'One shift a man. Monsieur Réveillon is not made of sous.' : 'Eight o’clock to eleven, Saturday and Sunday. Then I lock the gate on what’s left.']]); } });
+}
+function gigRubble() {
+  startMission({ id: 'rubble', title: 'Clearing the Burnt Works', steps: [
+    ST_.say([['Réveillon’s clerk', 'Baskets of rubble out to the cart. Two hours, six sous. Monsieur Réveillon pays for the work, and he is not coming to watch it.'],
+      ['Réveillon’s clerk', 'He hid in the Bastille after the riot, for his own safety. The men who burned this place say he wanted wages cut to fifteen sous a day. He says he never said it.']]),
+    ST_.carry('Carry baskets of rubble out to the cart', RUBBLE.heap, RUBBLE.cart, 4, 'basket', { spd: 4.2, onDrop: () => FX.dust(RUBBLE.cart[0], RUBBLE.cart[1], 4) })
+  ], onDone: () => {
+    gigDone('rubble', RUBBLE.pay, 'honest', 100, 0, 'two hours clearing the burnt works'); deed('Cleared rubble at Réveillon’s burnt works (' + RUBBLE.pay + ' sous)');
+    const s = castS('inspector'); if (s.rec === null) { s.rec = G.day; s.recBy = 'rubble'; }
+    talk([['Réveillon’s clerk', 'Six sous. Count them.'], ['Réveillon’s clerk', 'There was a man in grey across the street the whole time you worked. Watching. Not me he was watching.']]);
+  } });
+}
+/* ============ BABET GARNIER · a milliner's girl from beside the ruin ============
+   Élisabeth "Babet" Garnier, seventeen, trims bonnets for a marchande de modes off the rue Saint-Honoré and walks
+   across Paris every morning to get there. Her father printed wallpaper at Réveillon's and has had no work since
+   April, so she is the family's wage. She wants Monday to be an ordinary Monday. She names strangers to the
+   inspector for a small fee, and never anyone from her own street. She is never proved right or wrong. (Invented.) */
+const cBandbox = K(0xc9b28a), cBandLid = K(0x8a6a4a);
+const BAB = {
+  scrub: [272.7, -13.6, -Math.PI / 2],         // at the wall by her door, scrubbing off the slogan
+  door: [272.8, -11.4, Math.PI / 2],           // on her step, facing the street
+  braid: [215.4, 28.4, 2.2],                   // Friday 7:00, buying Roussel braid for her mistress
+  shop: [-177.4, 11.1, 0],                     // the milliner's front, rue Saint-Honoré
+  leave: [284.5, -7.6, 0]                      // Sunday 9:00, coming out of the ruin as he goes in
+};
+CAST.babet = {
+  b2: true, home: FAUBOURG, net: 'ruin', allies: ['mj'],
+  init: () => ({ hinted: false, ribbon: 'on', dilemma: null, exposed: null, job: 'kept', pay: null, shifts: {}, sur: false }),
+  outfit: () => { const s = castS('babet'), d = G.day;
+    return { type: 'woman', top: K(0x9a5a62), stripe: K(0xe8dcc8), legs: K(0x4a4a5a), skin: COLS.skin[0], hair: COLS.hair[1], hat: 3, hatC: COLS.white, skirt: true, apron: null,
+      fichu: K(0xf2ecdc), cock: s.ribbon === 'on' ? 1 : 0, prop: d === 0 || d === 1 || d === 4 ? 13 : undefined, scale: .9 }; },
+  slots: [
+    { at: BAB.scrub.slice(0, 2), h: BAB.scrub[2], when: (s, d, h) => d === 0 && h >= 6.5 && h < 7 },
+    { at: BAB.braid.slice(0, 2), h: BAB.braid[2], when: (s, d, h) => d === 0 && h >= 7 && h < 7.5 },
+    { at: BAB.shop.slice(0, 2), h: BAB.shop[2], when: (s, d, h) => d <= 1 && h >= 9 && h < 13 },
+    { at: BAB.leave.slice(0, 2), h: BAB.leave[2], when: (s, d, h) => d === 2 && h >= 8.75 && h < 9.2 },
+    { at: BAB.door.slice(0, 2), h: BAB.door[2], when: (s, d, h) => d === 0 ? h >= 15 && h < 21 : d === 1 ? (h >= 7 && h < 7.5) || (h >= 16 && h < 21) : d === 2 ? h >= 9.5 && h < 21 : d === 3 ? h >= 8 && h < 11 : d === 4 ? h >= 10.5 && h < 20 : false }
+  ],
+  gravity: () => 0,
+  talk: (s, d) => { learnName('babet');
+    const L = d === 0 && hour() < 7 ? ['Babet. I live here. Somebody writes that on our wall every night, and I scrub it off every morning.', 'My father printed wallpaper for Réveillon. Nobody has printed anything here since April.']
+      : d <= 1 && hour() >= 9 && hour() < 13 ? ['If you’re here for the crates, it’s the back door. Wipe your feet.']
+      : d === 1 ? ['Three orders cancelled today. Three! Madame says it’s the heat. It isn’t the heat.']
+      : d === 2 ? ['Sunday. No hats on a Sunday, thank God.']
+      : d === 3 ? ['I’m not going out today. Not with the bells going like that.']
+      : ['Madame’s leaving. Everyone with money is leaving.'];
+    return L.map(t => [CAST.babet.name, t]); },
+  outcome: s => s.dilemma || 'protected'
+};
+castNamed('babet', () => castS('babet').sur ? 'Babet Garnier' : 'Babet', 'A milliner’s girl');
+
+/* ---- the crate job: packing crates for a milliner whose customers are leaving town ----
+   The best wage of the week, on Friday and Saturday only, paid through gigDone like the other day jobs. Hired at the
+   back door until half past nine; the work is done at one. */
+const CRATE_PAY = [13, 13, 0, 0, 0];
+const CRATE = { door: [-186, -9.4], cart: [-182.2, -12.3], fore: [-187.2, -9.6, Math.PI] };
+function crateSt() { return G.day >= 2 ? 'closed' : G.gigs.crate ? 'today' : (hour() < 7 || hour() >= 9.5) ? 'late' : 'open'; }
+SIDE.push({ id: 'crate', title: 'Crates for the Milliner', where: 'Marchande de modes, rue Saint-Honoré: the back door', get what() { return 'A joiner’s morning knocking up packing crates, hired 7 to 9:30 am; done at one. +' + CRATE_PAY[G.day] + ' sous.'; }, st: crateSt });
+CAST.babet.setup = () => {
+  const f = CRATE.fore;
+  fixture(f[0], f[1], f[2], () => mkNpc('The forewoman', f[0], f[1], f[2], Object.assign(outfit('woman'), { top: K(0x3a3a4a), apron: COLS.white, hat: 3 })), () => G.day <= 1 && hour() >= 6.5 && hour() < 13.5);
+  poi({ x: LOC.millinerBack[0], z: LOC.millinerBack[1], r: 2.8, mk: 'gig', map: 'A milliner needs a joiner: crates (13 sous)', show: () => crateSt() === 'open',
+    label: () => RT.mission || crateSt() === 'closed' ? null : crateSt() === 'open' ? 'Knock up crates for the milliner (+' + CRATE_PAY[G.day] + ' sous)' : 'Talk to the forewoman',
+    use: () => { const s = crateSt(); if (s === 'open') gigCrate(); else talk([['The forewoman', s === 'today' ? 'That’s all the crates Madame needs today. God knows she’ll need more tomorrow.' : hour() < 7 ? 'Not before seven. Madame isn’t up.' : 'I took a man on at nine. Come before half past nine tomorrow if you want the work.']]); } });
+};
+function gigCrate() {
+  const d = G.day;
+  startMission({ id: 'crate', title: 'Crates for the Milliner', steps: [
+    ST_.say(d === 0 ? [['The forewoman', 'Madame’s ladies are off to the country, and every one of them wants her hats packed for the journey. Crates, joiner. Boards on the cart, nails on the bench.'], ['The forewoman', CRATE_PAY[d] + ' sous, and you’re done at one. Madame pays better than she sells, this month.']]
+      : [['The forewoman', 'Three orders cancelled since yesterday. They say Paris isn’t safe. The comtesse in the rue de Grenelle still wants hers, so: crates.'], ['The forewoman', CRATE_PAY[d] + ' sous again. Done at one.']]),
+    ST_.carry('Carry boards from the cart to the back door', CRATE.cart, CRATE.door, 3, 'plank', { spd: 4.4 }),
+    ST_.mini('Nail up the crates', 'Nail', 8, { onHit: () => { SFX.swing(); FX.chips(CRATE.door[0], 1, CRATE.door[1] - .6, 3, C.woodL); } }),
+    ST_.carry('Load the crates onto the cart', CRATE.door, CRATE.cart, 3, 'crate', { spd: 4.0 })
+  ], onFail: () => { castS('babet').shifts[d] = 'left'; },
+  onDone: () => {
+    gigDone('crate', CRATE_PAY[d], 'honest', Math.max(30, 13 * 60 - G.clock), 2, 'a morning knocking up crates'); deed('Made packing crates for a milliner (' + CRATE_PAY[d] + ' sous)');
+    const s = castS('babet'); if (!s.shifts[d]) { s.shifts[d] = 'done'; castMeet('babet'); learnName('babet'); castRel('babet', 1, 'crates'); }
+    talk([['The forewoman', CRATE_PAY[d] + ' sous. Madame’s compliments, and she says the corners are true.'],
+      ['Babet', d === 0 ? 'Babet. I trim, you nail. You kept the sawdust off my ribbons, which is more than the last one did.' : 'Same again. You’re still here, then.']]);
+  } });
+}
+/* ============ THE ROUSSELS · a trimmer's family, a few doors east of Gérard's forge ============
+   Denis Roussel trims carriages: the velvet, braid and fringe inside a nobleman's coach. A comtesse in the rue de
+   Grenelle has owed him for two years. Counting on it he borrowed his son's apprenticeship fee, the comtesse never
+   paid, and the lender had him put in La Force for the debt in May. Marie-Jeanne keeps the shop half open. Colas,
+   sixteen, is in his third year of five at Gérard's forge, and wants his father out, his future, and to be a hero,
+   all at once. (All three invented; La Force, the debtors in it and the week's events are real.) */
+const ROU = {
+  mj: [216.8, 29.2, Math.PI], denis: [218.6, 28.3, Math.PI], colasDoor: [220.4, 29.2, Math.PI],
+  bellows: [207, 28.8, -2.5],                  // beside Gérard, working the bellows
+  wicket: [86.1, -49.3, Math.PI],              // outside La Force's gate, at the wicket
+  inside: [87.9, -51.5, 0],                    // Denis behind the wicket, in the yard
+  gate: [90.4, -48.6, Math.PI],                // Monday, among the women at the gate
+  gm: [-278.6, -8.6, -1.9],                    // Monday, at the Garde-Meuble
+  mdp: [82.4, -28.5, Math.PI]                  // Friday afternoon, pawning Denis's good coat
+};
+const rouFreed = (d, h) => d >= 4 || (d === 3 && h >= 13);            // the crowd opens La Force at 13:00 on Monday (B4, step 7)
+function colasMonday(s) { return s.monday || (s.guilt >= s.glory ? 'laForce' : 'gm'); }
+function rouSay(id, L) { return L.map(t => [CAST[id].name, t]); }
+
+CAST.colas = {
+  b2: true, home: FAUBOURG, net: 'forge', allies: ['mj', 'denis'], lead: 'lead.colas',
+  init: () => ({ patience: 3, guilt: 2, glory: 1, monday: null, armour: false, sword: false, apprentice: 'kept', tue: null }),
+  outfit: () => ({ type: 'artisan', top: K(0x8a7a64), sleeve: K(0x3a302a), legs: K(0x4a4038), skin: COLS.skin[2], hair: COLS.hair[0], hat: 2, hatC: K(0x5a2a26), apron: K(0x3a2a20), prop: 5, scale: .94 }),
+  slots: [
+    { at: ROU.wicket.slice(0, 2), h: ROU.wicket[2], when: (s, d, h) => d === 0 && h >= 12 && h < 13.5 },
+    { at: ROU.gate.slice(0, 2).map((v, i) => v + (i ? .4 : -1.6)), h: Math.PI, when: (s, d, h) => d === 3 && h >= 11 && h < 15 && colasMonday(s) === 'laForce' },
+    { at: ROU.gm.slice(0, 2), h: ROU.gm[2], when: (s, d, h) => d === 3 && h >= 11 && h < 15 && colasMonday(s) === 'gm' },
+    { at: ROU.bellows.slice(0, 2), h: ROU.bellows[2], when: (s, d, h) => d === 0 ? (h >= 7 && h < 12) || (h >= 13.5 && h < 19) : d === 1 ? h >= 7 && h < 19 : d === 2 ? h >= 7 && h < 14 : d === 3 ? (h >= 6.5 && h < 11) || (h >= 15.5 && h < 18) : d === 4 ? h >= 7 && h < 12 : false },
+    { at: ROU.colasDoor.slice(0, 2), h: ROU.colasDoor[2], when: (s, d, h) => d <= 3 && h >= 19 && h < 21.5 }
+  ],
+  gravity: () => 0,
+  talk: (s, d) => { learnName('colas');
+    const h = hour(), L = d === 0 && h >= 12 && h < 13.5 ? ['Colas. Roussel. My father’s in there. They let you talk through the wicket for a sou.']
+      : d === 0 ? ['Colas Roussel. Gérard’s apprentice, third year of five. Hinges, locks, cart-tyres.', 'Gérard says I hold a hammer like a sword. Good.']
+      : d === 1 ? ['Bread for my father. Don’t ask.']
+      : d === 2 ? (G.flags.charged || h >= 18 ? ['Did you see the horses? I saw them.'] : ['Sunday. Gérard thinks I’m at the forge till two. After that I’m at the Palais-Royal.'])
+      : d === 3 ? ['Today they open everything.']
+      : ['Go home, Toinot. I mean it.'];
+    return rouSay('colas', L); },
+  outcome: s => s.tue || 'home'
+};
+castNamed('colas', 'Colas', 'Gérard’s apprentice');
+
+CAST.denis = {
+  b2: true, home: FAUBOURG, net: 'forge', allies: ['mj', 'colas'],
+  init: () => ({ free: false, freedBy: null, fed: [], carriage: null, home: null }),
+  outfit: () => ({ type: 'artisan', top: K(0x5e5446), legs: K(0x4a4238), skin: COLS.skin[1], hair: K(0x6a5a48), hat: 0, hatC: COLS.black, apron: null }),
+  slots: [
+    { at: ROU.inside.slice(0, 2), h: ROU.inside[2], when: (s, d, h) => d === 0 && h >= 11 && h < 13 },
+    { at: ROU.denis.slice(0, 2), h: ROU.denis[2], when: (s, d, h) => rouFreed(d, h) && ((d === 3 && ((h >= 15.5 && h < 19) || h >= 21)) || (d === 4 && h >= 6 && h < 12.5)) }
+  ],
+  gravity: () => 0,
+  talk: (s, d) => { learnName('denis'); learnName('colas');
+    return rouSay('denis', d === 0 ? ['Denis Roussel. Trimmer. Is my boy working? Colas, at Gérard’s. Tell me he’s working.', 'The finest coach I ever trimmed, and I’m in here for it.'] : rouFreed(d, hour()) ? ['Free. Free and owing.'] : ['…']); },
+  outcome: s => s.freedBy || 'crowd'
+};
+castNamed('denis', 'Denis Roussel', 'A prisoner at the wicket');
+
+CAST.mj = {
+  b2: true, home: FAUBOURG, net: 'forge', allies: ['denis', 'colas', 'babet'], lead: 'lead.mj',
+  init: () => ({ stock: 3, creditor: null, atForce: false }),
+  outfit: () => ({ type: 'woman', top: K(0x4e5a4a), legs: K(0x3e3a36), skin: COLS.skin[3], hair: COLS.hair[2], hat: 3, hatC: K(0xe8dcc0), skirt: true, apron: K(0xc9b89a), fichu: K(0xe8dcc0) }),
+  slots: [
+    { at: ROU.mdp.slice(0, 2), h: ROU.mdp[2], when: (s, d, h) => d === 0 && h >= 15 && h < 16 },
+    { at: ROU.gate.slice(0, 2), h: ROU.gate[2], when: (s, d, h) => d === 3 && h >= 11 && h < 15 },
+    { at: ROU.mj.slice(0, 2), h: ROU.mj[2], when: (s, d, h) => d <= 2 ? h >= 7 && h < 20 && !(d === 0 && h >= 15 && h < 16) && !(d === 2 && h >= 8 && h < 10) : d === 3 ? h >= 15.5 && h < 21 : d === 4 ? h >= 6 && h < 21 : false }
+  ],
+  gravity: () => 0,
+  talk: (s, d) => { learnName('mj');
+    const L = d === 3 ? ['Where is he? Where’s my son?'] : d === 4 ? ['I’ll be here when they come back.']
+      : ['Marie-Jeanne Roussel. We’re open. Half open. Braid, buttons, fringe. Cheap.', 'Denis, my husband, trims carriages, when he isn’t in La Force for a comtesse’s debts. Our Colas is at the forge. Or he’d better be.'];
+    if (d <= 2) { learnName('denis'); learnName('colas'); }
+    return rouSay('mj', L); },
+  outcome: s => s.creditor || 'refused'
+};
+castNamed('mj', 'Marie-Jeanne Roussel', 'The woman at the trimming shop');
 /* ============================ 11 · DEBRIEF ============================ */
 const QUESTIONS = [
   'For two days in this game nothing “happens” except the price of bread. Using your own ledger as evidence, explain why a Parisian worker might have been ready to revolt before Necker was dismissed. What actually changed on July 12 — people’s conditions, or something else?',
@@ -10998,7 +11261,7 @@ function update(dt) {
     for (const a of AG) { if (a.dead) continue; if (a.kind === 'sol' && a.hostile) { if (a.mount) nw = true; else nf = true; } else if (a.escort || a.lead) nf = true; }
     if (nf) NAV.flood(NAV.field, P.x, P.z, false, 150); if (nw) NAV.flood(NAV.fieldW, P.x, P.z, true, 190);
   }
-  updateAgents(dt); POP.update(dt); updateHeat(dt); updateMission(dt); if (RT.mode !== 'play') return; if (!RT.attic && !RT.nave) { updateStory(dt); updChoices(dt); updCast(dt); }   /* news and invitations wait at the foot of the stairs */ crowdSmash(dt); updBarks(dt); updRats(dt); updPapers(dt); updStreet(dt); updPigeons(dt); updLittle(dt); updTalk(dt); updVielleBoys(dt); updFish(dt); updBoat(dt); updSavant(dt); updWayfind(dt); updHome(dt); updCite(dt); updatePrompt();
+  updateAgents(dt); POP.update(dt); updateHeat(dt); updateMission(dt); if (RT.mode !== 'play') return; if (!indoors()) { updateStory(dt); updChoices(dt); updCast(dt); }   /* news and invitations wait at the foot of the stairs */ crowdSmash(dt); updBarks(dt); updRats(dt); updPapers(dt); updStreet(dt); updPigeons(dt); updLittle(dt); updTalk(dt); updVielleBoys(dt); updFish(dt); updBoat(dt); updSavant(dt); updWayfind(dt); updHome(dt); updCite(dt); updatePrompt();
   updSound(dt); _slow -= dt;
   if (_slow <= 0) {
     _slow = .5; updFixtures(); if (RT.attic) setSky(15.5, .55); else if (RT.nave) naveSky(); else setSky(hour(), DAYS[G.day].oc);
