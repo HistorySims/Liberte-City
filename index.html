@@ -2910,7 +2910,7 @@ function drawPerson(a) {
     const spent = a.state === 'flee' || a.state === 'retire' || (a === P && P.st < 25);
     bp += moving ? .05 * amp + (spent ? .17 : 0) : (a.cheer ? -.04 : 0);
   }
-  const breathe = 1 + Math.sin(t * 2.1 + a.id) * .018 * idle, hx = Math.sin(t * .45 + a.id * 1.7) * .035 * idle;
+  const breathe = 1 + Math.sin(t * 2.1 + a.id) * .018 * idle, hx = a.sway ? Math.sin(t * 2.4 + a.id) * .11 : Math.sin(t * .45 + a.id * 1.7) * .035 * idle;   // (swaying to a tune)
   if (a.mount) {
     horseFig(px, py, pz, c, s, bp, COLS.horse[a.mount - 1], .62, .35, Math.sin(a.ph) * amp * .7, o.top || cSaddle, .7); py += .72;
   } else R.D.flatAt(px, .16, pz, .46 * sc, COLS.black);
@@ -3005,6 +3005,7 @@ function drawPerson(a) {
   if (a.wave > 0) { ra = -2.7; rb = -.35 - (Math.sin(t * 12) * .5 + .5) * .7; }
   if (a.aim) { ra = -.9; rb = -.72; la = -1.2; lb = -.35; }
   if (a.carry) { ra = la = -.55; rb = lb = -1.15; }
+  if (a.clap) { const k = Math.sin(t * 13 + a.id) * .5 + .5; ra = la = -1.3; rb = lb = -.6 - k * .55; }      // clapping along
   if (a.cheer) { ra = -2.55 + Math.sin(t * 9 + a.id) * .32; rb = -.25 - (Math.sin(t * 9 + a.id) * .5 + .5) * .6; la = a.id % 3 ? -.2 : -2.5 + Math.cos(t * 9 + a.id) * .3; lb = a.id % 3 ? -.5 : -.3; }   // fist pumping
   const sy = 1.42 * sc, sxx = .33 * sc, L1 = .3 * sc, L2 = .3 * sc, sleeve = o.sleeve || top;
   const arm = (sd, ang, bend) => {
@@ -6157,15 +6158,16 @@ async function readCode(text) {
 
 /* ---- the secret words ---- */
 function noteCode(c) { (G.codes || (G.codes = [])).includes(c) || G.codes.push(c); }
-// straight to the Marais hurdy-gurdy, song started (for trying the minigame)
-function vielleCheat(tries) {
-  tries = tries || 0;
-  if (RT.mode !== 'play' || UI.dlg) { if (tries < 80) setTimeout(() => vielleCheat(tries + 1), 150); return; }   // wait out the fade into the day
+// straight to the Marais hurdy-gurdy, song started (for trying the minigame); tune 1 is Malbrough, unlocked on the way
+function vielleCheat(tries, tune) {
+  tries = tries || 0; tune = tune || 0;
+  if (RT.mode !== 'play' || UI.dlg) { if (tries < 80) setTimeout(() => vielleCheat(tries + 1, tune), 150); return; }   // wait out the fade into the day
   if (RT.mission) failMission(null, true);
   if (hour() < 9) clockTo(9 * 60 + 5);
   if (!vielleOpen()) { toast('The hurdy-gurdy boys have gone for the day. Try again in the morning.', 'bad'); return; }
   const V = VIELLES[0]; if (!V) return;
-  placeAt(V.px, V.pz, V.h); updFixtures(); vielleStart(V, VL_TUNES[0]);
+  if (tune) G.flags.malb = 1;
+  placeAt(V.px, V.pz, V.h); updFixtures(); vielleStart(V, VL_TUNES[tune]);
 }
 // jump to a day of the story, as if you had lived the days before it quietly at home
 function jumpDay(d) {
@@ -6184,6 +6186,7 @@ function applyCheat(t) {
   if (w === 'maincharacter') { G.aura = 100; G.st.peakAura = 100; noteCode('maincharacter'); SFX.good(); toast('Full Aura. The whole street knows your name.', ''); return true; }
   if (day) { jumpDay(+day[1] - 1); return true; }
   if (w === 'hurdygurdy') { noteCode('hurdygurdy'); vielleCheat(); return true; }
+  if (w === 'malbrough') { noteCode('malbrough'); vielleCheat(0, 1); return true; }
   return false;
 }
 
@@ -6209,7 +6212,7 @@ async function useCode(fromTitle) {
   const isWord = /^\s*(rosebud|maincharacter|hurdy\s*gurdy|###day[1-5])\s*$/i.test(t);
   if (isWord) {
     closeCard();
-    if (fromTitle) { $('title').classList.add('hide'); SFX.init(); CAM.mode = 'follow'; G = newGame(); store.del(SAVE_KEY); setMode('play'); if (/hurdy/i.test(t)) G.flags.morn0 = 1; if (!/###day/i.test(t)) startDay(0); }
+    if (fromTitle) { $('title').classList.add('hide'); SFX.init(); CAM.mode = 'follow'; G = newGame(); store.del(SAVE_KEY); setMode('play'); if (/hurdy|malbrough/i.test(t)) G.flags.morn0 = 1; if (!/###day/i.test(t)) startDay(0); }
     applyCheat(t); return;
   }
   let g = null; try { g = await readCode(t); } catch (e) { g = null; }
@@ -7184,8 +7187,26 @@ const VIELLE_AH = [   // [note, beats]  notes 0..5 = D E F# G A B
   [4, 1], [4, 1], [3, 1], [3, 1], [2, 1], [2, 1], [1, 2], [4, 1], [4, 1], [3, 1], [3, 1], [2, 1], [2, 1], [1, 2],
   [0, 1], [0, 1], [4, 1], [4, 1], [5, 1], [5, 1], [4, 2], [3, 1], [3, 1], [2, 1], [2, 1], [1, 1], [1, 1], [0, 2]
 ];
-// a tune: its notes, how long a beat lasts, and the crank's target (one turn a beat)
-const VL_TUNES = [{ id: 'ah', title: 'Ah ! vous dirai-je, maman', notes: VIELLE_AH, bpm: 88, turnsPerBeat: 1 }];
+/* “Malbrough s’en va-t-en guerre”, the song all France was singing in the 1780s (the tune of “For He’s a Jolly Good Fellow”), in D.
+   [note, eighths] in 6/8; -1 is a rest. Taken from the score on the English Wikipedia page for the song (in G there, moved down
+   a fourth to fit the six notes D–B). Its first three bars agree note for note with the incipit of an 18th-century print,
+   “Chanson de Mr Malbrouk” (Longman and Broderip, London), in the Early American Secular Music index; the 1844 Glasgow
+   “Universal Tune-Book” and a 1932 Aosta Valley songbook (“Valdôtains, chantons !”) were checked against it. Bars to check by ear:
+     pickups to bars 1 and 5: low A (“Mal-”), below the instrument; left out, the song starts on “-brough”;
+     bar 7, last note: E here (the Tune-Book's bar also ends on E); the 1932 book has C♯, which this instrument lacks;
+     bars 9 and 11, second note: F♯ here and (bar 9) in the Tune-Book; the 1932 book has A both times;
+     bar 10: two dotted crotchets here; the 1932 book holds the first and puts “Ne” on a quaver. */
+const VIELLE_MALB = [
+  [2, 2], [2, 1], [2, 2], [1, 1],     [3, 3], [2, 1], [3, 1], [2, 1],     [1, 1], [1, 1], [1, 1], [1, 1], [0, 1], [1, 1],     [2, 3], [0, 2], [-1, 1],  //  1– 4  Malbrough s’en va-t-en guerre, mironton, mironton, mirontaine
+  [2, 2], [2, 1], [2, 2], [1, 1],     [3, 3], [2, 2], [4, 1],             [2, 2], [0, 1], [1, 2], [1, 1],                     [0, 5], [4, 1],           //  5– 8  Malbrough s’en va-t-en guerre, ne sait quand reviendra
+  [4, 2], [2, 1], [5, 2], [5, 1],     [4, 3], [4, 3],                     [4, 2], [2, 1], [5, 2], [5, 1],                     [4, 5]                    //  9–12  ne sait quand reviendra, ne sait quand reviendra
+];
+// a tune: its notes, how long a beat lasts (one note-unit), the crank's target (one turn a beat; for Malbrough a turn to each dotted crotchet),
+// what counts as a long note to hold, the boy's own slower pace, and what listeners say
+const VL_TUNES = [
+  { id: 'ah', title: 'Ah ! vous dirai-je, maman', notes: VIELLE_AH, bpm: 88, turnsPerBeat: 1, long: 2, boy: 64, lines: ['(hums) Ah, vous dirai-je, maman…', 'I know this one!', 'Ah, vous dirai-je, maman…'] },
+  { id: 'malb', title: 'Malbrough s’en va-t-en guerre', notes: VIELLE_MALB, bpm: 198, turnsPerBeat: 1 / 3, long: 3, boy: 162, lines: ['That’s Malbrough! Sing it!', 'Mironton, mironton, mirontaine…', 'That’s Malbrough! Sing it!'] }
+];
 const VL_GOOD = .13, VL_PERFECT = .06, VL_BAND = .3, VL_LEAD = 2.4, VL_GRACE = .15;   // hit windows (s), crank tolerance, the first note's fall once the wheel turns, how early a long note may be let go
 const VIELLES = [];
 const VIEL = { on: false };
@@ -7212,30 +7233,36 @@ function setupVielle() {
 }
 function vielleAsk(V) {
   if (RT.mission) return;
+  const how = 'Turn the crank with ' + (IN.touchMode ? 'circles of your left thumb' : 'A and D, turn about') + '; play the notes with ' + (IN.touchMode ? 'the four keys' : 'H J K L') + ', and hold the long ones';
+  const ch = [{ t: 'Play “' + VL_TUNES[0].title + '”', sub: how, fn: () => vielleStart(V, VL_TUNES[0]) }];
+  if (G.flags.malb) ch.push({ t: 'Play “' + VL_TUNES[1].title + '”', sub: 'Quicker notes over a slower crank: one turn to each long beat', fn: () => vielleStart(V, VL_TUNES[1]) });
+  ch.push({ t: 'Not now' });
   talk([['A Savoyard boy', pick(['Go on. Half of what they throw is mine.', 'You want a turn? Go on. Half of what they throw is mine.'])],
-    ['', 'He lifts the strap over his head. “Turn the handle steady, like this. Too slow and she whispers; too fast and she squeals.”', [
-      { t: 'Play “' + VL_TUNES[0].title + '”', sub: 'Turn the crank with ' + (IN.touchMode ? 'circles of your left thumb' : 'A and D, turn about') + '; play the notes with ' + (IN.touchMode ? 'the four keys' : 'H J K L') + ', and hold the long ones', fn: () => vielleStart(V, VL_TUNES[0]) },
-      { t: 'Not now' }]]]);
+    ['', 'He lifts the strap over his head. “Turn the handle steady, like this. Too slow and she whispers; too fast and she squeals.”', ch]]);
 }
 
-/* ---- the boy plays when nobody else is: slowly, and a little badly; heard from about 40 m ---- */
+/* ---- the boy plays when nobody else is: slowly, and a little badly; heard from about 40 m. Both his tunes, one after the other ---- */
+// each tune cut into phrases, a phrase ending on a long note
+const VL_PHR = VL_TUNES.map(tu => { const out = []; let ph = []; for (const n of tu.notes) { ph.push(n); if (n[1] >= tu.long) { out.push(ph); ph = []; } } if (ph.length) out.push(ph); return out; });
 function updVielleBoys(dt) {
+  vlAfter(dt);
   for (const V of VIELLES) {
     const a = V.fix && V.fix.a; if (!a || a.dead || !vielleOpen() || (VIEL.on && VIEL.V === V)) { V.next = 0; continue; }
     const d = dPl(a.x, a.z); if (d > 42) { V.next = 0; continue; }
-    const v = .055 * clamp(1 - d / 44, 0, 1), beat = 60 / 64;          // he takes it at 64, not 88
+    const tn = V.tn || 0, tu = VL_TUNES[tn], phs = VL_PHR[tn], v = .055 * clamp(1 - d / 44, 0, 1), beat = 60 / tu.boy;    // he takes it slower than you will
     if (!V.next) V.next = RT.time + .2;
     if (RT.time > V.next - .3) {
       let at = Math.max(0, V.next - RT.time), len = 0;
-      // a phrase at a time: the drone under it, then seven notes, now and then a slip of the finger
-      const ph = (V.ni / 7 | 0) % 6, notes = VIELLE_AH.slice(ph * 7, ph * 7 + 7);
-      for (const n of notes) {
-        const slip = rnd() < .08, deg = slip ? clamp(n[0] + (rnd() < .5 ? -1 : 1), 0, 5) : n[0], dur = n[1] * beat;
-        if (!(slip && rnd() < .4)) SFX.note(VL_HZ[deg], dur * .92, { at, v });
+      // a phrase at a time: the drone under it, now and then a slip of the finger
+      for (const n of phs[V.pi || 0] || []) {
+        const dur = n[1] * beat;
+        if (n[0] >= 0) { const slip = rnd() < .08, deg = slip ? clamp(n[0] + (rnd() < .5 ? -1 : 1), 0, 5) : n[0]; if (!(slip && rnd() < .4)) SFX.note(VL_HZ[deg], dur * .92, { at, v }); }
         at += dur; len += dur;
       }
       for (let t = 0; t < len + .4; t += .5) { SFX.note(146.83, .7, { at: Math.max(0, V.next - RT.time) + t, v: v * .4, lp: 650 }); SFX.note(220, .7, { at: Math.max(0, V.next - RT.time) + t, v: v * .28, lp: 650 }); }
-      V.ni += 7; V.next += len + (ph === 5 ? 2.2 : .5);
+      let gap = tu.id === 'ah' ? .5 : .12; V.pi = (V.pi || 0) + 1;
+      if (V.pi >= phs.length) { V.pi = 0; V.tn = (tn + 1) % VL_TUNES.length; gap = 2.6; }     // the end of a song: a breath, then the other one
+      V.next += len + gap;
     }
     V.sitUp = Math.max(0, V.sitUp - dt) || (rnd() < dt * .15 ? rnd(3, 7) : 0);   // the marmot sits up now and then to look about
   }
@@ -7257,7 +7284,8 @@ function vlChart(tune) {
     const sh = clamp(want, lo, hi); ph.forEach((n, i) => { n.lane = rel[i] + sh; }); prev = ph[ph.length - 1]; ph = [];
   };
   for (const [deg, b] of tune.notes) {
-    const n = { deg, hz: VL_HZ[deg], t, dur: b * beat, beats: b, long: b >= 2, lane: 0, hit: 0 }; notes.push(n); ph.push(n); t += n.dur;
+    if (deg < 0) { t += b * beat; continue; }     // a rest
+    const n = { deg, hz: VL_HZ[deg], t, dur: b * beat, beats: b, long: b >= tune.long, lane: 0, hit: 0 }; notes.push(n); ph.push(n); t += n.dur;
     if (n.long) place();
   }
   place(); return { notes, end: t };
@@ -7268,18 +7296,26 @@ function vielleStart(V, tune) {
   Object.assign(VIEL, { on: true, V, tune, beat, target: tune.turnsPerBeat / beat, notes: ch.notes, end: ch.end, t: 0, t0: null, okFor: 0, wall: performance.now(),
     turns: 0, hist: [], speed: 0, lastKey: null, streak: 0, best: 0, hits: 0, perfect: 0, miss: 0, held: 0, cut: 0, flash: [], tags: [], msg: '', msgT: 0,
     squealT: 0, quit: false, down: [0, 0, 0, 0], hold: [null, null, null, null], ptr: {}, mel: null, crank: { id: null, px: [] }, ang: -Math.PI / 4, angT: -Math.PI / 4,
-    nextTurn: 1, idle: 0, viewK: VIEL.viewK || '', voice: SFX.hurdy() });
+    nextTurn: 1, idle: 0, viewK: VIEL.viewK || '', voice: SFX.hurdy(),
+    song: (VIEL.song || 0) + 1, crowd: [], slots: vlSlots(V), cap: vlCap(), started: 0, missRun: 0, heckled: 0, lineT: rnd(5, 8), lookT: 2, reward: null });
+  for (const q of VLC.leave) if (!q.a.dead) vlLetGo(q.a); VLC.leave = []; VLC.coins = [];      // last song's listeners are free to stay for this one
   placeAt(V.px, V.pz, V.h); CAM.yaw = V.h + .5; CAM.x = P.x + Math.sin(CAM.yaw) * CAM.dist; CAM.z = P.z + Math.cos(CAM.yaw) * CAM.dist;     // facing the street, the boy at his shoulder; the camera stands where the audience will
   RT.freeze = true; IN.flush(); vielleUI(true);
 }
 function vielleEnd(why) {
   if (!VIEL.on) return; VIEL.on = false; RT.freeze = false; if (VIEL.voice) VIEL.voice.stop(); VIEL.voice = null;
   vielleUI(false); vlView(null); VIEL.V.next = RT.time + 4;     // the boy takes it back, and starts again after a moment
-  const n = VIEL.notes.length, got = VIEL.hits;
+  const n = VIEL.notes.length, got = VIEL.hits, crowd = vlCrowdEnd(why);
   if (why === 'beat') toast('The boy takes his hurdy-gurdy back: something is happening in the street.', '');
   else if (why === 'quit' || VIEL.t0 === null) toast('You hand the hurdy-gurdy back.', '');
-  else toast((got === n ? 'Every note sounded.' : got + ' of ' + n + ' notes sounded.') + ' Best streak ' + VIEL.best + '.', got > n * .7 ? 'good' : '');
+  else toast((got === n ? 'Every note sounded.' : got + ' of ' + n + ' notes sounded.') + ' ' + crowd, got > n * .7 ? 'good' : '');
+  if (VIEL.reward) { VIEL.reward(); VIEL.reward = null; }
   G.st.vielle = (G.st.vielle || 0) + 1;
+  // twelve in a row on the first tune: the boy will lend it for his other one
+  if (VIEL.tune.id === 'ah' && VIEL.best >= 12 && !G.flags.malb) {
+    G.flags.malb = 1; const b = VIEL.V.fix && VIEL.V.fix.a; if (b && !b.dead) setTimeout(() => say(b, 'Not bad! Do you know Malbrough?', 3.4), 2200);
+    toast('New tune: “' + VL_TUNES[1].title + '”. Ask a hurdy-gurdy boy again to play it.', 'good');
+  }
 }
 // two clocks: VIEL.t runs while you play (the crank is timed by it); the song's own clock starts once the wheel turns steadily
 // (read between frames, so a key lands where it was pressed, not where the frame fell)
@@ -7305,13 +7341,14 @@ function vlPress(lane, t) {
   if (!best || bd > VL_GOOD) { V.flash.push({ lane, t: .15, ok: false }); SFX.pick(); return; }      // a stray press: the key clicks, nothing more
   const band = vlBand();
   if (band === 'ok') {
-    best.hit = bd <= VL_PERFECT ? 2 : 1; V.hits++; if (best.hit === 2) V.perfect++; V.streak++; V.best = Math.max(V.best, V.streak);
+    best.hit = bd <= VL_PERFECT ? 2 : 1; V.hits++; if (best.hit === 2) V.perfect++; V.streak++; V.best = Math.max(V.best, V.streak); V.missRun = 0;
+    if (V.streak % 6 === 0 && V.started) vlRecruit(1);      // six in a row: someone else stops to listen
     V.mel = { n: best, until: best.long ? best.t + best.dur : st + Math.max(.15, best.dur * .9) }; if (V.voice) V.voice.play(best.hz, .065);
     if (best.long) V.hold[lane] = best;
     V.flash.push({ lane, t: .2, ok: true }); V.tags.push({ lane, txt: VL_NAME[best.deg], t: .8 });
     V.msg = best.long ? 'Hold it down…' : best.hit === 2 ? 'Perfect' : 'Good'; V.msgT = best.long ? best.dur : .5;
   } else {
-    best.hit = -1; V.streak = 0; V.miss++; V.flash.push({ lane, t: .2, ok: false });
+    best.hit = -1; V.streak = 0; V.miss++; V.flash.push({ lane, t: .2, ok: false }); vlMissed();
     if (band === 'fast') { SFX.squeal(); V.msg = 'Too fast: the wheel squeals'; } else { SFX.note(best.hz, .12, { v: .008, lp: 500 }); V.msg = 'Turn the crank!'; }
     V.msgT = .9;
   }
@@ -7340,10 +7377,130 @@ function vielleTick(dt) {
   // the melody string sounds while its note lasts, and only while the wheel turns at the right speed
   const on = V.mel && st < V.mel.until; if (V.voice) V.voice.level(on && band === 'ok' ? .065 : 0); if (V.mel && !on) V.mel = null;
   // notes that went by unplayed
-  for (const n of V.notes) if (!n.hit && st > n.t + VL_GOOD) { n.hit = -2; V.streak = 0; V.miss++; }
+  for (const n of V.notes) if (!n.hit && st > n.t + VL_GOOD) { n.hit = -2; V.streak = 0; V.miss++; vlMissed(); }
+  vlCrowdTick(dt);
   for (const f of V.flash) f.t -= dt; V.flash = V.flash.filter(f => f.t > 0); for (const g of V.tags) g.t -= dt; V.tags = V.tags.filter(g => g.t > 0); V.msgT -= dt;
   V.ang += (V.angT - V.ang) * Math.min(1, dt * 14); V.idle = band === 'stop' ? V.idle + dt : 0;
   if (V.t0 !== null && st > V.end + 1) vielleEnd('done');
+}
+
+/* ---- the crowd: people stop to listen ----
+   At the first note two listeners come up the street from out of sight; every six notes in a row brings one more, up to a cap
+   that grows with your Aura and with the dinner and evening crowds. Passers-by within 20 m stop and turn to watch, and the
+   next listener is one of them if any are left. Listeners count once they stand within 6 m. Three misses in a row and one
+   walks off. At the end, Aura for everyone who stayed, and a sou if four or more did (the boy takes his half). */
+// where listeners stand about the player: angle from the way he faces, metres, and whether the spot is a child's (children in
+// front, grown-ups behind). Nobody on the line to the camera, which stands half a radian round.
+const VL_SLOTS = [[-.3, 2.6, 1], [-1.15, 3.5, 0], [1.3, 2.7, 1], [1.75, 3.6, 0], [-.05, 3.9, 0], [-.75, 2.5, 1], [-1.7, 3.7, 0], [1.05, 3.8, 0]];
+const VLC = { leave: [], coins: [], look: [] };      // after a song: listeners drifting off, coins at your feet, passers-by who stopped
+const VL_NUM = ['Nobody', 'One person', 'Two people', 'Three people', 'Four people', 'Five people', 'Six people', 'Seven people', 'Eight people'];
+function vlBusy() { const h = hour(); return (h >= 12 && h < 14) || (h >= 17 && h < 19); }      // dinner, and the walk home
+function vlCap() { let c = Math.min(8, 3 + Math.floor(crowdCap() / 5) + (vlBusy() ? 2 : 0)); if (R.gfx === 'low') c = Math.min(4, Math.ceil(c / 2)); return c; }
+function vlDay() { if (!G.vl || G.vl.d !== G.day) G.vl = { d: G.day, songs: {}, paid: 0 }; return G.vl; }
+function vlSlots(V) {
+  const out = [];
+  for (const [da, r, kid] of VL_SLOTS) {
+    let x = V.px + Math.sin(V.h + da) * r, z = V.pz + Math.cos(V.h + da) * r;
+    if (!NAV.free(x, z)) { const q = NAV.nearestFree(x, z); if (!q || hyp(q[0] - x, q[1] - z) > 1.2) continue; x = q[0]; z = q[1]; }
+    if (hyp(x - V.x, z - V.z) < 1 || hyp(x - V.px, z - V.pz) < 1.8 || out.some(o => hyp(o.x - x, o.z - z) < .8)) continue;
+    out.push({ x, z, kid, a: null });
+  }
+  return out;
+}
+const vlKid = a => a.o && a.o.type === 'child';
+function vlPasser(a) { return a.kind === 'civ' && a.amb && !a.dead && !a.follow && !a.scripted && !a.fixed && !a.militia && !a.vl && a.down <= 0 && (a.state === 'idle' || a.state === 'wander'); }
+function vlHere(a) { return !a.dead && a.vl && hyp(a.x - P.x, a.z - P.z) < 6; }
+function vlListening() { return VIEL.crowd ? VIEL.crowd.filter(vlHere).length : 0; }
+// one more listener: a passer-by who has stopped to watch if there is one, or someone coming up the street from out of sight
+function vlRecruit(n, far) {
+  const V = VIEL, C = V.V;
+  for (let i = 0; i < n; i++) {
+    if (V.crowd.length >= V.cap) return;
+    let a = null, bd = 400;
+    if (!far) for (const b of AG) if ((b.vlw || vlPasser(b)) && !b.vl && !b.dead && b.down <= 0 && !b.scripted && !b.follow) { const d = d2(b.x, b.z, P.x, P.z); if (d < bd) { bd = d; a = b; } }
+    const free = V.slots.filter(s => !s.a); if (!free.length) return;
+    let slot;
+    if (a) slot = free.find(s => s.kid === (vlKid(a) ? 1 : 0)) || free[0];
+    else {
+      slot = free[0]; let q = null, back = null;
+      for (let k = 0; k < 14 && !q; k++) {
+        const c = far ? NAV.randomNear(C.px, C.pz, 25, 30) : NAV.randomNear(C.px, C.pz, 15, 22); if (!c || !NAV.free(c[0], c[1])) continue; back = back || c;     // the first two from further off
+        const sc = project(c[0], 1, c[1]); if (!sc || sc[0] < -30 || sc[0] > R.w + 30 || sc[1] < -30 || sc[1] > R.h + 30) q = c;
+      }
+      q = q || back; if (!q) return;
+      a = mkCiv(slot.kid ? 'child' : pick(['woman', 'artisan', 'woman', 'artisan', 'bourgeois']), q[0], q[1]);
+    }
+    a.vlw = 0; slot.a = a; V.crowd.push(a);
+    Object.assign(a, { vl: slot, scripted: true, keep: true, state: 'gather', gx: slot.x, gz: slot.z, fx: C.px, fz: C.pz, gspd: vlKid(a) ? 3.6 : 3.2, path: null, want: null, chat: null });
+  }
+}
+// passers-by within 20 m stop and turn to watch (each once a song)
+function vlLookers() {
+  for (const a of AG) if (vlPasser(a) && !a.vlw && !a.vlSeen && d2(a.x, a.z, P.x, P.z) < 400) {
+    a.vlw = 1; a.vlSeen = VIEL.song; a.state = 'idle'; a.t = 90; a.path = null; a.want = null; a.chat = null; a.fx = P.x; a.fz = P.z; a.amp = 0; VLC.look.push(a);
+  }
+}
+// a listener leaves: back to the street
+function vlLetGo(a) {
+  if (a.vl && a.vl.a === a) a.vl.a = null;
+  a.vl = null; a.sway = false; a.clap = false; a.keep = false; a.scripted = false; a.amb = true; a.gx = undefined; a.fx = undefined; a.path = null; a.want = null;
+  if (!a.dead && a.down <= 0) { a.state = 'idle'; a.t = rnd(.2, 1); }
+}
+// three misses in a row: someone has heard enough (the first to go says so)
+function vlMissed() {
+  const V = VIEL; V.missRun++; if (V.missRun < 3) return; V.missRun = 0;
+  const here = V.crowd.filter(a => !a.dead); if (!here.length) return;
+  const big = here.filter(a => !vlKid(a)), a = (big.length ? big : here).pop();
+  if (!V.heckled) { V.heckled = 1; say(a, 'My grandmother cranks better!', 3.2); }
+  V.crowd.splice(V.crowd.indexOf(a), 1); vlLetGo(a);
+}
+function vlCrowdTick(dt) {
+  const V = VIEL, st = vlSong(V.t);
+  V.crowd = V.crowd.filter(a => { if (a.dead) { if (a.vl) a.vl.a = null; return false; } return true; });
+  if (!V.started && V.t0 !== null && V.notes.length && st >= V.notes[0].t - .05) {      // the first note: the street notices
+    V.started = 1; vlLookers(); vlRecruit(2, true);      // the first two come up the street from out of sight
+    for (const a of VLC.look) if (a.vlw && !a.vl && !a.dead && hyp(a.x - P.x, a.z - P.z) < 6) vlRecruit(1);     // anyone already close enough joins them
+    V.lookT = 2;
+  }
+  if (V.started && (V.lookT -= dt) <= 0) { V.lookT = 2; vlLookers(); }
+  // in the groove: two grown-ups sway, the children clap
+  const groove = V.streak >= 10; let sw = 0;
+  for (const a of V.crowd) { const here = vlHere(a) && a.state === 'gather' && hyp(a.gx - a.x, a.gz - a.z) < 1.7; a.clap = groove && here && vlKid(a); a.sway = groove && here && !vlKid(a) && sw++ < 2; }
+  // now and then someone says something (only when it is going well)
+  if ((V.lineT -= dt) <= 0) { V.lineT = rnd(7, 11); const here = V.crowd.filter(vlHere); if (V.streak >= 3 && here.length) say(pick(here), pick(V.tune.lines), 3); }
+}
+// the song is over: Aura for everyone who stayed to the end, a sou if four or more did, and the crowd drifts away
+function vlCrowdEnd(why) {
+  const V = VIEL, crowd = V.crowd || [], n = crowd.filter(vlHere).length, done = why === 'done' && V.t0 !== null; let line = '';
+  if (done) {
+    const day = vlDay(), rep = day.songs[V.V.key] || 0; day.songs[V.V.key] = rep + 1;
+    line = n ? VL_NUM[n] + ' stayed to the end.' : 'Nobody stopped to listen.';
+    V.reward = () => {
+      if (n) addAura(rep ? Math.ceil(Math.min(6, n) / 2) : Math.min(6, n), 'A crowd for the hurdy-gurdy');     // a second song at the same corner the same day earns half
+      if (n >= 4 && day.paid < 2) {
+        day.paid++; addSous(1, 'honest', 'thrown for the hurdy-gurdy');
+        const y = groundY(P.x, P.z); VLC.coins = [0, 1].map(i => ({ x: P.x + Math.sin(P.h + .5 + i * 1.6) * .5, z: P.z + Math.cos(P.h + .5 + i * 1.6) * .5, y, t0: RT.time + i * .25, boy: i === 1 }));
+        setTimeout(() => SFX.coin(), 250);
+        const b = V.V.fix && V.V.fix.a; if (b && !b.dead) setTimeout(() => say(b, pick(['Half for me, as agreed.', 'One for me. One for you.']), 3), 1300);
+      }
+    };
+    const fan = crowd.filter(vlHere); if (n) setTimeout(() => { const a = pick(fan); if (a && !a.dead) say(a, 'Again!', 2.6); }, 900);
+  }
+  // the listeners drift off over ten seconds or so (at once if the song was cut short); the children clap first
+  for (const a of crowd) if (!a.dead) { a.sway = false; a.clap = done && vlKid(a) && vlHere(a); VLC.leave.push({ a, at: RT.time + (done ? rnd(1.5, 10) : rnd(0, 2)), clap: RT.time + 2.5 }); }
+  for (const a of VLC.look) if (!a.dead && a.vlw && a.state === 'idle') { a.t = rnd(.5, done ? 6 : 2); }
+  V.crowd = []; return line;
+}
+// every frame, song or not: listeners leaving, watchers moving on, coins at your feet
+function vlAfter(dt) {
+  if (VLC.leave.length) VLC.leave = VLC.leave.filter(q => {
+    const a = q.a; if (a.dead) return false;
+    if (a.clap && RT.time > q.clap) a.clap = false;
+    if (RT.time < q.at && dPl(a.x, a.z) < 60) return true;
+    vlLetGo(a); return false;
+  });
+  if (VLC.look.length) VLC.look = VLC.look.filter(a => { if (a.dead) return false; if (a.state !== 'idle' || a.vl || (!VIEL.on && a.t < .3)) { if (!a.vl) a.fx = undefined; a.vlw = 0; return false; } return true; });
+  if (VLC.coins.length) VLC.coins = VLC.coins.filter(c => RT.time - c.t0 < (c.boy ? 2.2 : 5) && dPl(c.x, c.z) < 30);
 }
 
 /* ---- the overlay: the instrument along the bottom, crank on the left, keybox on the right, the notes falling onto the keys ---- */
@@ -7546,6 +7703,10 @@ function drawVielleUI() {
   // the tune's name, top centre
   g.font = 'italic 17px ' + VL_SERIF; const tw = g.measureText(V.tune.title).width + 26, ty = L.S.t + 14;
   vlRR(g, L.W / 2 - tw / 2, ty, tw, 29, 5); g.fillStyle = 'rgba(239,230,210,.9)'; g.fill(); g.fillStyle = '#2b241c'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(V.tune.title, L.W / 2, ty + 15);
+  if (V.started) {      // and under it, how many have stopped to listen
+    const nl = vlListening(), s = nl + ' listening'; g.font = '600 14px ' + VL_SANS; const w = g.measureText(s).width + 24;
+    vlRR(g, L.W / 2 - w / 2, ty + 35, w, 24, 12); g.fillStyle = 'rgba(25,18,10,.62)'; g.fill(); g.fillStyle = '#f3e9d2'; g.fillText(s, L.W / 2, ty + 47.5);
+  }
 }
 /* ---- drawn each frame: the boy's instrument (or yours), the marmot in its box ---- */
 function drawVielle() {
@@ -7565,6 +7726,12 @@ function drawVielle() {
   }
   if (VIEL.on) { const c = Math.cos(P.h), s = Math.sin(P.h), k = Math.sin(VIEL.turns * TAU) * .05;
     B.part(P.x, 0, P.z, c, s, 0, 0, 1.0, .3, 0, 0, .42, .22, .2, K(0x7a4a2a)); B.part(P.x, 0, P.z, c, s, 0, .26 + k, 1.05 + k, .3, 0, 0, .08, .08, .08, K(0x3a2a1a)); }
+  // coins thrown at your feet: they drop, glint, and lie there a moment (the boy is quick about his)
+  for (const q of VLC.coins) {
+    const age = RT.time - q.t0; if (age < 0) continue; const f = Math.min(1, age / .22), gl = age - .22;
+    B.part(q.x, q.y + .012 + (1 - f) * (1 - f) * .9, q.z, 1, 0, 0, 0, 0, 0, 0, 0, .1, .018, .1, K(0xe0b848), 1.3);
+    if (gl > 0 && gl < .3) { const w = .06 + .3 * (1 - gl / .3); B.part(q.x, q.y + .03, q.z, 1, 0, 0, 0, 0, 0, 0, 0, w, .008, w, K(0xfff2b8), 2); }
+  }
   drawVielleUI();
 }
 /* ============================ 10 · MISSIONS ============================ */
