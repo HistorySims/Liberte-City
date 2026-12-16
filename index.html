@@ -585,6 +585,25 @@ const SFX = (() => {
       os.connect(fl); fl.connect(g); g.connect(out); os.start(t); lf.start(t); os.stop(t + d + .05); lf.stop(t + d + .05);
     },
     squeal() { noise(.22, { f: 2600, to: 3600, type: 'bandpass', q: 5, v: .07 }); tone(1900, .2, { to: 2600, type: 'square', v: .015 }); },   // a hurdy-gurdy wheel cranked too fast
+    buzz() { noise(.05, { f: 760, type: 'bandpass', q: 4, v: .035 }); tone(146.83, .05, { type: 'square', v: .007 }); },   // the buzzing bridge, once a turn
+    // the hurdy-gurdy in your hands: two drone strings and the melody string, sounding for as long as the wheel turns
+    // (and, for the melody, as long as a key is held). drone(v, lp) and level(v) are called every frame; play(f) starts a note.
+    hurdy() {
+      if (!ctx) return null;
+      const saw = (f, det) => { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = det || 0; return o; };
+      const dl = ctx.createBiquadFilter(), dg = ctx.createGain(); dl.type = 'lowpass'; dl.frequency.value = 700; dl.Q.value = .8; dg.gain.value = 0; dl.connect(dg); dg.connect(out);
+      const d1 = saw(146.83, -3), d2 = saw(220, 4), g1 = ctx.createGain(), g2 = ctx.createGain(); g1.gain.value = .42; g2.gain.value = .3; d1.connect(g1); d2.connect(g2); g1.connect(dl); g2.connect(dl);
+      const m = saw(293.66), lf = ctx.createOscillator(), lg = ctx.createGain(), ml = ctx.createBiquadFilter(), mg = ctx.createGain();
+      lf.frequency.value = 5.5; lg.gain.value = 1.8; lf.connect(lg); lg.connect(m.frequency); ml.type = 'lowpass'; ml.frequency.value = 1800; ml.Q.value = 2; mg.gain.value = 0; m.connect(ml); ml.connect(mg); mg.connect(out);
+      const all = [d1, d2, m, lf]; all.forEach(o => o.start()); let lv = 0, dv = -1, dlp = 0;
+      return {
+        drone(v, lp) { const t = ctx.currentTime; if (Math.abs(v - dv) > .001) { dg.gain.setTargetAtTime(v, t, .05); dv = v; } if (lp !== dlp) { dl.frequency.setTargetAtTime(lp, t, .08); dlp = lp; } },
+        play(f, v) { const t = ctx.currentTime; m.frequency.cancelScheduledValues(t); m.frequency.setValueAtTime(f, t); lg.gain.setValueAtTime(f * .006, t);
+          mg.gain.cancelScheduledValues(t); mg.gain.setValueAtTime(.0001, t); mg.gain.linearRampToValueAtTime(v, t + .02); lv = v; },
+        level(v) { if (Math.abs(v - lv) < .001) return; const t = ctx.currentTime; mg.gain.cancelScheduledValues(t); mg.gain.setTargetAtTime(v, t, v > lv ? .012 : .03); lv = v; },
+        stop() { const t = ctx.currentTime; dg.gain.cancelScheduledValues(t); mg.gain.cancelScheduledValues(t); dg.gain.setTargetAtTime(0, t, .06); mg.gain.setTargetAtTime(0, t, .03); all.forEach(o => o.stop(t + .5)); }
+      };
+    },
     squelch() { noise(.2, { f: 520, to: 200, type: 'bandpass', q: 1.1, v: .09 }); tone(110, .14, { to: 60, v: .035 }); noise(.06, { f: 2200, type: 'bandpass', q: 2, v: .03, at: .09 }); },
     plop() { tone(330, .08, { to: 150, v: .06 }); noise(.07, { f: 1400, type: 'bandpass', q: 1.5, v: .05 }); },
     laugh() { for (let i = 0; i < 5; i++) tone(rnd(230, 300), .09, { to: rnd(180, 220), type: 'sawtooth', v: .03, at: i * .13 }); },
@@ -3602,11 +3621,11 @@ function updateCamera(dt) {
   CAM.manual -= dt;
   if (CAM.manual <= 0 && P.speed > .5) { const df = angDiff(CAM.yaw, P.h + Math.PI); CAM.yaw += Math.sin(df) * Math.min(1, P.speed / 6) * 2.1 * dt; }
   // in a narrow lane the camera drops in close and low and widens, so the houses lean in overhead
-  const cl = P.boat ? 9 : NAV.clear[NAV.idx(P.x, P.z)], laneT = VIEL.on ? .7 : cl <= 1 ? 1 : cl === 2 ? .45 : 0;   // (the river is not a narrow lane)
+  const cl = P.boat ? 9 : NAV.clear[NAV.idx(P.x, P.z)], laneT = VIEL.on ? .3 : cl <= 1 ? 1 : cl === 2 ? .45 : 0;   // (the river is not a narrow lane)
   CAM.lane += (laneT - CAM.lane) * Math.min(1, dt * 1.6); const LN = CAM.lane, dist = CAM.dist * (1 - .4 * LN) * (P.drive ? 1.35 : 1);
   // fishing: high over the shoulder on the rod side, aimed at the float (over the quay parapet, clear of his head on a phone)
   CAM.fk = (CAM.fk || 0) + ((FISH.on ? 1 : 0) - (CAM.fk || 0)) * Math.min(1, dt * 2.5); const FK = CAM.fk > .002 ? CAM.fk : 0;
-  const fov = lerp(56 + 8 * LN, 46, FK); if (Math.abs(R.cam.fov - fov) > .05) { R.cam.fov = fov; R.cam.updateProjectionMatrix(); R.pU.uScale.value = R.h * R.pr / (2 * Math.tan(fov * Math.PI / 360)); }
+  const fov = VIEL.on ? (R.w < R.h ? 70 : 54) : lerp(56 + 8 * LN, 46, FK);     // busking: wide enough for the crowd if (Math.abs(R.cam.fov - fov) > .05) { R.cam.fov = fov; R.cam.updateProjectionMatrix(); R.pU.uScale.value = R.h * R.pr / (2 * Math.tan(fov * Math.PI / 360)); }
   // pull the camera in when a building stands between it and Jean-Baptiste
   const sx = Math.sin(CAM.yaw), sz = Math.cos(CAM.yaw); let dmax = dist;
   for (let d = .6; d <= dist; d += .45) if (COL.solidAt(P.x + sx * d, P.z + sz * d, .4, true)) { dmax = Math.max(.3, d - .7); break; }   // cornered: rise overhead
@@ -7147,23 +7166,27 @@ function updSound(dt) {
   // from Sunday the 12th, a roar goes up somewhere across the city now and then, more often each day
   if (G.day >= 2 && h > 8 && h < 22.5 && (SND.roar -= .25) <= 0) { SND.roar = rnd(14, 32) / (1 + (G.day - 2) * .6); SFX.roar((inside ? .3 : 1) * rnd(.5, 1) * (G.day > 2 ? 1 : .7)); }
 }
-
 /* ============================ THE HURDY-GURDY ============================
    Two Savoyard boys on empty corners of the walk west: the rue Saint-Antoine in the Marais, and the rue Saint-Honoré.
    In 1789 the street hurdy-gurdy (la vielle) was very often played by poor boys from Savoy, with a marmot in a box.
-   The player can borrow the instrument: one hand turns the crank to a steady beat, the other plays notes in six lanes.
-   A note sounds only if the crank is turning at the right speed when it is struck: that is the whole skill. */
-const VL_HZ = [293.66, 329.63, 369.99, 392, 440, 493.88];          // the six lanes: D E F# G A B
+   The player can borrow the instrument. It is drawn along the bottom of the screen as one thing: the crank turns the wheel,
+   the wheel sounds the strings, and the strings run into the keybox, where four keys stop them to make the tune.
+   One hand turns the crank to a steady beat; the other plays the notes that fall onto the keys. The tune uses more notes than
+   there are keys: each falling note is set on a key by the shape of the tune (higher goes right, lower goes left), and the
+   key plays whichever note the tune needs. A long note has a tail: hold the key until the tail has gone by, as on the real
+   instrument, where a note sounds only while its key is held down and the wheel turns.
+   A note sounds only if the crank is turning at the right speed: that is the whole skill. */
+const VL_HZ = [293.66, 329.63, 369.99, 392, 440, 493.88];          // the notes the tunes use: D E F# G A B
 const VL_NAME = ['D', 'E', 'F♯', 'G', 'A', 'B'];
-const VL_KEYS = ['KeyH', 'KeyJ', 'KeyK', 'KeyL', 'Semicolon', 'Quote'];
-const VIELLE_AH = [   // [lane, beats]  lanes 0..5 = D E F# G A B
+const VL_LANES = 4, VL_KEYS = ['KeyH', 'KeyJ', 'KeyK', 'KeyL'], VL_KEYLBL = ['H', 'J', 'K', 'L'];
+const VIELLE_AH = [   // [note, beats]  notes 0..5 = D E F# G A B
   [0, 1], [0, 1], [4, 1], [4, 1], [5, 1], [5, 1], [4, 2], [3, 1], [3, 1], [2, 1], [2, 1], [1, 1], [1, 1], [0, 2],
   [4, 1], [4, 1], [3, 1], [3, 1], [2, 1], [2, 1], [1, 2], [4, 1], [4, 1], [3, 1], [3, 1], [2, 1], [2, 1], [1, 2],
   [0, 1], [0, 1], [4, 1], [4, 1], [5, 1], [5, 1], [4, 2], [3, 1], [3, 1], [2, 1], [2, 1], [1, 1], [1, 1], [0, 2]
 ];
 // a tune: its notes, how long a beat lasts, and the crank's target (one turn a beat)
 const VL_TUNES = [{ id: 'ah', title: 'Ah ! vous dirai-je, maman', notes: VIELLE_AH, bpm: 88, turnsPerBeat: 1 }];
-const VL_GOOD = .13, VL_PERFECT = .06, VL_BAND = .3, VL_LEAD = 3.2;     // hit windows (s), crank tolerance, seconds to get the crank going
+const VL_GOOD = .13, VL_PERFECT = .06, VL_BAND = .3, VL_LEAD = 2.4, VL_GRACE = .15;   // hit windows (s), crank tolerance, the first note's fall once the wheel turns, how early a long note may be let go
 const VIELLES = [];
 const VIEL = { on: false };
 
@@ -7191,7 +7214,7 @@ function vielleAsk(V) {
   if (RT.mission) return;
   talk([['A Savoyard boy', pick(['Go on. Half of what they throw is mine.', 'You want a turn? Go on. Half of what they throw is mine.'])],
     ['', 'He lifts the strap over his head. “Turn the handle steady, like this. Too slow and she whispers; too fast and she squeals.”', [
-      { t: 'Play “' + VL_TUNES[0].title + '”', sub: 'Crank with ' + (IN.touchMode ? 'circles of your left thumb' : 'A and D, turn about') + '; play the notes with ' + (IN.touchMode ? 'the six buttons' : 'H J K L ; \''), fn: () => vielleStart(V, VL_TUNES[0]) },
+      { t: 'Play “' + VL_TUNES[0].title + '”', sub: 'Turn the crank with ' + (IN.touchMode ? 'circles of your left thumb' : 'A and D, turn about') + '; play the notes with ' + (IN.touchMode ? 'the four keys' : 'H J K L') + ', and hold the long ones', fn: () => vielleStart(V, VL_TUNES[0]) },
       { t: 'Not now' }]]]);
 }
 
@@ -7207,8 +7230,8 @@ function updVielleBoys(dt) {
       // a phrase at a time: the drone under it, then seven notes, now and then a slip of the finger
       const ph = (V.ni / 7 | 0) % 6, notes = VIELLE_AH.slice(ph * 7, ph * 7 + 7);
       for (const n of notes) {
-        const slip = rnd() < .08, lane = slip ? clamp(n[0] + (rnd() < .5 ? -1 : 1), 0, 5) : n[0], dur = n[1] * beat;
-        if (!(slip && rnd() < .4)) SFX.note(VL_HZ[lane], dur * .92, { at, v });
+        const slip = rnd() < .08, deg = slip ? clamp(n[0] + (rnd() < .5 ? -1 : 1), 0, 5) : n[0], dur = n[1] * beat;
+        if (!(slip && rnd() < .4)) SFX.note(VL_HZ[deg], dur * .92, { at, v });
         at += dur; len += dur;
       }
       for (let t = 0; t < len + .4; t += .5) { SFX.note(146.83, .7, { at: Math.max(0, V.next - RT.time) + t, v: v * .4, lp: 650 }); SFX.note(220, .7, { at: Math.max(0, V.next - RT.time) + t, v: v * .28, lp: 650 }); }
@@ -7219,172 +7242,316 @@ function updVielleBoys(dt) {
 }
 
 /* ---- the minigame ---- */
+// set each note on one of the four keys by the shape of its phrase (a phrase ends on a long note): a step moves one key,
+// a leap two, a repeated note stays on its key. A phrase too wide for four keys shares them out by pitch instead.
+function vlChart(tune) {
+  const beat = 60 / tune.bpm, notes = []; let t = VL_LEAD, ph = [], prev = null;
+  const semi = n => 12 * Math.log2(VL_HZ[n.deg]), step = (a, b) => { const d = semi(b) - semi(a); return d === 0 ? 0 : Math.sign(d) * (Math.abs(d) >= 5 ? 2 : 1); };
+  const span = r => Math.max(...r) - Math.min(...r), top = VL_LANES - 1;
+  const place = () => {
+    if (!ph.length) return;
+    let rel = [0]; for (let i = 1; i < ph.length; i++) rel.push(rel[i - 1] + step(ph[i - 1], ph[i]));
+    if (span(rel) > top) { rel = [0]; for (let i = 1; i < ph.length; i++) rel.push(rel[i - 1] + Math.sign(step(ph[i - 1], ph[i]))); }     // leaps as steps
+    if (span(rel) > top) { const ds = [...new Set(ph.map(n => n.deg))].sort((a, b) => a - b); rel = ph.map(n => Math.round(ds.indexOf(n.deg) * top / Math.max(1, ds.length - 1))); }
+    const lo = -Math.min(...rel), hi = top - Math.max(...rel), want = prev ? clamp(prev.lane + step(prev, ph[0]), 0, top) - rel[0] : lo;
+    const sh = clamp(want, lo, hi); ph.forEach((n, i) => { n.lane = rel[i] + sh; }); prev = ph[ph.length - 1]; ph = [];
+  };
+  for (const [deg, b] of tune.notes) {
+    const n = { deg, hz: VL_HZ[deg], t, dur: b * beat, beats: b, long: b >= 2, lane: 0, hit: 0 }; notes.push(n); ph.push(n); t += n.dur;
+    if (n.long) place();
+  }
+  place(); return { notes, end: t };
+}
 function vielleStart(V, tune) {
   if (RT.mission || VIEL.on) return;
-  const beat = 60 / tune.bpm; let t = VL_LEAD;
-  const notes = tune.notes.map(n => { const o = { lane: n[0], t, dur: n[1] * beat, hit: 0 }; t += n[1] * beat; return o; });
-  Object.assign(VIEL, { on: true, V, tune, beat, target: tune.turnsPerBeat / beat, notes, end: t + 1.2, t: 0, wall: performance.now(),
-    turns: 0, hist: [[0, 0]], speed: 0, lastKey: null, streak: 0, best: 0, hits: 0, perfect: 0, miss: 0, flash: [], msg: '', msgT: 0, droneNext: 0, squealT: 0, quit: false,
-    crank: { id: null, cx: 0, cy: 0, ang: null } });
+  SFX.init(); const ch = vlChart(tune), beat = 60 / tune.bpm;
+  Object.assign(VIEL, { on: true, V, tune, beat, target: tune.turnsPerBeat / beat, notes: ch.notes, end: ch.end, t: 0, t0: null, okFor: 0, wall: performance.now(),
+    turns: 0, hist: [], speed: 0, lastKey: null, streak: 0, best: 0, hits: 0, perfect: 0, miss: 0, held: 0, cut: 0, flash: [], tags: [], msg: '', msgT: 0,
+    squealT: 0, quit: false, down: [0, 0, 0, 0], hold: [null, null, null, null], ptr: {}, mel: null, crank: { id: null, px: [] }, ang: -Math.PI / 4, angT: -Math.PI / 4,
+    nextTurn: 1, idle: 0, viewK: VIEL.viewK || '', voice: SFX.hurdy() });
   placeAt(V.px, V.pz, V.h); CAM.yaw = V.h + .5; CAM.x = P.x + Math.sin(CAM.yaw) * CAM.dist; CAM.z = P.z + Math.cos(CAM.yaw) * CAM.dist;     // facing the street, the boy at his shoulder; the camera stands where the audience will
-  RT.freeze = true; IN.flush(); vielleUI(true); SFX.init();
-  VIEL.msg = IN.touchMode ? 'Draw circles with your left thumb to turn the crank' : 'Turn the crank: A, D, A, D…'; VIEL.msgT = VL_LEAD;
+  RT.freeze = true; IN.flush(); vielleUI(true);
 }
 function vielleEnd(why) {
-  if (!VIEL.on) return; VIEL.on = false; RT.freeze = false; vielleUI(false); VIEL.V.next = RT.time + 4;     // the boy takes it back, and starts again after a moment
+  if (!VIEL.on) return; VIEL.on = false; RT.freeze = false; if (VIEL.voice) VIEL.voice.stop(); VIEL.voice = null;
+  vielleUI(false); vlView(null); VIEL.V.next = RT.time + 4;     // the boy takes it back, and starts again after a moment
   const n = VIEL.notes.length, got = VIEL.hits;
   if (why === 'beat') toast('The boy takes his hurdy-gurdy back: something is happening in the street.', '');
-  else if (why === 'quit') toast('You hand the hurdy-gurdy back.', '');
-  else toast(got === n ? 'Every note sounded. Best streak ' + VIEL.best + '.' : got + ' of ' + n + ' notes sounded. Best streak ' + VIEL.best + '.', got > n * .7 ? 'good' : '');
+  else if (why === 'quit' || VIEL.t0 === null) toast('You hand the hurdy-gurdy back.', '');
+  else toast((got === n ? 'Every note sounded.' : got + ' of ' + n + ' notes sounded.') + ' Best streak ' + VIEL.best + '.', got > n * .7 ? 'good' : '');
   G.st.vielle = (G.st.vielle || 0) + 1;
 }
-// the song's clock, read between frames so a key press lands where it was pressed, not where the frame fell
-function vlNow() { return VIEL.t + (performance.now() - VIEL.wall) / 1000; }
-function vlTurn(dTurns, t) { VIEL.turns += dTurns; VIEL.hist.push([t, VIEL.turns]); }
-function vlSpeed(t) {          // turns a second, averaged over the last second
-  const H = VIEL.hist; while (H.length > 2 && H[1][0] < t - 1) H.shift();
-  const old = H[0], span = Math.max(.25, t - old[0]); return t - old[0] > 1.6 ? 0 : Math.abs(VIEL.turns - old[1]) / Math.max(1, span);
+// two clocks: VIEL.t runs while you play (the crank is timed by it); the song's own clock starts once the wheel turns steadily
+// (read between frames, so a key lands where it was pressed, not where the frame fell)
+function vlNow() { return VIEL.t + Math.min(.1, (performance.now() - VIEL.wall) / 1000); }
+function vlSong(t) { return VIEL.t0 === null ? -1e9 : t - VIEL.t0; }
+function vlTurn(dTurns, t, dAng) {
+  const H = VIEL.hist, last = H[H.length - 1]; VIEL.turns += dTurns; VIEL.angT += dAng === undefined ? dTurns * TAU : dAng;
+  if (!last || t - last[0] > 1.2) VIEL.hist = [[t, VIEL.turns]]; else H.push([t, VIEL.turns]);      // after a stop, the first stroke only starts the clock
+}
+// turns a second: from the time between strokes over the last second and a half (so an A-D-A-D at the right pace reads steady,
+// not a jumpy count of whole strokes), falling away as soon as a stroke is overdue
+function vlSpeed(t) {
+  const H = VIEL.hist; while (H.length > 2 && H[1][0] < t - 1.5) H.shift(); if (H.length < 2) return 0;
+  const a = H[0], b = H[H.length - 1], s = (b[1] - a[1]) / Math.max(.05, b[0] - a[0]), step = (b[1] - a[1]) / (H.length - 1), gap = t - b[0];
+  return gap > 1.2 ? 0 : step > 0 && gap > step / s ? Math.min(s, step / gap) : s;
 }
 function vlBand() { const r = VIEL.speed / VIEL.target; return r < .15 ? 'stop' : r < 1 - VL_BAND ? 'slow' : r > 1 + VL_BAND ? 'fast' : 'ok'; }
-function vlStrike(lane, t) {
-  if (!VIEL.on) return;
-  let best = null, bd = 1e9;
-  for (const n of VIEL.notes) if (!n.hit && n.lane === lane) { const d = Math.abs(n.t - t); if (d < bd) { bd = d; best = n; } }
-  VIEL.flash.push({ lane, t: .18, ok: false });
-  if (!best || bd > VL_GOOD) return;                                    // a stray press: nothing to play
-  const band = vlBand(), f = VIEL.flash[VIEL.flash.length - 1];
-  best.hit = band === 'ok' ? (bd <= VL_PERFECT ? 2 : 1) : -1;
+// a key goes down: the nearest note on it within reach sounds, if the wheel is turning right
+function vlPress(lane, t) {
+  const V = VIEL; if (!V.on || V.down[lane]) return; V.down[lane] = 1;
+  const st = vlSong(t); let best = null, bd = 1e9;
+  for (const n of V.notes) if (!n.hit && n.lane === lane) { const d = Math.abs(n.t - st); if (d < bd) { bd = d; best = n; } }
+  if (!best || bd > VL_GOOD) { V.flash.push({ lane, t: .15, ok: false }); SFX.pick(); return; }      // a stray press: the key clicks, nothing more
+  const band = vlBand();
   if (band === 'ok') {
-    SFX.note(VL_HZ[lane], best.dur * .95, { v: .065, lp: 1800 }); f.ok = true; VIEL.hits++; if (best.hit === 2) VIEL.perfect++;
-    VIEL.streak++; VIEL.best = Math.max(VIEL.best, VIEL.streak); VIEL.msg = best.hit === 2 ? 'Perfect' : 'Good'; VIEL.msgT = .5;
+    best.hit = bd <= VL_PERFECT ? 2 : 1; V.hits++; if (best.hit === 2) V.perfect++; V.streak++; V.best = Math.max(V.best, V.streak);
+    V.mel = { n: best, until: best.long ? best.t + best.dur : st + Math.max(.15, best.dur * .9) }; if (V.voice) V.voice.play(best.hz, .065);
+    if (best.long) V.hold[lane] = best;
+    V.flash.push({ lane, t: .2, ok: true }); V.tags.push({ lane, txt: VL_NAME[best.deg], t: .8 });
+    V.msg = best.long ? 'Hold it down…' : best.hit === 2 ? 'Perfect' : 'Good'; V.msgT = best.long ? best.dur : .5;
   } else {
-    VIEL.streak = 0; VIEL.miss++;
-    if (band === 'fast') { SFX.squeal(); VIEL.msg = 'Too fast: the wheel squeals'; } else { SFX.note(VL_HZ[lane], .12, { v: .008, lp: 500 }); VIEL.msg = 'Turn the crank!'; }
-    VIEL.msgT = .9;
+    best.hit = -1; V.streak = 0; V.miss++; V.flash.push({ lane, t: .2, ok: false });
+    if (band === 'fast') { SFX.squeal(); V.msg = 'Too fast: the wheel squeals'; } else { SFX.note(best.hz, .12, { v: .008, lp: 500 }); V.msg = 'Turn the crank!'; }
+    V.msgT = .9;
   }
+}
+// a key comes up: a long note let go too soon stops short
+function vlRelease(lane, t) {
+  const V = VIEL; V.down[lane] = 0; const n = V.hold[lane]; if (!V.on || !n) return; V.hold[lane] = null;
+  const st = vlSong(t), end = n.t + n.dur, mine = V.mel && V.mel.n === n;
+  if (st < end - Math.max(VL_GRACE, n.dur * .12)) { n.cut = 1; V.cut++; V.streak = 0; if (mine) V.mel.until = st; V.msg = 'Keep a long note held until its tail has gone'; V.msgT = 1.6; }
+  else { n.held = 1; V.held++; if (mine) V.mel.until = Math.min(V.mel.until, st + .05); V.msg = 'Held!'; V.msgT = .6; }
 }
 function vielleTick(dt) {
   const V = VIEL; V.t += dt; V.wall = performance.now(); IN.flush();
   if (V.quit) { vielleEnd('quit'); return; }
   if (RT.mission) { vielleEnd('beat'); return; }
-  const t = V.t; V.speed = vlSpeed(t); const band = vlBand();
-  // the drone strings: always there while the wheel turns, fading when it is too slow, squealing when too fast
-  if (t >= V.droneNext - .15) {
-    const r = V.speed / V.target, dv = band === 'stop' ? 0 : band === 'slow' ? .05 * clamp((r - .15) / .55, .1, 1) : .05;
-    if (dv > 0) { const at = Math.max(0, V.droneNext - t); SFX.note(146.83, .62, { at, v: dv * .42, lp: band === 'slow' ? 420 : 700 }); SFX.note(220, .62, { at, v: dv * .3, lp: band === 'slow' ? 420 : 700 }); }
-    V.droneNext = Math.max(V.droneNext, t) + .45;
-  }
+  const t = V.t; V.speed = vlSpeed(t); const band = vlBand(), r = V.speed / V.target;
+  // the song waits for the wheel: once it has turned steadily for a moment, the notes start to fall
+  if (V.t0 === null) { V.okFor = band === 'ok' ? V.okFor + dt : 0; if (V.okFor > .8) { V.t0 = t; V.msg = IN.touchMode ? 'Here it comes! Tap each key as its note lands. Hold the key down for a long note.' : 'Here it comes! Press H J K L as the notes land. Hold the key down for a long note.'; V.msgT = 4; } }
+  const st = vlSong(t);
+  // the drone strings sound while the wheel turns: fading when it is too slow, squealing when too fast; the buzzing bridge once a turn
+  if (V.voice) V.voice.drone(band === 'stop' ? 0 : band === 'slow' ? .05 * clamp((r - .15) / .55, .1, 1) : .05, band === 'slow' ? 420 : 700);
   if (band === 'fast' && (V.squealT -= dt) <= 0) { SFX.squeal(); V.squealT = .5; }
+  if (V.turns >= V.nextTurn) { V.nextTurn = Math.floor(V.turns) + 1; if (band === 'ok') SFX.buzz(); }
+  // a long note held right to the end of its tail
+  for (let i = 0; i < VL_LANES; i++) { const n = V.hold[i]; if (n && st >= n.t + n.dur) { n.held = 1; V.held++; V.hold[i] = null; } }
+  // the melody string sounds while its note lasts, and only while the wheel turns at the right speed
+  const on = V.mel && st < V.mel.until; if (V.voice) V.voice.level(on && band === 'ok' ? .065 : 0); if (V.mel && !on) V.mel = null;
   // notes that went by unplayed
-  for (const n of V.notes) if (!n.hit && t > n.t + VL_GOOD) { n.hit = -2; V.streak = 0; V.miss++; }
-  for (const f of V.flash) f.t -= dt; V.flash = V.flash.filter(f => f.t > 0); V.msgT -= dt;
-  if (t > V.end) vielleEnd('done');
+  for (const n of V.notes) if (!n.hit && st > n.t + VL_GOOD) { n.hit = -2; V.streak = 0; V.miss++; }
+  for (const f of V.flash) f.t -= dt; V.flash = V.flash.filter(f => f.t > 0); for (const g of V.tags) g.t -= dt; V.tags = V.tags.filter(g => g.t > 0); V.msgT -= dt;
+  V.ang += (V.angT - V.ang) * Math.min(1, dt * 14); V.idle = band === 'stop' ? V.idle + dt : 0;
+  if (V.t0 !== null && st > V.end + 1) vielleEnd('done');
 }
 
-/* ---- the overlay: a crank dial on the left, six lanes on the right ---- */
+/* ---- the overlay: the instrument along the bottom, crank on the left, keybox on the right, the notes falling onto the keys ---- */
 function vielleUI(on) {
   let el = $('vielle');
   if (!el) {
-    el = document.createElement('div'); el.id = 'vielle'; el.innerHTML = '<canvas id="vlCv"></canvas><button id="vlX" type="button" aria-label="Stop playing">✕</button>'; document.body.appendChild(el);
+    el = document.createElement('div'); el.id = 'vielle'; el.innerHTML = '<canvas id="vlCv"></canvas><button id="vlX" type="button" aria-label="Stop playing">Stop</button>'; document.body.appendChild(el);
     const st = document.createElement('style');
-    st.textContent = '#vielle{position:fixed;inset:0;z-index:8;touch-action:none;user-select:none;-webkit-user-select:none}#vielle.hide{display:none}#vlCv{width:100%;height:100%;display:block}' +
-      '#vlX{position:absolute;bottom:calc(16px + env(safe-area-inset-bottom,0px));left:calc(16px + env(safe-area-inset-left,0px));width:44px;height:44px;border-radius:50%;border:2px solid #e8dcc0;background:rgba(30,20,12,.7);color:#e8dcc0;font:700 18px sans-serif;cursor:pointer}' +
-      'body.vielling #touch,body.vielling #hPrompt,body.vielling #hObj,body.vielling #miniWrap,body.vielling #hDistrict{display:none!important}';
+    st.textContent = '#vielle{position:fixed;inset:0;z-index:8;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}#vielle.hide{display:none}#vlCv{width:100%;height:100%;display:block}' +
+      '#vlX{position:absolute;left:14px;top:14px;height:34px;padding:0 15px;border-radius:17px;border:1px solid #8a5a32;background:rgba(43,30,20,.85);color:#efe6d2;font:600 14px system-ui,-apple-system,sans-serif;cursor:pointer}' +
+      'body.vielling #touch,body.vielling #hPrompt,body.vielling #hObj,body.vielling #miniWrap,body.vielling #hDistrict,body.vielling #hTL,body.vielling #hAura,body.vielling #hBars,body.vielling #bMap,body.vielling #bMute,body.vielling #hBanner{display:none!important}';
     document.head.appendChild(st);
     $('vlX').addEventListener('click', e => { e.stopPropagation(); VIEL.quit = true; });
     const cv = $('vlCv');
     cv.addEventListener('pointerdown', e => {
-      if (!VIEL.on) return; e.preventDefault(); const L = vlLayout(), x = e.clientX, y = e.clientY, t = vlNow();
-      const b = L.buttons && L.buttons.findIndex(r => x >= r[0] && x <= r[0] + r[2] && y >= r[1] && y <= r[1] + r[3]);
-      if (b !== undefined && b >= 0) { vlStrike(b, t); return; }
-      if (VIEL.crank.id === null && (IN.touchMode ? x < innerWidth * .5 : true)) { VIEL.crank = { id: e.pointerId, cx: x, cy: y, ang: null, px: [] }; try { cv.setPointerCapture(e.pointerId); } catch (_) { } }
+      if (!VIEL.on || RT.mode !== 'play') return; e.preventDefault(); const L = vlLayout(), x = e.clientX, y = e.clientY, t = vlNow();
+      const lane = vlLaneAt(L, x, y);
+      if (lane >= 0) { VIEL.ptr[e.pointerId] = lane; vlPress(lane, t); try { cv.setPointerCapture(e.pointerId); } catch (_) { } return; }
+      const [cx, cy, r] = L.crank, near = hyp(x - cx, y - cy) < r * 1.9;
+      if (VIEL.crank.id === null && (near || !L.touch || x < L.W * .5)) {
+        // a thumb on the wheel turns it exactly; a circle drawn anywhere else on the left counts too
+        VIEL.crank = { id: e.pointerId, fixed: near, cx, cy, ang: null, px: [] }; try { cv.setPointerCapture(e.pointerId); } catch (_) { }
+        vlCrankPt(VIEL.crank, x, y);
+      }
     });
     cv.addEventListener('pointermove', e => {
       const C = VIEL.crank; if (!VIEL.on || e.pointerId !== C.id) return;
       // every sample the browser gathered since the last frame, so a busy phone still sees the whole circle
       for (const p of (e.getCoalescedEvents && e.getCoalescedEvents().length ? e.getCoalescedEvents() : [e])) vlCrankPt(C, p.clientX, p.clientY);
     });
-    const up = e => { if (e.pointerId === VIEL.crank.id) VIEL.crank = { id: null, ang: null, px: [] }; };
+    const up = e => {
+      const lane = VIEL.ptr && VIEL.ptr[e.pointerId]; if (lane !== undefined) { delete VIEL.ptr[e.pointerId]; vlRelease(lane, vlNow()); }
+      if (e.pointerId === VIEL.crank.id) VIEL.crank = { id: null, px: [] };
+    };
     cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
   }
   el.classList.toggle('hide', !on); document.body.classList.toggle('vielling', !!on);
-  if (on) { const cv = $('vlCv'), k = Math.min(2, devicePixelRatio || 1); cv.width = innerWidth * k; cv.height = innerHeight * k; VIEL.k = k; }
+  if (on) { VIEL.k = Math.min(2, devicePixelRatio || 1); VIEL.stopK = ''; }
 }
 addEventListener('keydown', e => {
-  if (!VIEL.on || e.repeat) return;
-  const t = vlNow();
-  if (e.code === 'KeyA' || e.code === 'KeyD') { if (VIEL.lastKey && VIEL.lastKey !== e.code) vlTurn(.5, t); VIEL.lastKey = e.code; return; }
-  const lane = VL_KEYS.indexOf(e.code); if (lane >= 0) { e.preventDefault(); vlStrike(lane, t); return; }
-  if (e.code === 'Escape' || e.code === 'KeyW' || e.code === 'KeyS' || e.code === 'ArrowUp' || e.code === 'ArrowDown') { VIEL.quit = true; IN.hit.pause = false; }
+  if (!VIEL.on || RT.mode !== 'play') return;
+  if (e.code === 'Escape' || e.code === 'KeyW' || e.code === 'KeyS' || e.code === 'ArrowUp' || e.code === 'ArrowDown') { VIEL.quit = true; IN.hit.pause = false; return; }
+  if (e.repeat) return; const t = vlNow();
+  if (e.code === 'KeyA' || e.code === 'KeyD') { if (VIEL.lastKey && VIEL.lastKey !== e.code) vlTurn(.5, t, Math.PI); VIEL.lastKey = e.code; return; }
+  const lane = VL_KEYS.indexOf(e.code); if (lane >= 0) { e.preventDefault(); vlPress(lane, t); }
 });
-// a point of the thumb's circle: the centre follows the recent path, so any comfortable circle works
+addEventListener('keyup', e => { if (!VIEL.on) return; const lane = VL_KEYS.indexOf(e.code); if (lane >= 0) vlRelease(lane, vlNow()); });
+addEventListener('visibilitychange', () => { if (document.hidden && VIEL.on) vielleEnd('quit'); });     // no drone left humming in a hidden tab
+// a point of the thumb's path: on the wheel it turns about the wheel's own hub (the handle follows the thumb);
+// elsewhere the centre follows the recent path, so any comfortable circle works
 function vlCrankPt(C, x, y) {
-  C.px.push([x, y]); if (C.px.length > 24) C.px.shift();
-  let sx = 0, sy = 0; for (const p of C.px) { sx += p[0]; sy += p[1]; } C.cx = sx / C.px.length; C.cy = sy / C.px.length;
-  const dx = x - C.cx, dy = y - C.cy; if (hyp(dx, dy) < 10) return;
-  const a = Math.atan2(dy, dx); if (C.ang !== null) { let d = a - C.ang; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; if (Math.abs(d) < 2.6) vlTurn(Math.abs(d) / TAU, vlNow()); } C.ang = a;
+  if (!C.fixed) { C.px.push([x, y]); if (C.px.length > 24) C.px.shift(); let sx = 0, sy = 0; for (const p of C.px) { sx += p[0]; sy += p[1]; } C.cx = sx / C.px.length; C.cy = sy / C.px.length; }
+  const dx = x - C.cx, dy = y - C.cy; if (hyp(dx, dy) < (C.fixed ? 6 : 10)) return;
+  const a = Math.atan2(dy, dx);
+  if (C.ang === null) { if (C.fixed) { VIEL.angT += angDiff(VIEL.angT, a); VIEL.ang = VIEL.angT; } }
+  else { let d = a - C.ang; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; if (Math.abs(d) < 2.6) vlTurn(Math.abs(d) / TAU, vlNow(), d); }
+  C.ang = a;
 }
-// where everything goes: on a phone the lanes run sideways into six buttons down the right edge; on a computer the notes fall
+let _vlSafe = null, _vlSafeK = '';
+function vlSafe() {          // the notch and the home bar, read once per screen size
+  const k = innerWidth + 'x' + innerHeight; if (_vlSafe && _vlSafeK === k) return _vlSafe;
+  let p = $('vlSafe'); if (!p) { p = document.createElement('div'); p.id = 'vlSafe'; p.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)'; document.body.appendChild(p); }
+  const cs = getComputedStyle(p); _vlSafeK = k; return (_vlSafe = { t: parseFloat(cs.paddingTop) || 0, r: parseFloat(cs.paddingRight) || 0, b: parseFloat(cs.paddingBottom) || 0, l: parseFloat(cs.paddingLeft) || 0 });
+}
+// where everything goes. Upright phone: a wooden panel across the bottom third, the scene above. Sideways phone or computer:
+// the instrument lies along the bottom edge, and the notes fall down the right-hand side over the street.
 function vlLayout() {
-  const W_ = innerWidth, H_ = innerHeight;
-  if (IN.touchMode) {
-    // sideways: the lanes take the right half, clear of the player in the middle; upright: the lower half
-    const wide = W_ > H_, gap = 6, bw = Math.min(70, W_ * (wide ? .09 : .16));
-    const top = wide ? 56 : H_ * .5, bh = Math.min(58, (H_ - top - 18 - gap * 5) / 6), x = W_ - bw - 12;
-    const buttons = []; for (let i = 0; i < 6; i++) buttons.push([x, top + (5 - i) * (bh + gap), bw, bh]);   // high notes at the top
-    return { touch: true, buttons, hitX: x - 8, startX: wide ? W_ * .56 : 14, laneY: i => buttons[i][1] + bh / 2, laneH: bh,
-      dial: wide ? [W_ * .2, H_ * .62, Math.min(64, H_ * .16)] : [W_ * .3, H_ * .32, Math.min(56, W_ * .14)] };
+  const W_ = innerWidth, H_ = innerHeight, S = vlSafe(), touch = !!IN.touchMode, tall = H_ > W_ * 1.1, gap = 6;
+  let kh, kw, kx0, kx1, r, cx, cy, top, stripTop, bodyX1, text;
+  if (tall) {
+    stripTop = Math.round(H_ - S.b - clamp(H_ * .36, 250, 330));
+    kh = clamp(H_ * .072, 50, 64); r = clamp(W_ * .13, 40, 58);
+    cy = H_ - S.b - r - 21; cx = S.l + 18 + r + 9; kx0 = Math.round(W_ * .44); kx1 = W_ - S.r - 10; kw = (kx1 - kx0 - gap * 3) / VL_LANES;
+    top = stripTop + 14; bodyX1 = W_ + 20;
+    text = { x: S.l + 14, y: stripTop + 58, w: kx0 - S.l - 30, bottom: cy - r - 18 };
+  } else {
+    kh = touch ? clamp(H_ * .15, 46, 60) : 54; kw = touch ? clamp(W_ * .07, 48, 66) : 60; r = touch ? clamp(H_ * .12, 36, 50) : 54;
+    kx1 = touch ? W_ - S.r - 16 : Math.min(W_ - 40, W_ / 2 + 440); kx0 = kx1 - kw * VL_LANES - gap * 3;
+    cy = H_ - S.b - r - 9 - (touch ? 6 : 24); cx = touch ? S.l + 22 + r + 9 : Math.max(r + 60, W_ / 2 - 440 + r);
+    top = touch ? S.t + 96 : Math.max(110, H_ * .17); bodyX1 = kx1 + (touch ? 12 : 34); stripTop = cy - r - 9;
+    text = { x: cx - r - 9, w: Math.min(touch ? 230 : 300, kx0 - (cx - r - 9) - 40), bottom: cy - r - 26 };
   }
-  const lw = Math.min(60, W_ * .055), x0 = W_ - lw * 6 - Math.max(40, W_ * .05), top = Math.max(150, H_ * .3), hit = H_ - 110;
-  return { touch: false, laneX: i => x0 + i * lw + lw / 2, lw, top, hitY: hit, dial: [Math.max(130, W_ * .14), H_ - 170, Math.min(80, H_ * .11)] };
+  const keyTop = cy - kh / 2, keys = []; for (let i = 0; i < VL_LANES; i++) keys.push([kx0 + i * (kw + gap), keyTop, kw, kh]);
+  return { W: W_, H: H_, S, touch, tall, keys, kx0, kx1, kw, kh, keyTop, hitY: keyTop - 6, top, axisY: cy, crank: [cx, cy, r], stripTop, bodyX1, text };
+}
+// a key, or the lane above it near the bottom (a thumb a little high still plays the key)
+function vlLaneAt(L, x, y) {
+  for (let i = 0; i < VL_LANES; i++) { const [kx, ky, kw, kh] = L.keys[i]; if (x >= kx - 3 && x <= kx + kw + 3 && y >= L.hitY - (L.hitY - L.top) * .4 && y <= ky + kh + 14) return i; }
+  return -1;
+}
+// the camera's picture slides up (and, on a wide screen, left) so Jean-Baptiste and his crowd sit in the open part of the screen
+function vlView(L) {
+  const cam = R.cam; if (!cam) return;
+  if (!L) { if (VIEL.viewK) { cam.clearViewOffset(); VIEL.viewK = ''; } return; }
+  // (wide: centred between the words over the crank and the falling notes)
+  const dx = L.tall ? 0 : Math.round(L.W / 2 - (L.text.x + L.text.w * .75 + L.kx0 - 8) / 2), dy = Math.round((L.H - L.stripTop) * .5), key = [L.W, L.H, dx, dy].join();
+  if (key !== VIEL.viewK) { cam.setViewOffset(L.W, L.H, dx, dy, L.W, L.H); VIEL.viewK = key; }
+}
+function vlPlaceStop(L) {
+  const x = L.S.l + 14, y = L.tall ? L.stripTop + 12 : L.S.t + 14, k = x + ',' + y; if (k === VIEL.stopK) return;
+  const b = $('vlX'); if (b) { b.style.left = x + 'px'; b.style.top = y + 'px'; } VIEL.stopK = k;
+}
+function vlRR(g, x, y, w, h, r) { r = Math.max(0, Math.min(r, w / 2, h / 2)); g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+function vlWrap(g, s, w) { const out = []; let line = ''; for (const word of s.split(' ')) { const tl = line ? line + ' ' + word : word; if (line && g.measureText(tl).width > w) { out.push(line); line = word; } else line = tl; } if (line) out.push(line); return out; }
+const VL_SERIF = 'Georgia,"Times New Roman",serif', VL_SANS = 'system-ui,-apple-system,"Segoe UI",Roboto,sans-serif';
+// what the text beside the crank says: how the wheel is going, the streak, a word on the last note
+function vlLines(L, band) {
+  const V = VIEL, out = [], sm = (L.tall ? 13 : 14) + 'px ' + VL_SANS, red = '#f29a84', amber = '#f2c060', green = '#a6dc86', ink = '#f3e9d2';
+  if (V.t0 === null) {
+    out.push(['700 18px ' + VL_SERIF, ink, 'Turn the crank']);
+    out.push(['600 ' + sm, band === 'ok' ? green : band === 'fast' ? red : band === 'slow' ? amber : 'rgba(243,233,210,.8)', band === 'ok' ? 'Steady… keep going' : band === 'fast' ? 'Slower: it squeals!' : band === 'slow' ? 'A little faster…' : L.touch ? 'Circle your thumb round the wheel' : 'A, D, A, D…']);
+    return out;
+  }
+  out.push(['700 16px ' + VL_SANS, band === 'ok' ? green : band === 'fast' ? red : amber, band === 'ok' ? 'Steady' : band === 'fast' ? 'Too fast: it squeals' : band === 'slow' ? 'Faster!' : 'Turn the crank!']);
+  if (V.streak > 1) out.push(['700 24px ' + VL_SERIF, ink, V.streak + ' in a row']);
+  if (V.msgT > 0 && V.msg) out.push([sm, /fast|crank|Keep a long/.test(V.msg) ? red : ink, V.msg]);
+  return out;
 }
 function drawVielleUI() {
-  if (!VIEL.on) return; const cv = $('vlCv'); if (!cv) return; const g = cv.getContext('2d'), k = VIEL.k || 1, L = vlLayout(), t = vlNow(), V = VIEL;
-  g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, innerWidth, innerHeight);
-  const ink = '#f3e9d2', band = vlBand(), lookahead = 2.2;
-  // the lanes
-  g.lineWidth = 2;
-  if (L.touch) {
-    g.fillStyle = 'rgba(25,18,10,.42)'; g.fillRect(L.startX - 10, L.buttons[5][1] - 8, L.hitX - L.startX + 20, L.buttons[0][1] + L.laneH - L.buttons[5][1] + 16);
-    for (let i = 0; i < 6; i++) { const y = L.laneY(i); g.strokeStyle = 'rgba(243,233,210,.18)'; g.beginPath(); g.moveTo(L.startX, y); g.lineTo(L.hitX, y); g.stroke(); }
-    g.strokeStyle = ink; g.beginPath(); g.moveTo(L.hitX, L.buttons[5][1] - 4); g.lineTo(L.hitX, L.buttons[0][1] + L.laneH + 4); g.stroke();
-    for (const n of V.notes) { if (n.hit > 0 || n.t - t > lookahead || t - n.t > .3) continue; const x = L.hitX - (n.t - t) / lookahead * (L.hitX - L.startX), y = L.laneY(n.lane), w = Math.max(14, n.dur / lookahead * (L.hitX - L.startX) * .8);
-      g.fillStyle = n.hit < 0 ? 'rgba(160,80,70,.6)' : '#e0b030'; g.fillRect(x - w, y - L.laneH * .28, w, L.laneH * .56); }
-    for (let i = 0; i < 6; i++) { const r = L.buttons[i], f = V.flash.find(q => q.lane === i);
-      g.fillStyle = f ? (f.ok ? 'rgba(224,176,48,.95)' : 'rgba(150,60,50,.85)') : 'rgba(40,28,16,.8)'; g.fillRect(r[0], r[1], r[2], r[3]);
-      g.strokeStyle = ink; g.strokeRect(r[0] + .5, r[1] + .5, r[2] - 1, r[3] - 1); g.fillStyle = ink; g.font = '700 18px Georgia,serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(VL_NAME[i], r[0] + r[2] / 2, r[1] + r[3] / 2); }
-  } else {
-    const x0 = L.laneX(0) - L.lw / 2; g.fillStyle = 'rgba(25,18,10,.55)'; g.fillRect(x0 - 8, L.top - 40, L.lw * 6 + 16, L.hitY - L.top + 102);
-    for (let i = 0; i < 6; i++) { const x = L.laneX(i); g.strokeStyle = 'rgba(243,233,210,.18)'; g.beginPath(); g.moveTo(x, L.top); g.lineTo(x, L.hitY); g.stroke(); }
-    g.strokeStyle = ink; g.beginPath(); g.moveTo(x0, L.hitY); g.lineTo(x0 + L.lw * 6, L.hitY); g.stroke();
-    for (const n of V.notes) { if (n.hit > 0 || n.t - t > lookahead || t - n.t > .3) continue; const y = L.hitY - (n.t - t) / lookahead * (L.hitY - L.top), x = L.laneX(n.lane), h = Math.max(12, n.dur / lookahead * (L.hitY - L.top) * .8);
-      g.fillStyle = n.hit < 0 ? 'rgba(160,80,70,.6)' : '#e0b030'; g.fillRect(x - L.lw * .32, y - h, L.lw * .64, h); }
-    for (let i = 0; i < 6; i++) { const x = L.laneX(i), f = V.flash.find(q => q.lane === i);
-      g.fillStyle = f ? (f.ok ? 'rgba(224,176,48,.95)' : 'rgba(150,60,50,.85)') : 'rgba(40,28,16,.85)'; g.beginPath(); g.arc(x, L.hitY + 24, L.lw * .36, 0, TAU); g.fill(); g.strokeStyle = ink; g.stroke();
-      g.fillStyle = ink; g.font = '700 15px Georgia,serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(VL_NAME[i], x, L.hitY + 24); g.font = '12px sans-serif'; g.fillText(['H', 'J', 'K', 'L', ';', '\''][i], x, L.hitY + 52); }
+  if (!VIEL.on) return; const cv = $('vlCv'); if (!cv) return;
+  const g = cv.getContext('2d'), k = VIEL.k || 1, L = vlLayout(), V = VIEL, t = vlNow(), st = vlSong(t), band = vlBand();
+  if (cv.width !== Math.round(L.W * k) || cv.height !== Math.round(L.H * k)) { cv.width = Math.round(L.W * k); cv.height = Math.round(L.H * k); }
+  g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, L.W, L.H); vlPlaceStop(L);
+  const ink = '#f3e9d2', gold = '#d6a84a', [cx, cy, r] = L.crank, R = r + 9; let gr;
+  // the strip: on an upright phone a wooden panel; otherwise a shadow along the bottom so the instrument reads against the street
+  if (L.tall) {
+    gr = g.createLinearGradient(0, L.stripTop - 16, 0, L.stripTop); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,.28)'); g.fillStyle = gr; g.fillRect(0, L.stripTop - 16, L.W, 16);
+    g.fillStyle = '#3b2a1e'; g.fillRect(0, L.stripTop, L.W, L.H - L.stripTop); g.fillStyle = '#8a5a32'; g.fillRect(0, L.stripTop, L.W, 4);
+  } else { const y0 = L.stripTop - 30; gr = g.createLinearGradient(0, y0, 0, L.H); gr.addColorStop(0, 'rgba(20,14,8,0)'); gr.addColorStop(1, 'rgba(20,14,8,.55)'); g.fillStyle = gr; g.fillRect(0, y0, L.W, L.H - y0); }
+  // the lanes, and the notes falling onto the keys; a long note trails a tail to hold through
+  const lx0 = L.kx0 - 6, lx1 = L.kx1 + 6, look = clamp((L.hitY - L.top) / 150, 1.3, 2.3), yOf = tm => L.hitY - (tm - st) / look * (L.hitY - L.top);
+  vlRR(g, lx0, L.top - 6, lx1 - lx0, L.hitY - L.top + 12, 8); g.fillStyle = L.tall ? 'rgba(239,230,210,.04)' : 'rgba(25,18,10,.5)'; g.fill();
+  for (let i = 0; i < VL_LANES; i++) { const [x, , w] = L.keys[i]; vlRR(g, x, L.top, w, L.hitY - L.top, 4); g.fillStyle = 'rgba(239,230,210,.07)'; g.fill(); }
+  g.save(); g.beginPath(); g.rect(lx0, L.top - 6, lx1 - lx0, L.hitY - L.top + 10); g.clip();
+  for (const n of V.notes) {
+    const held = V.hold[n.lane] === n; if (n.hit > 0 && (!n.long || (!held && !n.cut))) continue;
+    const yh = yOf(n.t), ye = n.long ? yOf(n.t + n.dur * .94) : yh; if (ye > L.hitY + 30 || yh < L.top - 20) continue;
+    const [x, , w] = L.keys[n.lane], mx = x + w / 2;
+    if (n.long) { const y1 = held ? Math.min(yh, L.hitY) : yh, tw = Math.max(7, w * .26); if (y1 > ye) { vlRR(g, mx - tw / 2, ye, tw, y1 - ye, tw / 2); g.fillStyle = n.cut || n.hit < 0 ? 'rgba(150,120,90,.45)' : held ? '#f4d070' : 'rgba(214,168,74,.7)'; g.fill(); } }
+    if (held || n.cut) continue;
+    const hw = w * .82, hh = 16; g.globalAlpha = clamp((yh - L.top + 10) / 30, 0, 1);
+    vlRR(g, mx - hw / 2, yh - hh / 2, hw, hh, 8); g.fillStyle = n.hit < 0 ? 'rgba(170,80,60,.8)' : gold; g.fill(); g.strokeStyle = 'rgba(40,26,14,.55)'; g.lineWidth = 1.5; g.stroke(); g.globalAlpha = 1;
   }
-  // the crank dial: a green band for the right speed, a needle for yours
-  const [cx, cy, R0] = L.dial, a0 = Math.PI * .8, a1 = Math.PI * 2.2, ang = r => a0 + clamp(r / 2, 0, 1) * (a1 - a0);
-  g.fillStyle = 'rgba(25,18,10,.6)'; g.beginPath(); g.arc(cx, cy, R0 + 18, 0, TAU); g.fill();
-  g.lineWidth = 10; g.strokeStyle = 'rgba(243,233,210,.2)'; g.beginPath(); g.arc(cx, cy, R0, a0, a1); g.stroke();
-  g.strokeStyle = '#5fa04a'; g.beginPath(); g.arc(cx, cy, R0, ang(1 - VL_BAND), ang(1 + VL_BAND)); g.stroke();
-  const r = V.speed / V.target, na = ang(r); g.lineWidth = 3; g.strokeStyle = band === 'ok' ? '#e0b030' : band === 'fast' ? '#d04030' : ink;
-  g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(na) * (R0 - 4), cy + Math.sin(na) * (R0 - 4)); g.stroke();
-  const wa = V.turns * TAU; g.fillStyle = ink; g.beginPath(); g.arc(cx + Math.cos(wa) * R0 * .45, cy + Math.sin(wa) * R0 * .45, 6, 0, TAU); g.fill();   // the handle going round
-  g.font = '600 13px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'top'; g.fillStyle = ink;
-  g.fillText(band === 'ok' ? 'Steady' : band === 'fast' ? 'Too fast' : band === 'slow' ? 'Faster' : (L.touch ? 'Circle here' : 'A  D  A  D'), cx, cy + R0 + 24);
-  if (L.touch && V.crank.id !== null) { g.strokeStyle = 'rgba(243,233,210,.35)'; g.lineWidth = 2; g.beginPath(); g.arc(V.crank.cx, V.crank.cy, 40, 0, TAU); g.stroke(); }
-  // the streak and a word of feedback
-  g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillStyle = ink; g.font = '700 22px Georgia,serif';
-  const mx = L.touch ? (L.startX + L.hitX) / 2 : L.laneX(2.5);
-  g.font = '700 18px Georgia,serif'; if (L.touch) g.fillText(V.tune.title, L.dial[0], L.dial[1] + L.dial[2] + 62); else g.fillText(V.tune.title, mx, L.top - 16);
-  if (V.streak > 1) { g.font = '700 30px Georgia,serif'; g.fillText(V.streak + ' in a row', L.dial[0], L.dial[1] - L.dial[2] - 34); }
-  if (V.msgT > 0 && V.msg) { g.font = '600 16px sans-serif'; g.fillStyle = /fast|crank|Turn/.test(V.msg) ? '#f0a090' : ink; g.fillText(V.msg, L.dial[0], L.dial[1] - L.dial[2] - 70); }
+  g.restore();
+  g.fillStyle = 'rgba(243,233,210,.7)'; g.fillRect(lx0 + 2, L.hitY - 1.5, lx1 - lx0 - 4, 3);
+  for (const tg of V.tags) {          // the note that key just played, rising off it
+    const [x, , w] = L.keys[tg.lane], ty = L.hitY - 14 - (1 - tg.t / .8) * 30; g.globalAlpha = clamp(tg.t / .3, 0, 1); g.font = 'italic 700 18px ' + VL_SERIF; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+    g.lineWidth = 4; g.strokeStyle = 'rgba(30,20,12,.9)'; g.strokeText(tg.txt, x + w / 2 + w * .3, ty); g.fillStyle = ink; g.fillText(tg.txt, x + w / 2 + w * .3, ty); g.globalAlpha = 1;
+  }
+  if (V.t0 === null) {       // before the tune: what to do, in the empty lanes
+    const w = L.kx1 - L.kx0 - 16, mx = (L.kx0 + L.kx1) / 2, items = [['700 17px ' + VL_SERIF, 'Turn the crank first'],
+      ['14px ' + VL_SANS, L.touch ? 'Circle your thumb round the wheel, about one turn a beat.' : 'Tap A, D, A, D… in a steady beat: each A and D turns the wheel once.'],
+      ['14px ' + VL_SANS, 'When the ring goes green, the tune begins: ' + (L.touch ? 'tap each key as a note lands on it.' : 'press H J K L as the notes land.') + ' Hold the key for a long note.']];
+    let lines = []; for (const [f, s] of items) { g.font = f; for (const l of vlWrap(g, s, w)) lines.push([f, l]); }
+    let y = (L.top + L.hitY) / 2 - lines.length * 9; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = ink;
+    for (const [f, l] of lines) { if (y > L.top && y < L.hitY - 8) { g.font = f; g.fillText(l, mx, y); } y += 18; }
+  }
+  // the instrument: body and keybox, the strings running from the wheel to the pegs
+  const ay = L.axisY, bh = Math.max(26, L.kh * .55), bx1 = L.bodyX1;
+  gr = g.createLinearGradient(0, ay - bh / 2, 0, ay + bh / 2); gr.addColorStop(0, '#a8743f'); gr.addColorStop(1, '#6f4524');
+  vlRR(g, cx, ay - bh / 2, bx1 - cx, bh, bh / 2); g.fillStyle = gr; g.fill(); g.strokeStyle = '#3b2a1e'; g.lineWidth = 2; g.stroke();
+  vlRR(g, L.kx0 - 8, L.keyTop - 8, L.kx1 - L.kx0 + 16, L.kh + 16, 9); g.fillStyle = '#6b4426'; g.fill(); g.strokeStyle = '#3b2a1e'; g.stroke();
+  if (!L.tall) { g.fillStyle = '#7a4c28'; g.beginPath(); g.arc(bx1 - 4, ay, bh * .55, 0, TAU); g.fill(); g.strokeStyle = '#3b2a1e'; g.stroke(); g.beginPath(); g.arc(bx1 - 4, ay, bh * .24, 0, TAU); g.stroke(); }
+  const amp = band === 'ok' ? 1.3 : band === 'fast' ? 2.4 : band === 'slow' ? .5 : 0, ph = RT.time * 70, sx1 = Math.min(bx1 - 6, L.W + 4);
+  const str = (y, x1, col, lw, a) => { g.strokeStyle = col; g.lineWidth = lw; g.beginPath(); for (let x = cx; ; x += 5) { const xx = Math.min(x, x1), e = Math.sin(Math.PI * clamp((xx - cx) / (x1 - cx), 0, 1)), yy = y + Math.sin(xx * .45 + ph) * a * e; xx === cx ? g.moveTo(xx, yy) : g.lineTo(xx, yy); if (xx >= x1) break; } g.stroke(); };
+  for (let s = -1; s <= 1; s++) str(ay + s * 6, sx1, band === 'fast' ? 'rgba(240,140,120,.85)' : 'rgba(243,233,210,.75)', s ? 1.3 : 2, amp);
+  // the melody string, gold from the wheel to the key that stops it, while the tune sounds
+  if (V.mel && st < V.mel.until && band === 'ok') { const [x, , w] = L.keys[V.mel.n.lane]; str(ay, x + w / 2, '#f6cf66', 2.6, amp * 1.6); }
+  // the keys
+  for (let i = 0; i < VL_LANES; i++) {
+    const [x, y, w, h] = L.keys[i], dn = V.down[i], f = V.flash.find(q => q.lane === i), dy = dn ? 3 : 0;
+    vlRR(g, x, y + 4, w, h - 4, 5); g.fillStyle = '#b49a6e'; g.fill();
+    vlRR(g, x, y + dy, w, h - 4, 5); g.fillStyle = f ? (f.ok ? '#e8bf52' : '#c9806a') : V.hold[i] ? '#e8bf52' : dn ? '#e2d6ba' : '#f4ecd8'; g.fill();
+    if (!L.touch) { g.fillStyle = '#2b241c'; g.font = '700 17px ' + VL_SANS; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(VL_KEYLBL[i], x + w / 2, y + dy + (h - 4) / 2); }
+  }
+  // the crank: the ring round it is green at the right speed, amber too slow, red too fast
+  const col = band === 'ok' ? '#7fbf5f' : band === 'fast' ? '#e0553a' : band === 'slow' ? '#e0a030' : 'rgba(243,233,210,.28)';
+  g.fillStyle = 'rgba(25,18,10,.6)'; g.beginPath(); g.arc(cx, cy, R + 7, 0, TAU); g.fill();
+  g.lineWidth = 9; g.strokeStyle = col; if (band === 'fast') g.globalAlpha = .6 + .4 * Math.sin(RT.time * 20); g.beginPath(); g.arc(cx, cy, R, 0, TAU); g.stroke(); g.globalAlpha = 1;
+  gr = g.createRadialGradient(cx - r * .3, cy - r * .3, r * .1, cx, cy, r); gr.addColorStop(0, '#b07a44'); gr.addColorStop(1, '#73461f');
+  g.fillStyle = gr; g.beginPath(); g.arc(cx, cy, r, 0, TAU); g.fill(); g.lineWidth = 3; g.strokeStyle = gold; g.stroke();
+  g.strokeStyle = '#4f3825'; g.lineWidth = 3; g.lineCap = 'round';
+  for (let s = 0; s < 4; s++) { const a = V.ang + s * Math.PI / 4, c = Math.cos(a) * r * .86, sn = Math.sin(a) * r * .86; g.beginPath(); g.moveTo(cx - c, cy - sn); g.lineTo(cx + c, cy + sn); g.stroke(); }
+  const hx = cx + Math.cos(V.ang) * r * .72, hy = cy + Math.sin(V.ang) * r * .72;
+  g.strokeStyle = gold; g.lineWidth = Math.max(6, r * .14); g.beginPath(); g.moveTo(cx, cy); g.lineTo(hx, hy); g.stroke(); g.lineCap = 'butt';
+  g.fillStyle = gold; g.beginPath(); g.arc(cx, cy, r * .17, 0, TAU); g.fill();
+  g.fillStyle = '#efe6d2'; g.strokeStyle = '#4a3424'; g.lineWidth = 3; g.beginPath(); g.arc(hx, hy, Math.max(10, r * .22), 0, TAU); g.fill(); g.stroke();
+  if ((V.t0 === null && band !== 'ok') || V.idle > 1.5) {     // a turning arrow round the crank until the wheel is going
+    const a0 = RT.time * 2.4, a1 = a0 + Math.PI * 1.2, rr = R + 14, tx = -Math.sin(a1), ty = Math.cos(a1), ex = cx + Math.cos(a1) * rr, ey = cy + Math.sin(a1) * rr;
+    g.strokeStyle = g.fillStyle = 'rgba(243,233,210,.85)'; g.lineWidth = 3; g.beginPath(); g.arc(cx, cy, rr, a0, a1); g.stroke();
+    g.beginPath(); g.moveTo(ex + tx * 10, ey + ty * 10); g.lineTo(ex + Math.cos(a1) * 7, ey + Math.sin(a1) * 7); g.lineTo(ex - Math.cos(a1) * 7, ey - Math.sin(a1) * 7); g.closePath(); g.fill();
+  }
+  // beside the crank: how it is going (dropping what does not fit on a small screen)
+  const items = []; for (const [f, c, s] of vlLines(L, band)) { g.font = f; for (const l of vlWrap(g, s, L.text.w)) items.push([f, c, l, parseFloat(f.match(/(\d+)px/)[1]) * 1.3]); }
+  let y = L.tall ? L.text.y : L.text.bottom - items.reduce((a, b) => a + b[3], 0);
+  if (!L.tall) { const h = items.reduce((a, b) => a + b[3], 0); let w = 0; for (const it of items) { g.font = it[0]; w = Math.max(w, g.measureText(it[2]).width); }    // a panel just big enough for the words
+    vlRR(g, L.text.x - 10, y - 8, w + 20, h + 14, 10); g.fillStyle = 'rgba(25,18,10,.62)'; g.fill(); }
+  g.textAlign = 'left'; g.textBaseline = 'top';
+  for (const [f, c, l, lh] of items) { if (L.tall && y + lh > L.text.bottom + 4) break; g.font = f; g.fillStyle = c; g.fillText(l, L.text.x, y); y += lh; }
+  // the tune's name, top centre
+  g.font = 'italic 17px ' + VL_SERIF; const tw = g.measureText(V.tune.title).width + 26, ty = L.S.t + 14;
+  vlRR(g, L.W / 2 - tw / 2, ty, tw, 29, 5); g.fillStyle = 'rgba(239,230,210,.9)'; g.fill(); g.fillStyle = '#2b241c'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(V.tune.title, L.W / 2, ty + 15);
 }
-
 /* ---- drawn each frame: the boy's instrument (or yours), the marmot in its box ---- */
 function drawVielle() {
-  if (VIEL.on && RT.mode !== 'play' && VIEL.t > .3) vielleEnd('beat');     // a card or a conversation has cut in: the song stops politely
+  if (VIEL.on && RT.mode === 'card') { if (VIEL.voice) { VIEL.voice.drone(0, 700); VIEL.voice.level(0); } }      // the pause menu: the wheel stops, the song waits
+  else if (VIEL.on && RT.mode !== 'play' && VIEL.t > .3) vielleEnd('beat');     // a conversation or a scene has cut in: the song stops politely
+  if (VIEL.on) vlView(vlLayout());
   const B = R.B, cx = R.cam.position.x, cz = R.cam.position.z;
   for (const V of VIELLES) {
     const a = V.fix && V.fix.a; if (!a || a.dead || d2(a.x, a.z, cx, cz) > 3600) continue;

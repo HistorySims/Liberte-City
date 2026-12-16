@@ -123,6 +123,12 @@ Between jobs there is a whole city to poke at:
   - ballad-singers with hurdy-gurdies on the Pont-Neuf and at the Marché d'Aligre, selling song-sheets for a sou.
 
   Paris shut its theatres on July 12 in mourning for Necker, and the puppet booths close too.
+- **Playing the hurdy-gurdy:**
+  - Two Savoyard boys with a hurdy-gurdy and a marmot in a box stand on the rue Saint-Antoine in the Marais and on the rue Saint-Honoré (9 am to 7 pm, Tuesday mornings only). Ask one for a turn.
+  - The instrument lies along the bottom of the screen as one piece: the crank turns the wheel, the wheel sounds the strings, and the strings run into the keybox.
+  - Turn the crank with circles of your left thumb (or A, D, A, D… on a keyboard, or mouse circles). The ring round it is green at the right speed (one turn a beat), amber too slow, red too fast. The tune waits until the ring goes green.
+  - Then play the notes as they fall onto the four keys (tap them, or H J K L). The tune uses six notes; each falling note sits on a key by the shape of the tune (higher goes right, lower goes left), and the key plays whichever note the tune needs. A long note has a tail: hold the key until it has gone by, as on the real instrument, where a note sounds only while its key is held and the wheel turns.
+  - Too slow and the drone fades and the notes stay silent; too fast and the wheel squeals.
 
 ## Sights, sounds and weather
 
