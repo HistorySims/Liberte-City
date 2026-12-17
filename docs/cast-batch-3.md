@@ -435,3 +435,26 @@ The core facts below come from sources found while drafting. The items in the se
 - [ ] Saint-Domingue uprising (August 1791) and Haitian independence (1 January 1804) wording for the debrief.
 
 * Design choices, not history: Lucien, Konrad, Madeleine and the Swiss prisoner scene are invented.
+
+## As built
+
+The brief was built with these changes, agreed before work began.
+
+- **Cut:** the Gardes Françaises barracks anchor and the Loterie royale.
+- **The Champ de Mars camp** is a carrying job for a baker’s wife. The rolls are hers; Jean-Baptiste carries her basket down the line of Swiss sentries, so the job never gives bread. Friday to Monday, 8:00–18:00, 4 sous (3 on Monday, when the line is thinner). The last sentry asks something in German. If Konrad knows the player, he translates it once (“He asks if Paris will fight. He says nobody here wants to”), and it goes round as a rumour.
+- **The guinguette** is À la Treille, outside the Barrière Saint-Martin, and isn’t named La Courtille. A cup of wine costs 1 sou and clears Heat like a tavern. Its game of passe-dix shares the street game’s daily limits. From Sunday, La Fouine drinks there, for players who know her. At 20:45 on Sunday the drinkers get up and go to burn the barrières: batch one’s burning, not a second one. On Monday the charred barrière stands outside.
+- **The theatre** is the Ambigu-Comique, beside Curtius on the Boulevard du Temple. On Friday and Saturday, 15:00–20:00, it hires a joiner to plane a sticking trap door (5 sous), and a parade plays on a trestle stage outside. On Sunday afternoon, after the news, the procession with the busts shuts it (“Relâche!”). Walking with the busts hands the player into batch one’s Sunday march.
+- **Lucien’s paper** is a *cartouche*. Vasseur has a line for each man and never takes either as a target.
+- **L4** is Lafayette’s draft declaration of 11 July.
+- **Konrad’s debrief entry** gives the Royal-Allemand’s German-speaking French subjects, and says the 1791 merger left out the Swiss, who were disbanded in August 1792. Sunday night’s hunt for “Germans” is the game’s own story. The debrief lists it among the inventions and keeps it out of “What was real”.
+- **Encounters** fire about once every 45 seconds of walking, not every 30.
+
+### The things to verify
+
+- Barracks site: not needed, since the anchor was cut.
+- Busts and theatres: confirmed. The crowd took the busts of Necker and Orléans from Curtius’s and made the theatres close that afternoon ([Slate](https://www.slate.fr/story/258312/madame-tussaud-element-declencheur-involontaire-revolution-francaise-1789)).
+- Lucien’s paperwork: a *cartouche*. A 1783 order renewed the cards that Black people and people of colour in Paris had to carry ([arrêt of 1783, University of Delaware](https://digitalcollections.udel.edu/Documents/Detail/arret-du-conseil-detat-du-roi-pour-le-renouvellement-des-cortouches-des-noirs-autres-gens-de-couleur-qui-sont-a-paris.-paris-imprimerie-royale-1783./367146)).
+- Debrief wording for Saint-Domingue and Haiti: the 29 August meeting, the December petition (worded as “equal rights”, which is closer to the petition than “the vote”), Ogé, August 1791 and 1804, as sourced above.
+- Lafayette’s draft: read to the Assembly on 11 July ([Encyclopedia Virginia](https://encyclopediavirginia.org/primary-documents/lafayettes-draft-of-the-declaration-of-the-rights-of-man-and-of-the-citizen-july-11-1789/)).
+- Konrad’s epilogue: the guilds were abolished in 1791, after which a licence (the *patente*) was enough to set up for yourself.
+- Still open: when the Champ de Mars camp withdrew. The game closes the job on Tuesday. Passe-dix follows the usual description (three dice, over ten wins), not a period source. La Courtille is not used.
