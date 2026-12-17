@@ -11232,7 +11232,7 @@ SIDE.push({ id: 'crate', title: 'Crates for the Milliner', where: 'Marchande de 
 CAST.babet.setup = () => {
   const f = CRATE.fore;
   fixture(f[0], f[1], f[2], () => mkNpc('The forewoman', f[0], f[1], f[2], Object.assign(outfit('woman'), { top: K(0x3a3a4a), apron: COLS.white, hat: 3 })), () => G.day <= 1 && hour() >= 6.5 && hour() < 13.5);
-  poi({ x: LOC.millinerBack[0], z: LOC.millinerBack[1], r: 2.8, mk: 'gig', map: 'A milliner needs a joiner: crates (13 sous)', show: () => crateSt() === 'open',
+  poi({ x: LOC.millinerBack[0], z: LOC.millinerBack[1], r: 2.8, mk: 'gig', map: 'A milliner needs a joiner: crates, 7 to 9:30 (13 sous)', show: () => G.day <= 1 && !G.gigs.crate && hour() >= 6 && hour() < 9.5,      // pinned from dawn, so there is time to walk there
     label: () => RT.mission || crateSt() === 'closed' ? null : crateSt() === 'open' ? 'Knock up crates for the milliner (+' + CRATE_PAY[G.day] + ' sous)' : 'Talk to the forewoman',
     use: () => { const s = crateSt(); if (s === 'open') gigCrate(); else talk([['The forewoman', s === 'today' ? 'That’s all the crates Madame needs today. God knows she’ll need more tomorrow.' : hour() < 7 ? 'Not before seven. Madame isn’t up.' : 'I took a man on at nine. Come before half past nine tomorrow if you want the work.']]); } });
 };
@@ -12830,6 +12830,14 @@ QUARTER.push(
 const B2_MET = () => !!G && !!G.cast && ['inspector', 'babet', 'colas', 'denis', 'mj'].some(id => G.cast.met[id] !== undefined);
 const B2_INVENTED = '<li><b>Inspector Vasseur, Babet Garnier, the Roussels, Barnabé Lagrange and the comtesse are invented</b>, and so is everything the epilogue tells you about them, including the inspector at the Champ de Mars in 1791. The events they move through are real: the Réveillon riot, La Force, the Garde-Meuble, the green cockade, and the police and its informers.</li>';
 const B2_TEACHER = '<p><b>Names.</b> Ask who gave names to the inspector, and who gave names to the militia on Tuesday. Many players do one or the other, and a few do both.</p>';
+
+/* ---- a way in: on Friday morning the pocket map marks Gérard's forge, where his apprentice wants a favour (the user's
+   call, overriding the brief's "no pins for characters' own beats" for this first meeting only). Map only: no arrow,
+   no prompt; at the forge Colas calls out himself when his scene is ready. ---- */
+{ const s0 = CAST.colas.setup;
+  CAST.colas.setup = () => { if (s0) s0();
+    poi({ x: ROU.bellows[0], z: ROU.bellows[1], r: 0, mk: 'gig', map: 'Gérard’s apprentice, Colas, needs a favour (10:30 to noon)', label: () => null,
+      show: () => G.day === 0 && hour() >= 6 && hour() < 12 && !!G.cast && !G.cast.done['col-cover'] }); }; }
 /* ============================ 11 · DEBRIEF ============================ */
 const QUESTIONS = [
   'For two days in this game nothing “happens” except the price of bread. Using your own ledger as evidence, explain why a Parisian worker might have been ready to revolt before Necker was dismissed. What actually changed on July 12 — people’s conditions, or something else?',
