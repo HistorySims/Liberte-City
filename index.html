@@ -1991,7 +1991,7 @@ function buildPlaces2() {
     }
     SB.box(cx - 1, 0, z0 + 4.4, .3, .3, 5.6, CH, .5, .8); SB.box(cx + 2, .4, z0 + 2.4, .28, .28, 4.8, CH2, -.9, .8);
     SB.box(x1 - 1.4, 0, z0 + 1.2, 1.4, .5, 1, 0x7a4636, .3, .7);
-    W.mapRects.push([x0, z0, x1, z1, 0]);
+    W.mapRects.push([x0, z0, x1, z1, 6]);                 // burnt: sooty on the map
     streetSign('Rue de Montreuil', 274.6, -3.6, 0, 1);
   }
   /* -- Babet's door, on the house beside the ruin, with the slogan she scrubs -- */
@@ -2010,7 +2010,7 @@ function buildPlaces2() {
     SB.flat(x0 + .3, z1, x1 - .3, wallZ - .3, .08, C.pave);
     SIGNS.add('HÔTEL DE LA FORCE', gateX, H + 1.5, wallZ + .5, 0, 1, 6.4, 'street');
     F.gate = COL.rect(gateX - gateW / 2, wallZ - .25, gateX + gateW / 2, wallZ + .25, H);      // shut until the 13th (drawPlaces2 draws its leaves)
-    W.mapRects.push([x0, z0, x1, wallZ, 0]);
+    W.mapRects.push([x0, z0, x1, wallZ, 1]);              // a landmark on the map, like the Bastille
   }
   /* -- the Roussel shop, a few doors east of Gérard's forge: passementerie, shutters half down -- */
   doorAt(218.4, 31, 0, -1, 1.2, 2.3, 0x3e4a3a);
@@ -4062,8 +4062,8 @@ function buildMapImage() {
   g.fillStyle = '#7a2b36'; for (const pg of W.mapND || []) { g.beginPath(); pg.forEach((p, i) => i ? g.lineTo(mapX(p[0]), mapZ(p[1])) : g.moveTo(mapX(p[0]), mapZ(p[1]))); g.closePath(); g.fill(); }
   g.fillStyle = '#ece3cc'; for (const b of BRIDGES) g.fillRect(mapX(b.x - b.w / 2), mapZ(b.z0), b.w * MAPS, (b.z1 - b.z0) * MAPS);
   g.fillRect(mapX(PND.x - PND.w / 2), mapZ(PND.z0), PND.w * MAPS, (PND.z1 - PND.z0) * MAPS);
-  const cols = ['#8c7e6a', '#7a2b36', '#a9c088', '#ddd2b4', '#c2a47c', '#bfb294'];
-  for (const pass of [2, 3, 4, 5, 0, 1]) for (const r of W.mapRects) { if (r[4] !== pass) continue; g.fillStyle = cols[pass]; g.fillRect(mapX(r[0]), mapZ(r[1]), (r[2] - r[0]) * MAPS, (r[3] - r[1]) * MAPS); }
+  const cols = ['#8c7e6a', '#7a2b36', '#a9c088', '#ddd2b4', '#c2a47c', '#bfb294', '#4e4640'];      // 6: burnt
+  for (const pass of [2, 3, 4, 5, 0, 1, 6]) for (const r of W.mapRects) { if (r[4] !== pass) continue; g.fillStyle = cols[pass]; g.fillRect(mapX(r[0]), mapZ(r[1]), (r[2] - r[0]) * MAPS, (r[3] - r[1]) * MAPS); }
   g.fillStyle = '#a9c088'; for (const r of [[-144, -64, -110, -16], [-338, -52, -306, 104]]) g.fillRect(mapX(r[0]), mapZ(r[1]), (r[2] - r[0]) * MAPS, (r[3] - r[1]) * MAPS);
   g.fillStyle = '#ddd2b4'; for (const r of [[22, 50, 66, 100], [-60, -52, 0, 8], [258, 80, 292, 106], [126, 11, 186, 42]]) g.fillRect(mapX(r[0]), mapZ(r[1]), (r[2] - r[0]) * MAPS, (r[3] - r[1]) * MAPS);
   for (const c of W.mapCircs) { g.fillStyle = cols[c[3]]; g.beginPath(); g.arc(mapX(c[0]), mapZ(c[1]), c[2] * MAPS, 0, TAU); g.fill(); }
@@ -4074,7 +4074,8 @@ function buildMapImage() {
   UI.mapImg = cv;
 }
 const MAP_LABELS = [['Faubourg St-Antoine', 262, -70, 1], ['Bastille', 158, -100, 0], ['Les Halles', -30, 18, 0], ['Palais-Royal', -127, -84, 0], ['Tuileries', -198, 104, 0], ['Place Louis XV', -275, -34, 0], ['Les Invalides', -252, 268, 0],
-  ['Hôtel de Ville', 62, 44, 0], ['St-Lazare', -33, -196, 0], ['Louvre', -77, 108, 0], ['Champ de Mars', -330, 258, 0], ['Barrière du Trône', 350, 36, 0], ['Barrière St-Martin', 10, -244, 0], ['Barrière Blanche', -185, -214, 0], ['Bercy', 362, 172, 0], ['Notre-Dame', 76, 150, 0], ['La Seine', 180, 172, 2], ['Marais', 62, -44, 1], ['Faubourg St-Germain', -110, 240, 1]];
+  ['Hôtel de Ville', 62, 44, 0], ['St-Lazare', -33, -196, 0], ['Louvre', -77, 108, 0], ['Champ de Mars', -330, 258, 0], ['Barrière du Trône', 350, 36, 0], ['Barrière St-Martin', 10, -244, 0], ['Barrière Blanche', -185, -214, 0], ['Bercy', 362, 172, 0], ['Notre-Dame', 76, 150, 0], ['La Seine', 180, 172, 2], ['Marais', 62, -44, 1], ['Faubourg St-Germain', -110, 240, 1],
+  ['Garde-Meuble', -280, 2, 3], ['La Force', 87.5, -68, 3], ['Réveillon’s works', 284.5, -25, 3]];      // batch two's places (3: small)
 function mapMarkers() {            // everything worth a dot: [x, z, colour, label, big]
   const out = [];
   for (const p of POI) { if (!p.mk || (p.show && !p.show())) continue; out.push([p.x, p.z, p.mk === 'story' ? '#a8263b' : p.mk === 'shop' ? '#24408e' : '#b98410', p.map || '', 0]); }
@@ -4099,7 +4100,7 @@ function openMap() {
   const cv = $('mapC'), g = cv.getContext('2d'), k = cv.width / UI.mapImg.width; g.drawImage(UI.mapImg, 0, 0, cv.width, cv.height);
   const X = x => mapX(x) * k, Z = z => mapZ(z) * k;
   g.textAlign = 'center';
-  for (const L of MAP_LABELS) { g.font = (L[3] === 1 ? 'italic 15px ' : L[3] === 2 ? 'italic 14px ' : 'bold 12px ') + 'Georgia,serif'; g.fillStyle = L[3] === 2 ? '#3d6a78' : L[3] === 1 ? 'rgba(31,27,22,.6)' : '#1f1b16'; g.fillText(L[0], X(L[1]), Z(L[2])); }
+  for (const L of MAP_LABELS) { g.font = (L[3] === 1 ? 'italic 15px ' : L[3] === 2 ? 'italic 14px ' : L[3] === 3 ? 'bold 11px ' : 'bold 12px ') + 'Georgia,serif'; g.fillStyle = L[3] === 2 ? '#3d6a78' : L[3] === 1 ? 'rgba(31,27,22,.6)' : L[3] === 3 ? '#4a2a22' : '#1f1b16'; g.fillText(L[0], X(L[1]), Z(L[2])); }
   const mk = mapMarkers(); let n = 1; const key = [];
   for (const m of mk) {
     g.fillStyle = m[2]; g.strokeStyle = '#f4eedf'; g.lineWidth = 2; g.beginPath(); g.arc(X(m[0]), Z(m[1]), m[4] ? 10 : 8, 0, TAU); g.fill(); g.stroke();
@@ -8462,7 +8463,7 @@ function setupPOIs() {
   poi({ x: 221.8, z: 9.4, r: 2.4, mk: 'gig', map: 'Fountain: read the news', show: () => sideSt('news') === 'open', label: () => (noM() && sideSt('news') === 'open') ? 'Read your pamphlet aloud to the neighbours' : null, use: readNews });
   poi({ x: LOC.widow[0] + 0, z: LOC.widow[1], r: 2.4, mk: 'gig', map: 'Widow Tessier', show: () => sideSt('share') === 'open', label: () => RT.mission || widowAway() ? null : sideSt('share') === 'open' ? 'Give a loaf to Widow Tessier' : 'Talk to Widow Tessier',
     use: () => { if (sideSt('share') === 'open') { G.loaves--; G.gigs.share = 1; G.st.shared++; UI.dirty = true; giveLoaf(AG.find(a => a.name === 'Widow Tessier' && !a.dead), () => talk([['Widow Tessier', 'A whole loaf? Jean-Baptiste, I cannot… I have had nothing since Tuesday but what the sisters gave. God see this and remember it.']], () => { addAura(8, 'bread shared when you had little'); deed('Gave a loaf to a starving neighbour'); save(); })); } else talk([...(G.kid && G.kid.k >= 2 && !G.kid.wounded ? [['Widow Tessier', 'You take my Toinot into these riots, Jean-Baptiste. He is all I have left. Bring him back to me in one piece.']] : G.kid && G.kid.wounded ? [['Widow Tessier', 'Go away. Just go away.']] : []), ['Widow Tessier', G.gigs.share ? 'I have told everyone on the stair what you did.' : 'My husband was a mason. Twenty-five years on the scaffolds — and when he fell, the guild paid for the coffin and nothing after. Have you a crust to spare, child?']]); } });
-  poi({ x: LOC.fouine[0], z: LOC.fouine[1], r: 2.5, mk: 'gig', map: 'La Fouine: smuggling (+22)', show: () => sideSt('smuggle') === 'open', label: () => (noM() && sideSt('smuggle') !== 'closed' && hour() >= 19) ? (sideSt('smuggle') === 'open' ? 'Hear La Fouine’s offer (+22 sous)' : 'Talk to La Fouine') : null, use: () => { if (sideSt('smuggle') === 'open') gigSmuggle(); else talk([['La Fouine', 'One run a night, joiner. Greedy men get hanged.']]); } });
+  poi({ x: LOC.fouine[0], z: LOC.fouine[1], r: 2.5, mk: 'gig', map: 'La Fouine: smuggling, from 7 pm (+22)', show: () => G.day < 3 && !G.gigs.smuggle && hour() >= 17 /* pinned from 17:00, so the evening can be planned round it */, label: () => (noM() && sideSt('smuggle') !== 'closed' && hour() >= 19) ? (sideSt('smuggle') === 'open' ? 'Hear La Fouine’s offer (+22 sous)' : 'Talk to La Fouine') : null, use: () => { if (sideSt('smuggle') === 'open') gigSmuggle(); else talk([['La Fouine', 'One run a night, joiner. Greedy men get hanged.']]); } });
   poi({ x: LOC.angel[0], z: LOC.angel[1], r: 2.5, mk: 'gig', map: 'Mère Angélique: the hoarder', show: () => sideSt('wagon') === 'open', label: () => null, use: () => { if (sideSt('wagon') === 'open') gigWagon(); else talk([['Mère Angélique', G.done.wagon ? 'Six sacks to the Halle! They are still talking about it.' : 'Come back by daylight and I will tell you something about flour.']]); } });
   poi({ x: LOC.depotLady[0], z: LOC.depotLady[1], r: 2.5, mk: 'gig', map: 'Jeanne: free the Gardes', show: () => sideSt('gardes') === 'open', label: () => (noM() && sideSt('gardes') === 'open' && !CAST.jeanne) ? 'Ask the laundress what is wrong' : null, use: gigGardes });
   poi({ x: LOC.smith[0], z: LOC.smith[1], r: 2.6, mk: 'gig', map: 'Forge: pikes', show: () => sideSt('pikes') === 'open' || (G.day >= 3 && !G.weapon), label: () => RT.mission ? null : 'Talk to Gérard the smith',
@@ -11231,7 +11232,7 @@ SIDE.push({ id: 'crate', title: 'Crates for the Milliner', where: 'Marchande de 
 CAST.babet.setup = () => {
   const f = CRATE.fore;
   fixture(f[0], f[1], f[2], () => mkNpc('The forewoman', f[0], f[1], f[2], Object.assign(outfit('woman'), { top: K(0x3a3a4a), apron: COLS.white, hat: 3 })), () => G.day <= 1 && hour() >= 6.5 && hour() < 13.5);
-  poi({ x: LOC.millinerBack[0], z: LOC.millinerBack[1], r: 2.8, mk: 'gig', map: 'A milliner needs a joiner: crates (13 sous)', show: () => crateSt() === 'open',
+  poi({ x: LOC.millinerBack[0], z: LOC.millinerBack[1], r: 2.8, mk: 'gig', map: 'A milliner needs a joiner: crates, 7 to 9:30 (13 sous)', show: () => G.day <= 1 && !G.gigs.crate && hour() >= 6 && hour() < 9.5,      // pinned from dawn, so there is time to walk there
     label: () => RT.mission || crateSt() === 'closed' ? null : crateSt() === 'open' ? 'Knock up crates for the milliner (+' + CRATE_PAY[G.day] + ' sous)' : 'Talk to the forewoman',
     use: () => { const s = crateSt(); if (s === 'open') gigCrate(); else talk([['The forewoman', s === 'today' ? 'That’s all the crates Madame needs today. God knows she’ll need more tomorrow.' : hour() < 7 ? 'Not before seven. Madame isn’t up.' : 'I took a man on at nine. Come before half past nine tomorrow if you want the work.']]); } });
 };
@@ -12829,6 +12830,14 @@ QUARTER.push(
 const B2_MET = () => !!G && !!G.cast && ['inspector', 'babet', 'colas', 'denis', 'mj'].some(id => G.cast.met[id] !== undefined);
 const B2_INVENTED = '<li><b>Inspector Vasseur, Babet Garnier, the Roussels, Barnabé Lagrange and the comtesse are invented</b>, and so is everything the epilogue tells you about them, including the inspector at the Champ de Mars in 1791. The events they move through are real: the Réveillon riot, La Force, the Garde-Meuble, the green cockade, and the police and its informers.</li>';
 const B2_TEACHER = '<p><b>Names.</b> Ask who gave names to the inspector, and who gave names to the militia on Tuesday. Many players do one or the other, and a few do both.</p>';
+
+/* ---- a way in: on Friday morning the pocket map marks Gérard's forge, where his apprentice wants a favour (the user's
+   call, overriding the brief's "no pins for characters' own beats" for this first meeting only). Map only: no arrow,
+   no prompt; at the forge Colas calls out himself when his scene is ready. ---- */
+{ const s0 = CAST.colas.setup;
+  CAST.colas.setup = () => { if (s0) s0();
+    poi({ x: ROU.bellows[0], z: ROU.bellows[1], r: 0, mk: 'gig', map: 'Gérard’s apprentice, Colas, needs a favour (10:30 to noon)', label: () => null,
+      show: () => G.day === 0 && hour() >= 6 && hour() < 12 && !!G.cast && !G.cast.done['col-cover'] }); }; }
 /* ============================ 11 · DEBRIEF ============================ */
 const QUESTIONS = [
   'For two days in this game nothing “happens” except the price of bread. Using your own ledger as evidence, explain why a Parisian worker might have been ready to revolt before Necker was dismissed. What actually changed on July 12 — people’s conditions, or something else?',
