@@ -8757,7 +8757,7 @@ const CASTRT = {};             // per character, this session only: fixtures, pr
 function castNew() {
   return { v: 1, seed: (Math.random() * 2 ** 31) | 0, rel: {}, st: {}, done: {}, out: {}, met: {}, heard: {},
     rumors: [], promises: [], log: [], greeted: {}, day0: null, dayEnd: -1, mline: null, dawn: -1,
-    learned: {}, named: [], target: null, leads: [],
+    learned: {}, named: [], target: null, leads: [], cards: {},
     gm: { in: 0, visits: 0, arms: 0, cannon: 0, sold: 0, gerard: 0, card: 0 } };      // batch two: names heard, names given (ids only), the inspector's target, leads taken
 }
 let _castG = null;
@@ -8771,7 +8771,7 @@ function castInit() {
   const C = G.cast;
   for (const k in b) { const want = b[k], have = C[k];
     if (have === undefined || (obj(want) && !obj(have)) || Array.isArray(want) !== Array.isArray(have) || (typeof want === 'number' && !Number.isFinite(have))) C[k] = want; }
-  for (const k of ['rel', 'st', 'done', 'out', 'met', 'heard', 'greeted', 'learned']) if (!obj(C[k])) C[k] = {};
+  for (const k of ['rel', 'st', 'done', 'out', 'met', 'heard', 'greeted', 'learned', 'cards']) if (!obj(C[k])) C[k] = {};
   C.rumors = C.rumors.filter(r => obj(r) && typeof r.id === 'string' && Number.isFinite(r.born));
   C.log = C.log.filter(e => Array.isArray(e) && Number.isFinite(e[0]) && typeof e[1] === 'string');
   C.promises = C.promises.filter(p => typeof p === 'string');
@@ -10876,9 +10876,10 @@ const QUARTER = [
 function castQuarter() {
   const C = G && G.cast; if (!C || !C.met) return [];
   return QUARTER.filter(q => q.ids.some(id => C.met[id] !== undefined)).map(q => {
-    const s = C.st[q.id] || {}, who = q.ids.find(id => C.met[id] !== undefined);
+    const s = (q.st ? q.st() : C.st[q.id]) || {}, who = q.ids.find(id => C.met[id] !== undefined);
     let rl;
-    if (q.id === 'jeanne') rl = C.met.jeanne !== undefined ? q.rel('Jeanne')[relBand(C.rel.jeanne || 0)] : q.relA[relBand(C.rel.antoine || 0)];
+    if (q.relFn) rl = q.relFn(C);
+    else if (q.id === 'jeanne') rl = C.met.jeanne !== undefined ? q.rel('Jeanne')[relBand(C.rel.jeanne || 0)] : q.relA[relBand(C.rel.antoine || 0)];
     else rl = q.rel[relBand(C.rel[q.id] || 0)];
     let st = []; try { st = q.story(s); } catch (e) { console.error(e); }
     let line = '', epi = ''; try { line = q.line(s); epi = q.epi(s); } catch (e) { console.error(e); }
@@ -11847,7 +11848,7 @@ function rouB4() {
     castDone('rou-b4'); d.free = true; d.freedBy = colasMonday(c) === 'laForce' ? 'colas' : 'jb'; d.thief = m.thief; castLog('denis.freed.' + d.freedBy); castRel('mj', 1, 'b4'); castRel('denis', 1, 'b4');
     if (m.thief === 'open') m.crowd.slice(0, 3).forEach((a, i) => speakLater(a, pick(['Thief-lover!', 'Debtors, we said! Debtors!', 'Let the thieves rot!']), i * 1.2, 2.4));
     deed('Broke the gate of La Force with the crowd');
-    card({ kick: 'What really happened', title: 'La Force, 13 July 1789', html: '<p>On Monday 13 July a crowd broke into the prison of La Force and let out the men held there for debt. It left the criminals where they were.</p><p>Among the debtors who walked out was the Earl of Massereene, an Irish lord held for debt in Paris for almost twenty years.</p><p>The debts did not walk out of the ledgers. Imprisonment for debt was abolished in 1793, brought back in 1797, and only ended for good in 1867.</p>' });
+    b2Card('laForce');
     talk([[CAST.denis.name, 'Colas? Where’s Colas? …Free. Free and owing.']]);
     if (m.den && !m.den.dead) castWalkOff(m.den);
   }, onFail: m => { if (m.den && !m.den.dead) castWalkOff(m.den); } });
@@ -12233,7 +12234,7 @@ function exitGM(why) {
     // arms carried out raise Aura quietly: the crowd cheers. +3 each, +9 at most over the day
     const n = GMS.armsK.length, gain = Math.min(9 - C.gm.arms, n * 3); if (gain > 0) { C.gm.arms += gain; addAura(gain, null, true); SFX.cheer(1); }
     if (wasColas) { const s = castS('colas'); if (!s.armour) s.armour = 'helmet'; s.glory++; castRel('colas', 1, 'gm'); castLog('colas.gm.' + s.armour); castLetGo('colas'); if (!L.length) L.push([CAST.colas.name, 'I’ve got a helmet. A King’s helmet. Wait till Gérard sees.']); }
-    if (!C.gm.card) { C.gm.card = 1; card({ kick: 'What really happened', title: 'The Garde-Meuble, 13 July 1789', html: '<p>On Monday 13 July the crowd broke into the Garde-Meuble, the royal furniture store on the Place Louis XV, and came out with the kings’ collection of old weapons: swords, helmets and halberds. They paraded them through the streets like carnival.</p><p>Two small cannons given to Louis XIV by the embassy of the King of Siam in 1686 were kept there. They may have been used at the Bastille the next day.</p><p>The crown jewels were not there. They came to the Garde-Meuble only after the King moved to Paris in October 1789, and were stolen from it in September 1792.</p>' }); }
+    if (!C.gm.card) { C.gm.card = 1; b2Card('gm'); }
     if (L.length) talk(L);
     save();
   });
@@ -12651,6 +12652,183 @@ function mjWait(s) {
 }
 
 CAST.mj.setup = (f => () => { f(); setupForce(); })(CAST.mj.setup);
+/* ============ BATCH TWO, THE WEEK TOLD BACK · Colas's Tuesday, six history cards, the five in "People of your
+   quarter", the inventions and the teacher's line ============ */
+
+/* ---- Colas's ends (his week, as the brief gives it): Gérard's patience coming back, Tuesday at the Place, and the
+   apprenticeship kept or lost on Tuesday night ---- */
+// on the Faubourg side of the Place, outside the ring where the Bastille itself begins (26 m), so he can be met on the way
+const ROU_PLACE = { colas: [188, 28, -Math.PI / 2], denis: [189.2, 29.4, -Math.PI / 2] };
+CAST.colas.slots.push({ at: ROU_PLACE.colas.slice(0, 2), h: ROU_PLACE.colas[2], when: (s, d, h) => d === 4 && h >= 12 && h < 19 });
+CAST.denis.slots.push({ at: ROU_PLACE.denis.slice(0, 2), h: ROU_PLACE.denis[2], when: (s, d, h) => d === 4 && h >= 12.5 && h < 19 });
+[['colas', { stay: null, iron: 0, sixteen: 0 }]].forEach(([id, add]) => { const i0 = CAST[id].init; CAST[id].init = () => Object.assign(i0(), add); });
+CAST_BEATS.push(
+  // Tuesday on the way to the Place (Tuesday afternoon always has the story due, so like mj-wait it starts as he walks by): forward with the crowd, or back with his father
+  { id: 'col-tue', who: 'colas', day: 4, from: 12, to: 16.45, auto: 6, call: 'Moreau! Look at it!', label: () => 'Talk to ' + CAST.colas.name,
+    ready: () => castMet('colas') && !G.flags.atBastille && !G.flags.bastilleDone && !(RT.mission && RT.mission.story),
+    play: s => {
+      learnName('colas'); const C = CAST.colas.name;
+      talk([[C, 'I sent Toinot home. This isn’t for kids.'], [CAST.denis.name, 'Where he goes, I go. Somebody has to.'], [C, 'They’re going for the drawbridge. Do I go to the front?', [
+        { t: 'Stay back', sub: 'With your father.', fn: () => { s.stay = 'back'; castDone('col-tue'); castLog('colas.stay'); talk([[C, 'Back. Back! With the women and the old men!'], [CAST.denis.name, 'With your father. Yes.']]); } },
+        { t: 'Go on', sub: 'He is sixteen, and he has wanted this all week.', fn: () => { s.stay = 'go'; castDone('col-tue'); castLog('colas.go'); talk([[C, 'With Moreau!']]); } }]]]);
+    }, offstage: () => {} }
+);
+// Gérard grumbles at the forge about a boy who keeps running off, when you stop to talk to Colas at the bellows: the
+// player can stand up for him, once. (Ordinary talk, not a beat: a ready beat would keep Colas from answering a rally.)
+{ const k0 = CAST.colas.talk;
+  CAST.colas.talk = (s, d) => {
+    const L = k0(s, d);
+    if (d < 1 || d > 3 || s.patience >= 3 || s.sixteen || castSlotAt('colas') !== 3) return L;
+    return L.concat([[GERARD, 'Off again, and back with his hands in his pockets. I was paid for five years. I’ll teach him five years, if he lets me.'], ['', 'Gérard looks at you over the anvil.', [
+      { t: '“He’s sixteen.”', fn: () => { s.sixteen = 1; s.patience = Math.min(3, s.patience + 1); castRel('colas', 1, 'sixteen'); castLog('colas.sixteen'); talk([[GERARD, 'Sixteen. So was I, once, God help my master.'], [GERARD, 'Bellows, Colas.']]); } },
+      { t: 'Say nothing', fn: () => { s.sixteen = -1; } }]]]);
+  }; }
+// his result is settled when the Bastille falls, in the mission or offstage, from his state
+function colasTue(s) {
+  if (s.tue) return;
+  s.tue = (s.stay === 'back' && castR('colas') >= 2) || s.glory < 3 ? 'heldBack' : s.stay === 'go' ? 'wounded' : 'front';
+  castLog('colas.tue.' + s.tue);
+}
+{ const t0 = CAST.colas.tick;
+  CAST.colas.tick = (s, dt) => {
+    if (t0) t0(s, dt);
+    if (G.day === 4 && G.flags.fallen && !s.tue) colasTue(s);
+    // iron for the pikes while he works the bellows: Gérard's patience, once
+    if (G.flags.pikes && !s.iron && castSlotAt('colas') === 3) { s.iron = 1; s.patience = Math.min(3, s.patience + 1); }
+  }; }
+{ const o0 = CAST.colas.overnight;
+  CAST.colas.overnight = (s, d) => { if (o0) o0(s, d); if (d === 4) { colasTue(s); s.apprentice = s.patience <= 0 ? 'lost' : 'kept'; castInit().out.colas = s.tue; } }; }
+{ const n0 = CAST.colas.night;
+  CAST.colas.night = (s, d) => d === 4 && s.patience <= 0 ? 'Gérard ended Colas’s apprenticeship tonight. “Go and be a soldier, then.”' : n0(s, d); }
+
+const GM_CARD_HTML = "<p>On Monday 13 July the crowd broke into the Garde-Meuble, the royal furniture store on the Place Louis XV, and came out with the kings’ collection of old weapons: swords, helmets and halberds. They paraded them through the streets like carnival.</p><p>Two small cannons given to Louis XIV by the embassy of the King of Siam in 1686 were kept there. They may have been used at the Bastille the next day.</p><p>The crown jewels were not there. They came to the Garde-Meuble only after the King moved to Paris in October 1789, and were stolen from it in September 1792.</p>";
+/* ---- six "What really happened" cards, each once ---- */
+const B2_CARDS = {
+  reveillon: { title: 'Réveillon’s, April 1789', html: '<p>On 27 and 28 April 1789 a rumour ran through the Faubourg Saint-Antoine that Jean-Baptiste Réveillon, who employed about 300 people making wallpaper here, wanted wages cut. Crowds sacked and burned his factory and his house. The troops fired.</p><p>Nobody agrees how many died. Twenty-five is the figure most often quoted; the official report counted 71 killed, wounded or detained; some estimates run past a hundred.</p><p>Réveillon took refuge in the Bastille.</p>' },
+  mouches: { title: 'Mouches', html: '<p>Paris had a Lieutenant General of Police from 1667. Under him, inspectors in every quarter paid informers, called <i>mouches</i>, flies, to listen in wine shops, cafés and the Palais-Royal gardens.</p><p>The old police did not survive the summer. Within days of the 14th the Lieutenant General had gone, and the new city government took over its own streets. Later the revolutionary Pierre Manuel printed papers from the police archives in <i>La Police de Paris dévoilée</i>, and the names in them were there for anyone to read.</p>' },
+  green: { title: 'Green, then not', html: '<p>On 12 July at the Palais-Royal, Camille Desmoulins called Paris to arms, and the crowd pinned green leaves and ribbons to their hats: green, the colour of hope.</p><p>Within a day the green was gone. It was the livery of the Comte d’Artois, the King’s brother, whom Paris blamed for Necker’s dismissal. By the 13th the cockade was blue and red, the colours of the city of Paris.</p>' },
+  laForce: { title: 'La Force, 13 July 1789', html: '<p>La Force, in the Marais, had been a prison since 1780, mostly for debtors. On Monday 13 July a crowd broke in and let out the men held there for debt. It left the criminals where they were.</p><p>Among the debtors who walked out was the Earl of Massereene, an Irish lord held for debt in Paris for almost twenty years.</p><p>The debts did not walk out of the ledgers. Imprisonment for debt was abolished in 1793, brought back in 1797, and only ended for good in 1867.</p>' },
+  gm: { title: 'The Garde-Meuble, 13 July 1789', html: GM_CARD_HTML },
+  milliners: { title: 'The milliners', html: '<p>The <i>marchandes de modes</i> trimmed and sold the hats, bonnets, ribbons and lace of fashionable Paris. In 1776 they were given a guild, shared with the feather-dressers and flower-makers, one of the few in which women were mistresses of the trade; it lasted until all the guilds were abolished in 1791.</p><p>Their customers were the court and the rich. When those customers left Paris in July 1789, the trade went with them, and so did the wages of girls like Babet.</p>' }
+};
+function b2Card(k) {
+  const C = castInit(); if (!C || C.cards[k] || !B2_CARDS[k]) return false;
+  C.cards[k] = 1; if (k === 'gm') C.gm.card = 1;
+  card({ kick: 'What really happened', title: B2_CARDS[k].title, html: B2_CARDS[k].html }); return true;
+}
+// the cards that follow a moment rather than a scene's own ending; one at a time, when nothing else is going on
+const B2_CARD_WHEN = {
+  // the ruin is where the inspector, the rubble job and Monday's ambush happen: the card waits until he walks away
+  // (and only for a player in batch two's week: an ignorer walking through gets batch one's game)
+  reveillon: () => { if (!B2_MET() && castS('inspector').recBy !== 'rubble') return false; const d = dPl(LOC.ruinIn[0], LOC.ruinIn[1]); if (d < 9) RT.b2Ruin = 1; return !!RT.b2Ruin && d > 20; },
+  mouches: () => castS('inspector').meet >= 1,
+  green: () => castMet('babet') && ((G.day === 2 && hour() >= 18) || G.day === 3),
+  laForce: () => ['colas', 'denis', 'mj'].some(castMet) && ((G.day === 3 && hour() >= 19) || G.day === 4),
+  gm: () => (['colas', 'denis', 'mj'].some(castMet) || castInit().gm.visits > 0) && ((G.day === 3 && hour() >= 19) || G.day === 4),
+  milliners: () => { const s = castS('babet'); return castMet('babet') && (s.b1 === 'caught' || s.b1 === 'lost' || !!s.pay); }
+};
+function b2CardTick() {
+  if (_castSkip || !castFree() || castStoryDue(.25) || RT.castPlaying) return;
+  const now = G.day * 1440 + G.clock; if (now - (RT.b2CardAt || -1e9) < 30) return;      // half an hour apart at least
+  for (const k in B2_CARD_WHEN) if (!castInit().cards[k] && B2_CARD_WHEN[k]()) { b2Card(k); RT.b2CardAt = now; return; }
+}
+{ const v0 = voicesTick; voicesTick = function (dt) { v0(dt); b2CardTick(); }; }
+
+/* ---- People of your quarter: the five, met characters only. The informer thread is told only as deeds, in plain
+   words, with no verdict, and from ids, never from anything typed ---- */
+const B2_WHEN = ['on Friday', 'on Saturday', 'on Sunday', 'on Monday night', 'on Tuesday'];
+function vasDeeds() {
+  const C = castInit(), v = castS('inspector'), L = [], N = C.named.filter(e => e[1] === 'jb');
+  const toV = N.filter(e => e[2] === 'inspector' && e[4] !== 'none');
+  if (castMet('inspector')) {
+    if (!toV.length) L.push('You gave the inspector nothing.');
+    for (const e of toV) {
+      const [d, , , who, kind] = e;
+      if (kind === 'lie') L.push('You gave the inspector a name that belongs to nobody.');
+      else if (who === 'stranger') L.push('You gave the inspector Barnabé Lagrange’s name.' + (castS('stranger').taken ? ' He was taken to the Châtelet that night.' : ''));
+      else if (who === 'babet') L.push('You tried to sell the inspector Babet’s name. She was his already.');
+      else if (who === C.target && kind === 'true') L.push('You named ' + firstNameOf(who) + ' ' + (B2_WHEN[d] || '') + '.');
+      else L.push('You gave the inspector ' + nameShow(who) + '’s name.' + (kind === 'wrong' && who !== 'gerard' ? ' They were questioned.' : ''));
+    }
+  }
+  if (v.book === 'burned') L.push('You took the inspector’s book and burned it.');
+  else if (v.book === 'handed') L.push('You took the inspector’s book and handed it to the militia.');
+  else if (v.book === 'kept' || v.book === 'jb') L.push('You took the inspector’s book.');
+  else if (v.fate === 'burned' && C.done['vas-burn'] === 'player') L.push('You watched the inspector burn his book.');
+  if (C.log.some(l => l[1] === 'inspector.taken')) L.push('You called the militia on the inspector.');
+  for (const e of N.filter(e => e[2] === 'militia' && e[4] !== 'none')) {
+    if (e[3] === 'babet' && v.militia === 'book') continue;
+    L.push(e[3] === 'babet' ? 'You gave the militia Babet’s name.' : e[3] === 'inspector' ? 'You gave the militia the inspector’s name.' : 'You gave the militia ' + nameShow(e[3]) + '’s name.');
+  }
+  return L;
+}
+QUARTER.push(
+  { id: 'inspector', ids: ['inspector'], name: 'Inspector Vasseur',
+    rel: ['He nodded to you in the street. He nods to nobody.', 'He paid what he promised, and kept your appointments.', 'You were one name among many in his book.', 'He stopped expecting anything from you.', 'He wrote you down as a man not to be trusted.'],
+    real: 'The Paris police paid informers, mouches, in every quarter. After the 14th the city took over its own policing, and some of the police archives were printed for anyone to read.',
+    story: () => vasDeeds(),
+    line: s => s.fate === 'taken' ? 'Was taken by the militia on Tuesday night.' : s.fate === 'fled' ? 'Left Paris with nothing but his name.' : 'Burned his book on Tuesday night.',
+    epi: s => ({ taken: 'Inspector Vasseur was held for three weeks and released for want of evidence. His book was never found.', fled: 'Inspector Vasseur left Paris on the 16th and came back in the spring, under the same name.' })[s.fate] || 'In 1790 Inspector Vasseur found a clerk’s post at the Hôtel de Ville. Nobody asked what he had done before.' },
+  { id: 'babet', ids: ['babet'], name: 'Babet Garnier',
+    rel: ['She saves you the best of the ribbon offcuts, and tells nobody.', 'She says good morning, and means it.', 'She knows your face from the crates.', 'She crosses the street when she sees you coming.', 'She will not have your name said in her house.'],
+    real: 'The marchandes de modes had a guild, shared with the feather and flower makers, from 1776 to 1791. Their customers were the people leaving Paris that July.',
+    story: s => {
+      const L = [], n = Object.values(s.shifts || {}).filter(v => v === 'done').length;
+      if (n) L.push(n === 2 ? 'You knocked up crates with her two mornings running.' : 'You knocked up crates at her milliner’s.');
+      if (s.b1 === 'caught') L.push('When a boy snatched the comtesse’s bandbox on the Pont Royal, you ran him down.');
+      else if (s.b1 === 'lost') L.push('A boy snatched the comtesse’s bandbox on the Pont Royal, and it was docked from her pay.');
+      if (s.dilemma === 'named') L.push(s.jb ? 'On Monday she asked you whether to give the inspector a name. You told her to give it.' : 'On Monday she gave the inspector a name.');
+      else if (s.dilemma === 'protected' && castInit().done['bab-dilemma'] === 'player') L.push('On Monday you told her to keep a name back, and she gave the inspector a stranger instead.');
+      else if (s.dilemma === 'asked') L.push('On Monday she left a name for you to give or keep.');
+      if (s.ribbon === 'off' && castInit().done['bab-ribbon'] === 'player') L.push('You told her to take her green ribbon off.');
+      else if (s.ribbon === 'sold') L.push('She sold her green ribbon to Lucie for cockades.');
+      if (s.pay === 'got') L.push('On Tuesday you got her across Paris in time for her pay.');
+      else if (s.pay === 'lost') L.push('On Tuesday she reached the shop too late. The shutters were nailed.');
+      if (s.exposed) L.push('The militia have her name.');
+      return L;
+    },
+    line: s => s.exposed ? 'Was named to the militia as a police informer.' : s.pay === 'got' ? 'Got her three days’ pay before her mistress left Paris.' : 'Lost her place when her mistress left Paris.',
+    epi: s => 'By August Babet Garnier was sewing tricolour cockades, because that was what sold. She resented every one.' + (s.exposed ? ' She was questioned for two days and released. The street did not forgive her. She found work across the river, where nobody knew her.' : '') },
+  { id: 'roussel', ids: ['colas', 'mj', 'denis'], name: 'The Roussels', st: () => castS('colas'),
+    relFn: C => {
+      const T = { colas: ['Colas shouts “With Moreau!” before you have opened your mouth.', 'Colas still asks whether you can lie to a smith.', 'Colas knows you as the joiner from up the street.', 'Colas looks away when you pass the forge.', 'Colas spits when he sees you.'],
+        mj: ['Marie-Jeanne is keeping a length of braid for you, for when you marry.', 'Marie-Jeanne calls you “joiner” as if it were your name.', 'Marie-Jeanne sells you buttons at the usual price.', 'Marie-Jeanne pulls the shutter down when you pass.', 'Marie-Jeanne will not serve you.'],
+        denis: ['Denis Roussel says you can have the velvet out of any coach in Paris.', 'Denis Roussel shakes your hand in the street.', 'Denis Roussel knows your face.', 'Denis Roussel does not return your nod.', 'Denis Roussel will not have your name said at his table.'] };
+      const id = ['colas', 'mj', 'denis'].find(i => C.met[i] !== undefined); return T[id][relBand(C.rel[id] || 0)];
+    },
+    real: 'Imprisonment for debt was legal, and creditors used it. Apprenticeships were bought with a fee to the master. On 13 July the crowd opened La Force and emptied the Garde-Meuble.',
+    story: s => {
+      const C = castInit(), d = castS('denis'), m = castS('mj'), L = [];
+      if (s.cover === 'lie') L.push('On Friday you told Gérard that Colas had gone for charcoal.');
+      else if (s.cover === 'with') L.push('On Friday you ran with Colas to the wicket at La Force.');
+      else if (s.cover === 'refused') L.push('On Friday you would not cover for Colas at the forge.');
+      if (s.b2 === 'window') L.push('On Saturday night you got him to his father’s window past the Watch.');
+      else if (s.b2 === 'wicket') L.push('On Saturday night you paid the turnkey to carry his bread in.');
+      else if (s.b2 === 'taken') L.push('On Saturday night the Watch caught you both and took the bread.');
+      if (C.done['mj-creditor'] === 'player') L.push(m.creditor === 'signed' ? 'You told Marie-Jeanne to sign the shop away.' : 'You told Marie-Jeanne to wait.');
+      if (C.done['col-fork'] === 'player') L.push(s.monday === 'gm' ? 'On Sunday night you told Colas to go for the armour.' : 'On Sunday night you told Colas to go to his father.');
+      if (C.done['rou-b4'] === 'player') L.push('You helped break open La Force.' + (d.thief === 'open' ? ' You let a thief out with the debtors.' : ''));
+      if (C.gm.cannon) L.push('You carried the King of Siam’s cannon out of the Garde-Meuble.');
+      else if (C.gm.visits) L.push('You went into the Garde-Meuble.');
+      if (s.armour) L.push('Colas came home in ' + (s.armour === 'both' ? 'a king’s breastplate and helmet.' : 'a king’s helmet.'));
+      if (C.done['den-b7'] === 'player') L.push(d.carriage === 'stripped' ? 'You kept the lackeys off Denis while he cut his velvet out of the comtesse’s coach.' : d.carriage === 'paid' ? 'You got Denis paid by the comtesse’s steward.' : 'Denis left the comtesse’s coach as he found it.');
+      if (s.stay) L.push(s.stay === 'back' ? 'At the Bastille you told Colas to stay back.' : 'At the Bastille you told Colas to go on.');
+      if (s.tue) L.push({ heldBack: 'His father kept him back, and he sulked, whole.', wounded: 'He came home with a cut arm.', front: 'He was in the courtyard when it fell.' }[s.tue]);
+      if (m.waited) L.push('You waited with Marie-Jeanne at her door on the afternoon of the 14th.');
+      if (s.apprentice === 'lost') L.push('Gérard ended his apprenticeship on Tuesday night.');
+      return L;
+    },
+    line: s => (castS('denis').free ? 'Denis walked out of La Force on Monday' + (castS('denis').carriage === 'stripped' ? ' and cut his velvet out of a comtesse’s coach' : '') + '; ' : '') + 'Colas ' + ({ heldBack: 'was kept back at the Bastille.', wounded: 'was wounded at the Bastille.', front: 'was in the courtyard when it fell.' }[s.tue] || 'went to the Bastille.'),
+    epi: s => 'In 1792 Colas Roussel volunteered for the army' + (s.apprentice === 'lost' ? ', without finishing his time.' : ', after Gérard had signed his papers as a locksmith.') +
+      ' Imprisonment for debt was abolished in 1793 and came back in 1797; by then Denis had paid every sou.' +
+      (castS('denis').carriage === 'stripped' ? ' The comtesse’s coach reached Brussels with bare walls.' : '') +
+      (castS('mj').creditor === 'signed' ? ' The shop became a cockade-maker’s that autumn, and Marie-Jeanne sewed there.' : ' In August the creditor’s man came back with new papers.') }
+);
+// the inspector's second sentence is the same whatever his fate, and is the one most clearly made up
+{ const q = QUARTER.find(x => x.id === 'inspector'), e0 = q.epi; q.epi = s => e0(s) + ' On 17 July 1791 his battalion of the National Guard fired on the crowd at the Champ de Mars. He lowered his musket.'; }
+const B2_MET = () => !!G && !!G.cast && ['inspector', 'babet', 'colas', 'denis', 'mj'].some(id => G.cast.met[id] !== undefined);
+const B2_INVENTED = '<li><b>Inspector Vasseur, Babet Garnier, the Roussels, Barnabé Lagrange and the comtesse are invented</b>, and so is everything the epilogue tells you about them, including the inspector at the Champ de Mars in 1791. The events they move through are real: the Réveillon riot, La Force, the Garde-Meuble, the green cockade, and the police and its informers.</li>';
+const B2_TEACHER = '<p><b>Names.</b> Ask who gave names to the inspector, and who gave names to the militia on Tuesday. Many players do one or the other, and a few do both.</p>';
 /* ============================ 11 · DEBRIEF ============================ */
 const QUESTIONS = [
   'For two days in this game nothing “happens” except the price of bread. Using your own ledger as evidence, explain why a Parisian worker might have been ready to revolt before Necker was dismissed. What actually changed on July 12 — people’s conditions, or something else?',
@@ -12715,6 +12893,7 @@ function showDebrief() {
  +
     '<li><b>The Abbé Vallée is invented too</b>, but priests like him were real. On June 22, 1789, nearly 150 clergy deputies, most of them parish priests, sat with the Third Estate, and patriot priests such as the Abbé Claude Fauchet preached that the Gospel and liberty stood together. Notre-Dame’s interior is simplified, but the captured flags in the nave and the marble choir of the Vow of Louis XIII were really there.</li>' +
     (qh ? '<li><b>Mère Catherine, Mère Angélique, Lucie, Jeanne, Antoine and the Abbé Vallée are invented, and so are their meetings.</b> The institutions around them are real: the market women’s privileges, the Mont-de-Piété, the army’s rules on marriage, the Lazarists’ licensed granary and the Hôtel-Dieu.</li>' : '') +
+    (B2_MET() ? B2_INVENTED : '') +
     '<li><b>The money is scaled down.</b> A real labourer earned perhaps 20–30 sous a day and a skilled journeyman somewhat more — but a household ate two loaves or more, so bread could swallow well over half of a family’s income, and for the poorest most of it. The game halves both sides: one loaf, one short wage.</li>' +
     '<li><b>The price did not really climb every day.</b> Officially the loaf stayed near 14½ sous. The game’s rising price (14 → 20) and its sold-out bakeries stand in for what Parisians actually faced: queues, shortages and the fear that tomorrow there would be none.</li>' +
     '<li><b>Paris is squeezed</b> to about a tenth of its size, with a handful of landmarks, and the streets are a sketch. Real Paris held some 600,000 people.</li>' +
@@ -12760,6 +12939,7 @@ function showTeacher() {
     '<a class="btn pri" href="https://www.teacherspayteachers.com/store/history-sims" target="_blank" rel="noopener">Visit the History Sims store ↗</a></div>' +
     '<p><b>What it is.</b> A 45–60 minute open-world simulation of Paris from July 10 to 14, 1789, built to be played at home at the student’s own pace (the five days take several hours), not in a class period. Students play a journeyman joiner of the Faubourg Saint-Antoine who must bring home a loaf of bread every night.</p>' +
     '<p><b>How much of the story is optional.</b> Bread every day, the news of Necker\u2019s dismissal and the Bastille are compulsory. The procession, the burning of the barrière, Saint-Lazare and the Invalides are invitations a student may accept, accept without the neighbour boy, or refuse — and the debrief records which. Taking the boy along to three or more of them gets him wounded at the Bastille.</p><p><b>What it is meant to teach.</b></p><ul><li>The revolution of July 1789 grew out of a subsistence crisis: two deliberately uneventful days establish the wage-and-bread squeeze <i>before</i> Necker’s dismissal.</li><li>Crowds were not random: the Aura meter makes collective action depend on trust, and punishes violence against neighbours.</li><li>The sequence and geography of July 12–14: Palais-Royal, the barrières, Saint-Lazare, the militia, the Invalides, the Bastille.</li><li>Popular ideas of justice (<i>taxation populaire</i>) and their dark edge (the death of de Launay).</li></ul>' +
+    B2_TEACHER +
     '<p><b>What students hand in.</b> The game ends with a <i>Historical Record &amp; Debrief</i>: their choices and ledger, what really happened, what the game simplified, and three or four discussion questions with answer boxes. One button copies everything as plain text for your LMS.</p>' +
     '<p><b>Good to know.</b> Progress saves in the browser (one save per device). Violence is not graphic, but the killing of de Launay is described. Prices and wages are scaled; the debrief says exactly how. It runs from a single HTML file and needs an internet connection only to load the 3D library.</p>' +
     '<p style="text-align:center;font-size:14px">More simulations like this one: <a href="https://www.teacherspayteachers.com/store/history-sims" target="_blank" rel="noopener">History Sims on Teachers Pay Teachers</a></p>' });
