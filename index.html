@@ -99,7 +99,7 @@ h1,h2,h3{font-family:var(--serif);font-weight:700;margin:0;letter-spacing:.02em}
 @keyframes flash{50%{background:#fff3c4}}
 #hPrompt{left:50%;bottom:calc(26px + var(--sab));transform:translateX(-50%);padding:8px 14px;font-size:14px;font-weight:600;white-space:nowrap;max-width:94vw;overflow:hidden;text-overflow:ellipsis}
 #hPrompt kbd{font:700 12px var(--sans);background:var(--ink);color:var(--cream);padding:2px 7px;border-radius:3px;margin-right:7px;letter-spacing:.06em}
-#hToasts{left:50%;top:calc(74px + var(--sat));transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:5px;width:min(460px,92vw)}
+#hToasts{z-index:3;left:50%;top:calc(74px + var(--sat));transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:5px;width:min(460px,92vw)}
 .toast{background:rgba(31,27,22,.9);color:var(--cream);padding:6px 13px;font-size:13px;border-left:3px solid var(--gold);animation:tin .25s;max-width:100%;text-align:center;line-height:1.3}
 .toast.good{border-color:#f3d36b}.toast.bad{border-color:var(--red);background:rgba(90,16,28,.93)}.toast.coin{border-color:#d8c27a}
 .toast.tip{border-color:#7fa6e0;background:rgba(28,44,86,.94)}
@@ -132,6 +132,7 @@ h1,h2,h3{font-family:var(--serif);font-weight:700;margin:0;letter-spacing:.02em}
 #labels{inset:0;overflow:hidden}
 .lbl{position:absolute;left:0;top:0;transform:translate(-50%,-100%);white-space:nowrap;font-size:12px;padding:2px 7px;background:rgba(244,238,223,.93);border:1px solid var(--ink);border-radius:9px;will-change:transform;max-width:260px;overflow:hidden;text-overflow:ellipsis}
 .lbl.nm{background:rgba(31,27,22,.82);color:var(--cream);border-color:rgba(244,238,223,.5);font-family:var(--serif);font-style:italic;border-radius:2px}
+.lbl.nm.fam{border-color:#c8553f;box-shadow:inset 0 -2px 0 #a8263b}
 .lbl.say{font-family:var(--serif);font-size:13px;white-space:normal;text-align:center;width:max-content;max-width:210px;border-radius:10px}
 #perf{left:calc(12px + var(--sal));bottom:calc(12px + var(--sab));padding:4px 9px;font:600 11px/1.3 ui-monospace,Menlo,Consolas,monospace;max-width:calc(100vw - 24px)}
 body.touch #perf{bottom:calc(160px + var(--sab))}
@@ -3151,6 +3152,7 @@ function drawPerson(a) {
       else if (!o.skirt) H_(B, sd * .15 * sc, hyc - .045 * sc, -.03, 0, 0, .045 * sc, .15 * sc, .11 * sc, o.hair);   // side lock
     }
     if (coat) H_(B, 0, hyc - .1 * sc, -.165 * sc, 0, 0, .06 * sc, .15 * sc, .04, cRibbon);                           // queue tied with a ribbon
+    if (o.capRib && o.skirt) H_(B, 0, hyc - .02 * sc, -.17 * sc, 0, 0, .14 * sc, .2 * sc, .05 * sc, o.hair);         // her hair, gathered under the cap
   }
   /* hats: a follower who is cheering waves his cap in his fist instead */
   const capInHand = a.cheer && o.hat === 2 && a.id % 2 === 0, hy = 1.82 * sc;
@@ -3158,7 +3160,8 @@ function drawPerson(a) {
     case 1: { const c2 = (hc - hs) * .7071, s2 = (hs + hc) * .7071; B.part(px, py, pz, c2, s2, bp, hx, hy, 0, 0, 0, .5 * sc, .07, .5 * sc, o.hatC); H_(B, 0, hy + .09, 0, 0, 0, .27 * sc, .14, .27 * sc, o.hatC); break; }
     case 2: H_(Hs, 0, hy - .02 * sc, -.01, 0, 0, .35 * sc, .2 * sc, .37 * sc, o.hatC);                                 // soft cap, slouched forward
       H_(Tp, 0, hy + .04 * sc, -.02, 1.25 + Math.PI, -.12 * sc, .2 * sc, .26 * sc, .19 * sc, o.hatC, .92); break;
-    case 3: H_(Hs, 0, hy - .03 * sc, -.03, 0, 0, .38 * sc, .22 * sc, .4 * sc, o.hatC); if (!far) H_(R.Cy, 0, hy - .08 * sc, .0, 0, 0, .42 * sc, .04, .44 * sc, o.hatC, .95); break;
+    case 3: H_(Hs, 0, hy - .03 * sc, -.03, 0, 0, .38 * sc, .22 * sc, .4 * sc, o.hatC); if (!far) H_(R.Cy, 0, hy - .08 * sc, .0, 0, 0, .42 * sc, .04, .44 * sc, o.hatC, .95);
+      if (o.capRib) H_(R.Cy, 0, hy - .03 * sc, -.03, 0, 0, .385 * sc, .055, .405 * sc, o.capRib); break;           // a ribbon round the crown
     case 4: H_(B, 0, hy + .2, 0, 0, 0, .33, .46, .33, o.hatC); if (o.plume) H_(B, .1, hy + .5, 0, 0, 0, .08, .2, .08, o.plume); break;
     case 5: H_(R.Cy, 0, hy, 0, 0, 0, .62 * sc, .05, .62 * sc, o.hatC); H_(R.Cy, 0, hy + .11, 0, 0, 0, .34 * sc, .2, .34 * sc, o.hatC); break;
   }
@@ -3177,6 +3180,7 @@ function drawPerson(a) {
     const speak = ((t / 2.6) | 0) % 2 === (a.id < a.chat.id ? 0 : 1);
     if (speak) { ra = -.55 + Math.sin(t * 2.2 + a.id) * .25; rb = -1.1 + Math.sin(t * 5.3 + a.id) * .35; la = -.25; lb = -.55; } else if (!sit) { ra = la = .12; rb = lb = -.25; }
   }
+  if (a.talking && !moving) { ra = -.55 + Math.sin(t * 2.2 + a.id) * .25; rb = -1.1 + Math.sin(t * 5.3 + a.id) * .35; la = sit ? -.85 : -.25; lb = sit ? -.45 : -.55; }   // the one of his family who is speaking
   if (a.atk > 0) { ra = -2.5 * Math.sin(Math.min(1, a.atk) * Math.PI); rb = -.2; }
   if (a.wave > 0) { ra = -2.7; rb = -.35 - (Math.sin(t * 12) * .5 + .5) * .7; }
   if (a.aim) { ra = -.9; rb = -.72; la = -1.2; lb = -.35; }
@@ -3792,11 +3796,14 @@ function updatePlayer(dt) {
 function updateCamera(dt) {
   if (CAM.mode === 'nave') { naveCamera(dt); return; }
   if (CAM.mode === 'gm') { gmCamera(dt); return; }
-  if (CAM.mode === 'room') {                          // indoors: a fixed corner of the attic, turning to follow him
-    const e = [AX + 3.3, 2.75, AZ + .35], tx = (CAM.rx === undefined ? P.x : CAM.rx), tz = (CAM.rz === undefined ? P.z : CAM.rz);   // from the gable end, down the length of the room
-    CAM.rx = lerp(tx, lerp(P.x, AX - .6, .6), Math.min(1, dt * 3)); CAM.rz = lerp(tz, lerp(P.z, AZ - .3, .6), Math.min(1, dt * 3));
-    R.cam.position.set(e[0], e[1], e[2]); R.cam.lookAt(CAM.rx, .6, CAM.rz); CAM.x = e[0]; CAM.y = e[1]; CAM.z = e[2]; CAM.yaw = Math.atan2(e[0] - CAM.rx, e[2] - CAM.rz);
-    const rf = R.w < R.h ? 84 : 62; if (Math.abs(R.cam.fov - rf) > .05) { R.cam.fov = rf; R.cam.updateProjectionMatrix(); R.pU.uScale.value = R.h * R.pr / (2 * Math.tan(rf * Math.PI / 360)); }   // wider on a phone held upright
+  if (CAM.mode === 'room') {                          // indoors: the attic seen like a doll's house, from where its near wall would be
+    // sliding along with him, more on a phone held upright; while the family talks, framing all of them
+    const tall = R.w < R.h, fam = RT.mode !== 'play' && ATT.fam.length ? ATT.fam.concat([P]) : [P], fx = fam.reduce((s, a) => s + a.x, 0) / fam.length;
+    const px = clamp(fx - AX, -3, 3) * (tall ? .62 : .16);
+    CAM.ax = CAM.ax === undefined ? px : lerp(CAM.ax, px, Math.min(1, dt * 2.5));
+    const e = tall ? [AX + CAM.ax, 5.7, AZ + 8.3] : [AX + CAM.ax, 4.0, AZ + 5.6], tg = [AX + CAM.ax * 1.05, tall ? .25 : .45, AZ - .5];
+    R.cam.position.set(e[0], e[1], e[2]); R.cam.lookAt(tg[0], tg[1], tg[2]); CAM.x = e[0]; CAM.y = e[1]; CAM.z = e[2]; CAM.yaw = Math.atan2(e[0] - tg[0], e[2] - tg[2]);
+    const rf = tall ? 58 : 47; if (Math.abs(R.cam.fov - rf) > .05) { R.cam.fov = rf; R.cam.updateProjectionMatrix(); R.pU.uScale.value = R.h * R.pr / (2 * Math.tan(rf * Math.PI / 360)); }
     return;
   }
   if (CAM.mode === 'shot') {                          // a fixed framing for a scene, given back to the player as soon as he can move
@@ -3971,6 +3978,9 @@ function toast(text, cls, key) {        // a keyed toast updates in place instea
   d._t = setTimeout(() => { d.classList.add('out'); d._t = setTimeout(() => d.remove(), 450); }, 3800 + text.length * 22);
 }
 function banner(a, b, cls) { const el = $('hBanner'); el.querySelector('.b1').textContent = a; el.querySelector('.b2').textContent = b || ''; el.className = 'on ' + (cls || ''); UI.bannerT = 3; }
+// his family are never just two women: wherever their names are shown, they are his mother and his sister
+const FAM_LABEL = { 'Marguerite': 'Marguerite, your mother', 'Lucie': 'Lucie, your sister' };
+const famLabel = n => FAM_LABEL[n] || n;
 // speech floating over a head
 function say(a, text, dur) { for (const s of UI.says) if (s.a === a) { s.text = text; s.t = dur || 3.4; s.el.textContent = text; s.hw = 0; return; } if (UI.says.length >= 5) return; const el = document.createElement('div'); el.className = 'lbl say'; el.textContent = text; $('labels').appendChild(el); UI.says.push({ a, text, t: dur || 3.4, el }); }
 function updLabels(dt) {
@@ -3986,7 +3996,7 @@ function updLabels(dt) {
   for (const a of AG) {
     if (!a.name || a.dead || a.dp > 13 || n >= 4) continue; const p = project(a.x, (a.y || 0) + 2.25 * (a.sc || 1), a.z); if (!p || p[0] < 0 || p[0] > R.w) continue;   // nobody off the edge of the picture
     let L = UI.labels[n]; if (!L) { L = document.createElement('div'); L.className = 'lbl nm'; $('labels').appendChild(L); UI.labels[n] = L; }
-    if (L._t !== a.name) { L._t = a.name; L.textContent = a.name; L._w = 0; }
+    if (L._t !== a.name) { L._t = a.name; L.textContent = famLabel(a.name); L.classList.toggle('fam', !!FAM_LABEL[a.name]); L._w = 0; }
     L.style.display = ''; if (!L._w) L._w = L.offsetWidth / 2 || 50;
     L.style.transform = 'translate(' + (clamp(p[0], L._w + 4, R.w - L._w - 4) | 0) + 'px,' + (p[1] | 0) + 'px) translate(-50%,-100%)'; n++;
   }
@@ -4042,7 +4052,7 @@ function closeCard() { IN.flush(); $('card').classList.add('hide'); setMode(UI.p
 // lines: [who, text] pairs; the last may carry choices [{t, sub, fn}]
 function talk(lines, done) { IN.flush(); if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); UI.dlg = { lines, i: 0, done }; $('dlg').classList.remove('hide'); UI.dlgPrev = RT.mode === 'dialog' ? UI.dlgPrev : RT.mode; setMode('dialog'); setPrompt(null); showLine(); }
 function showLine() {
-  const D = UI.dlg, L = D.lines[D.i]; $('dlgWho').textContent = L[0]; $('dlgText').textContent = L[1]; SFX.ui();
+  const D = UI.dlg, L = D.lines[D.i]; $('dlgWho').textContent = famLabel(L[0]); $('dlgText').textContent = L[1]; SFX.ui(); if (typeof famSpeak === 'function') famSpeak(L[0]);
   const ch = $('dlgChoices'); ch.innerHTML = ''; D.choices = L[2] || null;
   D.field = !!(L[3] && L[3].field && D.choices); fieldClear(); if (D.field) fieldOpen(D);
   if (D.choices) {
@@ -4085,7 +4095,7 @@ function nameAsk(who, text, onResult, give) {
   talk([[who, text, [{ t: give || 'Give the name', fn: r => onResult(r) }, { t: 'Say nothing', fn: r => onResult(r) }], { field: true }]]);
 }
 function nextLine() { const D = UI.dlg; if (!D || D.choices) return; if (++D.i >= D.lines.length) endTalk(); else showLine(); }
-function endTalk(skipDone) { IN.flush(); fieldClear(); const D = UI.dlg; UI.dlg = null; $('dlg').classList.add('hide'); setMode(UI.dlgPrev === 'dialog' ? 'play' : UI.dlgPrev || 'play'); if (!skipDone && D && D.done) D.done(); }
+function endTalk(skipDone) { IN.flush(); fieldClear(); if (typeof famSpeak === 'function') famSpeak(null); const D = UI.dlg; UI.dlg = null; $('dlg').classList.add('hide'); setMode(UI.dlgPrev === 'dialog' ? 'play' : UI.dlgPrev || 'play'); if (!skipDone && D && D.done) D.done(); }
 $('dlg').addEventListener('click', e => { if (e.target.closest('button')) return; nextLine(); });
 function fadeDo(html, fn, hold) {
   const f = $('fade'); $('fadeTxt').innerHTML = html || ''; f.classList.add('on'); const prev = RT.mode === 'fade' ? 'play' : RT.mode; setMode('fade'); setPrompt(null);
@@ -4310,8 +4320,10 @@ function setupRest() {
 
 /* ---- people with a fixed place in the day ---- */
 const OUTF = {
-  mother: { top: K(0x7a6a5a), legs: K(0x5a5048), skin: COLS.skin[3], hair: COLS.hair[4], hat: 3, hatC: COLS.white, skirt: true, apron: COLS.white },
-  lucie: { top: K(0x6a8aa8), legs: K(0x3f5a78), skin: COLS.skin[0], hair: COLS.hair[1], hat: 3, hatC: COLS.white, skirt: true, scale: .86 },
+  // the family dress alike in one thing: the madder red of his cap and neckerchief. His mother: greying, a widow's dark dress,
+  // a red shawl over it. His sister: his own brown hair and the same red neckerchief, a red ribbon round her cap.
+  mother: { top: K(0x4e4440), legs: K(0x3e3634), skin: COLS.skin[0], hair: COLS.hair[4], hat: 3, hatC: COLS.white, skirt: true, apron: COLS.white, fichu: K(0x9a3a2e) },
+  lucie: { top: K(0x6a8aa8), legs: K(0x3f5a78), skin: COLS.skin[0], hair: COLS.hair[1], hat: 3, hatC: COLS.white, capRib: K(0xa8263b), skirt: true, scarf: K(0xa8263b), scale: .87 },
   dubois: { top: K(0x6a4a30), legs: K(0x4a4038), skin: COLS.skin[1], hair: COLS.hair[4], hat: 2, hatC: K(0x4a3a2a), apron: K(0x7a5a38) },
   gerard: { top: K(0x8a8478), sleeve: COLS.skin[2], legs: K(0x3a3a3a), skin: COLS.skin[2], hair: COLS.hair[2], hat: 0, hatC: COLS.black, apron: K(0x3a2a20), prop: 5, scale: 1.08 },
   baker: { top: K(0xf2ecdc), legs: K(0xd9cfa0), skin: COLS.skin[3], hair: COLS.hair[3], hat: 2, hatC: COLS.white, apron: COLS.white },
@@ -4331,7 +4343,6 @@ function setupFixtures() {
   const Sd = (unit, x, z, h, when, extra) => fixture(x, z, h, () => mkSol(unit, x, z, extra), when);
   const Cv = (type, x, z, h, when, extra) => fixture(x, z, h, () => mkCiv(type, x, z, Object.assign({ state: 'idle', t: 9 }, extra || {})), when);
   const d = () => G.day, before13 = () => G.day < 3, from13 = () => G.day >= 3;
-  N('Marguerite', LOC.mother, -1.9, OUTF.mother, () => hour() < 9 || hour() > 18.5);
   N('Maître Dubois', LOC.atelier, 1.6, OUTF.dubois);
   N('Gérard the smith', LOC.smith, Math.PI, OUTF.gerard);
   N('Lebrun the baker', [248, 11.5], 0, OUTF.baker, () => !bakerySold(BAKERS[0]));
@@ -4432,9 +4443,10 @@ function startDay(d, resume) {
     if (!resume) { G.day = d; G.clock = 360; G.fed = false; G.gigs = {}; G.heat = 0; G.snap = { honest: G.st.earn.honest, shadow: G.st.earn.shadow, street: G.st.earn.street, spent: G.st.spentBread + G.st.spentOther, aura: G.aura }; P.hp = 100; G.x = LOC.spawn[0]; G.z = LOC.spawn[1]; G.h = Math.PI / 2; }
     P.hp = resume ? G.hp || 100 : 100; P.st = 100; P.carry = null; RT.mission = null; disperseCrowd(); for (const a of AG) a.dead = true; AG.length = 0; clearFixtures(); UI.says.forEach(s => s.el.remove()); UI.says.length = 0;
     applyDay(); castDawn(G.day); resetStreet(); placeAt(G.x, G.z, G.h); CAM.mode = 'follow'; setSky(hour(), D.oc); updFixtures(); POP.fill(); UI.dirty = true; RT.lastDistrict = null; RT.warned = {};
+    if (!resume) atticIn('dawn');                     // every day begins at home, with the family, four flights up
     if (!resume) { save(); store.set(SAVE_KEY + '-day', JSON.stringify(G)); }
     if (d === 3) SFX.tocsin(5); else if (d === 4) SFX.roll();
-    return () => { if (!resume && !G.flags['morn' + d]) { G.flags['morn' + d] = 1; const L = MORNING[d].slice(); CAM.mode = 'shot'; CAM.shot = [LOC.spawn[0] - 9.5, 4.4, LOC.spawn[1] - 1, LOC.spawn[0] - .5, 1.3, LOC.spawn[1]]; CAM.shotTall = [LOC.spawn[0] + .4, 4.6, LOC.spawn[1] - 12.5, LOC.spawn[0] - .8, 1, LOC.spawn[1] + .5]; if (d === 2 && !G.flags.rent) { G.flags.rent = 1; const r = Math.min(10, Math.max(0, G.sous - 4)); if (r) { addSous(-r, 'other'); deed('Paid ' + r + ' sous towards the overdue rent'); } L.splice(1, 0, ['Marguerite', r >= 10 ? 'And the landlord’s man came last night. The July quarter is overdue. I gave him ten sous from your purse, and he went away grumbling.' : r ? 'And the landlord’s man came last night. The July quarter is overdue. I gave him ' + r + ' sous from your purse, all we could spare, and he swore he would be back.' : 'And the landlord’s man came last night. The July quarter is overdue, and there was nothing in your purse to give him. He says he will be back with the bailiff.']); } if (G.family < 3) L.splice(1, 0, ['Lucie', G.family === 1 ? 'I am so tired, Jean-Baptiste. I only want to sleep.' : 'I am not hungry. Truly. Let Maman have mine.']); { const cm = castMorning(d); if (cm) L.splice(L.length - 1, 0, cm); }   /* a word about a neighbour, before the day's last instruction */ talk(L, () => { banner(D.title, D.dow + ', ' + D.date); if (d === 0 && !G.flags.howto) { G.flags.howto = 1; showQuickStart(); } }); } else banner(D.title, D.dow + ', ' + D.date); };
+    return () => { if (!resume && !G.flags['morn' + d]) { G.flags['morn' + d] = 1; const L = MORNING[d].slice(); if (!RT.attic) { CAM.mode = 'shot'; CAM.shot = [LOC.spawn[0] - 9.5, 4.4, LOC.spawn[1] - 1, LOC.spawn[0] - .5, 1.3, LOC.spawn[1]]; CAM.shotTall = [LOC.spawn[0] + .4, 4.6, LOC.spawn[1] - 12.5, LOC.spawn[0] - .8, 1, LOC.spawn[1] + .5]; } if (d === 2 && !G.flags.rent) { G.flags.rent = 1; const r = Math.min(10, Math.max(0, G.sous - 4)); if (r) { addSous(-r, 'other'); deed('Paid ' + r + ' sous towards the overdue rent'); } L.splice(1, 0, ['Marguerite', r >= 10 ? 'And the landlord’s man came last night. The July quarter is overdue. I gave him ten sous from your purse, and he went away grumbling.' : r ? 'And the landlord’s man came last night. The July quarter is overdue. I gave him ' + r + ' sous from your purse, all we could spare, and he swore he would be back.' : 'And the landlord’s man came last night. The July quarter is overdue, and there was nothing in your purse to give him. He says he will be back with the bailiff.']); } if (G.family < 3) L.splice(1, 0, ['Lucie', G.family === 1 ? 'I am so tired, Jean-Baptiste. I only want to sleep.' : 'I am not hungry. Truly. Let Maman have mine.']); { const cm = castMorning(d); if (cm) L.splice(L.length - 1, 0, cm); }   /* a word about a neighbour, before the day's last instruction */ talk(L, () => { banner(D.title, D.dow + ', ' + D.date); if (d === 0 && !G.flags.howto) { G.flags.howto = 1; showQuickStart(); } if (RT.attic) setTimeout(() => { if (RT.attic) tip('door', 'The door on the right goes down the stair to the street. Come back up with bread before midnight.'); }, 3800); }); } else banner(D.title, D.dow + ', ' + D.date); };
   });
 }
 function endDay(forced) {
@@ -6529,6 +6541,9 @@ function wayTarget() {
 function setTarget(x, z, name) { G.target = { x, z, name }; toast('Heading for ' + name + '. The chevron at your feet shows the way.', '', 'way'); }
 function clearTarget(quiet) { if (G.target && !quiet) toast('Target cleared.', '', 'way'); G.target = null; }
 function updWayfind(dt) {
+  // at home the chevron shows the way out to the stair, or, with bread in hand, to the table
+  if (RT.attic) { WAY.room = true; if (ATT.seq) { WAY.dir = null; return; } const q = at.apply(null, G.loaves + G.flour ? AT_TABLE : AT_DOOR), d = hyp(q[0] - P.x, q[1] - P.z); WAY.dir = d < 1.3 ? null : Math.atan2(q[0] - P.x, q[1] - P.z); return; }
+  if (WAY.room) { WAY.room = false; WAY.dir = null; WAY.cur = undefined; WAY.t = 0; }
   const T = wayTarget(); if (!T) { WAY.dir = null; return; }
   const d = hyp(T[0] - P.x, T[1] - P.z);
   if (G.target && d < 7) { toast('You have reached ' + G.target.name + '.', '', 'way'); clearTarget(true); WAY.dir = null; return; }
@@ -6544,11 +6559,11 @@ function updWayfind(dt) {
   WAY.dir = Math.atan2(ax - P.x, az - P.z);
 }
 function drawWayfind() {
-  if (WAY.dir === null || RT.mode !== 'play' || P.down > 0 || indoors()) return;
+  if (WAY.dir === null || RT.mode !== 'play' || P.down > 0 || (indoors() && !RT.attic)) return;
   WAY.cur = WAY.cur === undefined ? WAY.dir : WAY.cur + clamp(angDiff(WAY.cur, WAY.dir), -.15, .15);
-  const h = WAY.cur, c = Math.cos(h), s = Math.sin(h), r = 2.4 + Math.sin(RT.time * 3) * .1, x = P.x + s * r, z = P.z + c * r, y = (P.y || 0) + .12;
-  const col = G.target ? cWayBlue : cWayGold;                          // gold for the story, blue for a place you picked
-  for (const sd of [1, -1]) { const a = h + Math.PI + sd * .62, sa = Math.sin(a), ca = Math.cos(a); R.B.part(x + sa * .26, y, z + ca * .26, ca, sa, 0, 0, 0, 0, 0, 0, .12, .06, .55, col); }   // two arms meeting at the point
+  const k = RT.attic ? .62 : 1, h = WAY.cur, c = Math.cos(h), s = Math.sin(h), r = (RT.attic ? 1.05 : 2.4) + Math.sin(RT.time * 3) * .1, x = P.x + s * r, z = P.z + c * r, y = (P.y || 0) + .12;
+  const col = G.target && !RT.attic ? cWayBlue : cWayGold;             // gold for the story, blue for a place you picked
+  for (const sd of [1, -1]) { const a = h + Math.PI + sd * .62, sa = Math.sin(a), ca = Math.cos(a); R.B.part(x + sa * .26 * k, y, z + ca * .26 * k, ca, sa, 0, 0, 0, 0, 0, 0, .12 * k, .06, .55 * k, col); }   // two arms meeting at the point
 }
 // the pocket map's key: every place in it can be picked as a target
 function wireMapTargets(mk) {
@@ -6612,70 +6627,91 @@ function drawDriveBits(a) {                       // the box seat and the reins,
   for (const sd of [1, -1]) R.B.part(a.x, 0, a.z, c, s, 0, sd * .14, 1.5, .1, -.16, 1.05, .025, .025, 2.1, COLS.black);
 }
 
-/* ---------------- the attic ---------------- */
+/* ---------------- the attic ----------------
+   One room under the roof, seen like a doll's house: the near wall and the near slope of the roof are cut away, so the
+   whole room and everyone in it is in view. Every day starts here, with the family; you come back up with the bread. */
 const AX = 236, AZ = -640;                        // the set stands well outside the city, out of sight
 const ATT = { group: null, mats: {}, fam: [], seq: null, loaves: 0, cut: 0, eat: 0, pane: null, flame: null, gift: null };
 const AT_SEATS = { jb: [1.42, -.4, -Math.PI / 2], mother: [.4, -1.12, 0], lucie: [-.62, -.4, Math.PI / 2] };
-const AT_RECTS = [[-3.3, -2.5, -1.55, -.15], [-.42, -.86, 1.22, .06], [2.2, -2.5, 3.3, -1.45], [-3.3, 1.25, -1.75, 2.5]];   // bed, table, chest, bench (local x0 z0 x1 z1)
+const AT_DOOR = [3.05, 1.3], AT_TABLE = [1.5, -.4];
+const AT_RECTS = [[-3.3, -2.5, -1.55, -.15], [-.42, -.86, 1.22, .06], [2.2, -2.5, 3.3, -1.45], [-3.3, 1.25, -1.75, 2.5], [.3, 1.8, 2.0, 2.6], [-1.45, .1, -1.05, .42]];   // bed, table, chest, bench, his pallet, her basket (local x0 z0 x1 z1)
 const cBread = K(0xb7803e), cCrumb = K(0xe8d6a8);
 function buildAttic() {
   const g = new THREE.Group(); g.position.set(AX, 0, AZ); g.visible = false;
-  const mat = hex => ATT.mats[hex] || (ATT.mats[hex] = new THREE.MeshLambertMaterial({ color: hex }));
+  // lit softly all round, as a room is, rather than by the sun on one side
+  const mat = hex => ATT.mats[hex] || (ATT.mats[hex] = new THREE.MeshLambertMaterial({ color: hex, emissive: hex, emissiveIntensity: .3 }));
   const box = (w, h, d, x, y, z, hex, rx, ry) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), typeof hex === 'number' ? mat(hex) : hex); m.position.set(x, y, z); if (rx) m.rotation.x = rx; if (ry) m.rotation.y = ry; g.add(m); return m; };
-  const plaster = 0xcdb894, beam = 0x4a3424, board = 0x6a4a30, floor = 0x7a5536;
-  // floor boards, in strips
-  for (let i = 0; i < 9; i++) box(7.4, .1, .58, 0, -.05, -2.6 + i * .6 + .3, i % 2 ? floor : 0x70502f);
-  for (let i = 0; i < 9; i++) box(7.4, .1, i ? .021 : .012, 0, -.05, i ? -2.6 + i * .6 : -2.594, 0x35251a);   // and the dark joints between them (the fields outside would show through)
-  // walls: low under the eaves at the back and front, full-height gables at the ends
-  box(7.4, 1.6, .2, 0, .8, -2.7, plaster); box(7.4, 1.6, .2, 0, .8, 2.7, plaster);
-  box(.2, 3.6, 5.6, -3.6, 1.8, 0, plaster); box(.2, 3.6, 5.6, 3.6, 1.8, 0, plaster);
-  // the roof slopes, boarded underneath, with rafters
+  const plaster = 0xd9c7a0, beam = 0x4a3424, board = 0x7a5838, floor = 0x86603f, linen = 0xe6dcc6;
+  // the dark around the doll's house: nothing of the fields the set stands in
+  { const dark = new THREE.MeshBasicMaterial({ color: 0x17120d, side: THREE.DoubleSide, fog: false }), v = new THREE.Mesh(new THREE.BoxGeometry(34, 16, 34), dark); v.position.set(0, 6, 0); g.add(v);
+    for (const [x0, z0, x1, z1] of [[-17, 2.92, 17, 17], [-17, -17, 17, -2.82], [-17, -2.82, -3.72, 2.92], [3.72, -2.82, 17, 2.92]]) box(x1 - x0, .02, z1 - z0, (x0 + x1) / 2, .03, (z0 + z1) / 2, dark); }   // and the ground it stands on, blacked out round the floor
+  // floor boards, in strips, with dark joints, and a sill beam along the cut edge
+  for (let i = 0; i < 9; i++) box(7.4, .1, .58, 0, -.05, -2.6 + i * .6 + .3, i % 2 ? floor : 0x7e5a3a);
+  for (let i = 0; i < 9; i++) box(7.4, .1, i ? .021 : .012, 0, -.05, i ? -2.6 + i * .6 : -2.594, 0x3d2a1c);
+  box(7.6, .26, .22, 0, -.08, 2.8, beam);
+  // the back wall under the eaves, and the two gable ends, shaped to the roof
+  box(7.4, 1.6, .2, 0, .8, -2.7, plaster);
+  { const sh = new THREE.Shape(); sh.moveTo(-2.8, 0); sh.lineTo(2.9, 0); sh.lineTo(2.9, 1.5); sh.lineTo(0, 3.55); sh.lineTo(-2.8, 1.55); sh.lineTo(-2.8, 0);
+    const geo = new THREE.ExtrudeGeometry(sh, { depth: .2, bevelEnabled: false });
+    for (const sd of [-1, 1]) { const m = new THREE.Mesh(geo, mat(plaster)); m.rotation.y = Math.PI / 2; m.position.set(sd * 3.6 - .1, 0, 0); g.add(m); } }
+  // the back slope of the roof, boarded underneath, with its rafters, and the ridge
   const sl = Math.atan2(1.9, 2.7), len = hyp(2.7, 1.9) + .2;
-  for (const sd of [1, -1]) {
-    box(7.4, .08, len, 0, 1.6 + .95, sd * 1.35, board, sd * sl);
-    for (let i = -3; i <= 3; i++) box(.14, .16, len, i * 1.1, 1.6 + .88, sd * 1.35, beam, sd * sl);
-  }
-  box(7.4, .22, .22, 0, 3.45, 0, beam);                                   // ridge beam
-  box(7.4, .18, .18, 0, 2.2, -.9, beam); box(7.4, .18, .18, 0, 2.2, .9, beam);   // collar purlins
-  // a dormer window in the back slope: a bright pane that follows the sky, with glazing bars
+  box(7.4, .08, len, 0, 1.6 + .95, -1.35, board, -sl);
+  for (let i = -3; i <= 3; i++) box(.14, .16, len, i * 1.1, 1.6 + .88, -1.35, beam, -sl);
+  box(7.6, .22, .22, 0, 3.45, 0, beam);
+  // the dormer window: a pane that follows the sky, with its glazing bars
   ATT.pane = box(1.0, .9, .05, -.4, 1.85, -2.05, new THREE.MeshBasicMaterial({ color: 0xbcd4e6 }), sl);
   box(1.12, .08, .1, -.4, 2.3, -1.73, beam, sl); box(1.12, .08, .1, -.4, 1.42, -2.35, beam, sl); box(.06, .95, .08, -.4, 1.86, -2.04, beam, sl); box(1.0, .05, .08, -.4, 1.86, -2.04, beam, sl);
-  // the bed: frame, straw mattress, a red blanket, a bolster
-  box(1.5, .3, 2.2, -2.42, .22, -1.35, beam); box(1.38, .16, 2.08, -2.42, .44, -1.35, 0xc9b070); box(1.42, .08, 1.4, -2.42, .55, -1.0, 0x8a3a2e); box(1.2, .14, .3, -2.42, .58, -2.25, 0xe6dcc6);
-  // the table, the stools, a candle and a jug
+  // the bed his mother and sister share: frame, straw mattress, the red blanket folded square, a bolster
+  box(1.5, .3, 2.2, -2.42, .22, -1.35, beam); box(1.38, .16, 2.08, -2.42, .44, -1.35, 0xc9b070); box(1.42, .08, 1.3, -2.42, .55, -.95, 0x8a3a2e); box(1.42, .05, .2, -2.42, .6, -1.62, 0x9a4a3a); box(1.2, .14, .3, -2.42, .58, -2.25, linen);
+  // his own straw pallet under the front eaves, the blanket pulled straight
+  box(1.6, .14, .66, 1.15, .07, 2.2, 0xc9b070); box(1.2, .05, .62, 1.38, .16, 2.2, 0x6a5a48); box(.28, .12, .5, .5, .19, 2.2, linen);
+  // the table, three stools, a candle and a jug
   box(1.6, .07, .9, .4, .76, -.4, 0x7a5434); for (const [x, z] of [[-.32, -.78], [1.12, -.78], [-.32, -.02], [1.12, -.02]]) box(.08, .74, .08, x, .37, z, beam);
   for (const k in AT_SEATS) { const q = AT_SEATS[k]; box(.36, .06, .36, q[0], .44, q[1], 0x8a6040); for (const [dx, dz] of [[-.13, -.13], [.13, -.13], [-.13, .13], [.13, .13]]) box(.05, .42, .05, q[0] + dx, .21, q[1] + dz, beam); }
   box(.08, .2, .08, 1.0, .9, -.66, 0xeee4cc); ATT.flame = box(.05, .08, .05, 1.0, 1.04, -.66, new THREE.MeshBasicMaterial({ color: 0xffc860 }));
   box(.16, .24, .16, -.15, .91, -.62, 0x9a6a48);
-  // a chest, a crucifix, Jean-Baptiste's own bench with his tools, a line of washing, the door
-  box(1.0, .55, .6, 2.75, .28, -2.0, 0x5a3a24); box(1.02, .05, .62, 2.75, .57, -2.0, 0x4a3020);
+  // a shelf over the chest with the bowls and the pot, the chest with folded linen, the crucifix
+  box(1.1, .05, .26, 2.15, 1.18, -2.47, board); box(.2, .07, .2, 1.8, 1.24, -2.47, 0xb09a78); box(.2, .07, .2, 2.05, 1.24, -2.47, 0xb09a78); box(.24, .22, .22, 2.4, 1.31, -2.47, 0x3a3634);
+  box(1.0, .55, .6, 2.75, .28, -2.0, 0x5a3a24); box(1.02, .05, .62, 2.75, .57, -2.0, 0x4a3020); box(.5, .1, .4, 2.6, .64, -2.0, linen);
   box(.05, .45, .04, 1.2, 1.25, -2.58, beam); box(.26, .05, .04, 1.2, 1.36, -2.58, beam);
+  // Lucie's sewing basket by the bed, a shirt folded on it
+  box(.36, .18, .28, -1.25, .09, .26, 0xa8844a); box(.28, .04, .2, -1.25, .2, .26, 0xf2ecdc);
+  // his bench and tools, in the corner
   box(1.4, .08, .6, -2.55, .8, 1.9, 0x8a6040); for (const [x, z] of [[-3.15, 1.7], [-1.95, 1.7], [-3.15, 2.1], [-1.95, 2.1]]) box(.08, .78, .08, x, .39, z, beam);
   box(.5, .06, .1, -2.7, .87, 1.8, 0x9a9a9a); box(.09, .12, .5, -2.2, .9, 1.95, 0x6a4a30); box(.4, .14, .14, -2.95, .91, 2.05, 0xb08a58);
-  box(4.2, .02, .02, -1.2, 1.98, -1.85, 0x6a5a48); box(.55, .62, .03, -.9, 1.66, -1.85, 0xe6dcc6); box(.42, .5, .03, -1.75, 1.72, -1.85, 0x6a8aa8);
-  box(.08, 2.1, 1.0, 3.48, 1.05, 1.3, 0x4a3020); box(.1, 2.24, .1, 3.48, 1.12, .76, beam); box(.1, 2.24, .1, 3.48, 1.12, 1.84, beam); box(.1, .1, 1.18, 3.48, 2.2, 1.3, beam);
+  // the door down to the stair, in the gable end
+  box(.08, 2.1, 1.0, 3.48, 1.05, 1.3, 0x6a4a30); for (const y of [.5, 1.6]) box(.1, .1, .96, 3.44, y, 1.3, 0x4a3020);
+  box(.05, .03, .92, 3.43, .015, 1.3, new THREE.MeshBasicMaterial({ color: 0xffd88a }));          // light from the stairwell under the door box(.1, 2.24, .1, 3.48, 1.12, .76, beam); box(.1, 2.24, .1, 3.48, 1.12, 1.84, beam); box(.1, .1, 1.18, 3.48, 2.2, 1.3, beam); box(.06, .06, .12, 3.42, 1.05, .95, 0x9a9a9a);
   g.traverse(o => { o.castShadow = false; o.receiveShadow = false; });
   R.scene.add(g); ATT.group = g;
 }
 const at = (x, z) => [AX + x, AZ + z];
 function atticBounds(o) {
-  let x = o.x - AX, z = o.z - AZ; x = clamp(x, -3.15, 3.2); z = clamp(z, -2.2, 2.3);
+  let x = o.x - AX, z = o.z - AZ; x = clamp(x, -3.15, 3.2); z = clamp(z, -2.2, 2.45);
   for (const r of AT_RECTS) { const p = .32; if (x > r[0] - p && x < r[2] + p && z > r[1] - p && z < r[3] + p) {
     const dl = x - (r[0] - p), dr = r[2] + p - x, du = z - (r[1] - p), dd = r[3] + p - z, m = Math.min(dl, dr, du, dd);
     if (m === dl) x = r[0] - p; else if (m === dr) x = r[2] + p; else if (m === du) z = r[1] - p; else z = r[3] + p; } }
   o.x = AX + x; o.z = AZ + z;
 }
 function famAgent(name, o, x, z, h, extra) { const p = at(x, z), a = mkNpc(name, p[0], p[1], h, o, Object.assign({ noFace: false }, extra || {})); a.home = null; a.attic = true; return a; }
+// Lucie is at home when her own day has her at home (she may be out selling cockades, or at the Hôtel-Dieu)
+const lucieIn = () => typeof lucOn !== 'function' || !lucOn() || lucHome();
+// into the attic, with the family where they would be: 'door' coming up the stair, 'dawn' getting up in the morning
+function atticIn(how) {
+  if (P.mount) dismount(true); clearHeat(); disperseCrowd();
+  RT.attic = true; RT.popK0 = RT.popK; RT.popK = .0001; POP.clear(); ATT.group.visible = true; ATT.seq = null; ATT.loaves = 0; ATT.cut = ATT.eat = 0;
+  const p = how === 'dawn' ? at(1.4, 1.1) : at(2.75, 1.25); P.x = p[0]; P.z = p[1]; P.h = how === 'dawn' ? -2.3 : -Math.PI / 2; P.kx = P.kz = 0; P.speed = 0; P.carry = null;
+  for (const a of ATT.fam) a.dead = true;
+  ATT.fam = [how === 'dawn' ? famAgent('Marguerite', OUTF.mother, .25, -1.32, .55) : famAgent('Marguerite', OUTF.mother, -.5, -1.85, .3)];
+  if (lucieIn()) ATT.fam.push(famAgent('Lucie', OUTF.lucie, -1.62, -.75, Math.PI / 2, { bench: true }));
+  CAM.mode = 'room'; CAM.ax = undefined; setSky(15.5, .55); atticPane(); UI.dirty = true; RT.lastDistrict = 'home';
+}
 function enterAttic() {
   if (RT.mission) return;
   if (heatStars() > 0 && RT.unseen < 4) { toast('Not with the Watch watching you go in. Lose them first.', 'bad'); return; }
   fadeDo('<b>Four flights up</b>', () => {
-    if (P.mount) dismount(true); clearHeat(); disperseCrowd();
-    RT.attic = true; RT.popK0 = RT.popK; RT.popK = .0001; POP.clear(); ATT.group.visible = true; ATT.seq = null; ATT.loaves = 0; ATT.cut = ATT.eat = 0;
-    const p = at(2.75, 1.25); P.x = p[0]; P.z = p[1]; P.h = -Math.PI / 2; P.kx = P.kz = 0; P.speed = 0;
-    for (const a of ATT.fam) a.dead = true;
-    ATT.fam = [famAgent('Marguerite', OUTF.mother, -.5, -1.85, .3), famAgent('Lucie', OUTF.lucie, -1.62, -.75, Math.PI / 2, { bench: true })];
-    CAM.mode = 'room'; setSky(15.5, .55); UI.dirty = true; RT.lastDistrict = 'home';
+    atticIn('door');
     return () => { const h = hour(), lf = G.loaves + G.flour;
       say(ATT.fam[0], lf ? pick(['Is that bread? Let me see.', 'You have it! Put it on the table, son.', 'Bless you. Put it down here.']) : h < 12 ? pick(['Back already? There is nothing here to eat.', 'Have you found work?']) : h < 19 ? 'No bread yet? The day is not over.' : pick(['Nothing? …We will manage.', 'Lebrun will be closing soon, Jean-Baptiste.']), 4);
       tip('attic', lf ? 'Put the bread on the table, and the household eats. You can come and go as you like; the day ends when you eat, or sleep.' : 'This is home. Bring bread back here before midnight and put it on the table.'); };
@@ -6686,7 +6722,17 @@ function leaveAttic() {
   RT.attic = false; ATT.group.visible = false; ATT.seq = null; RT.freeze = false; RT.popK = RT.popK0 || 1; P.bench = false; P.benchY = 0; if (P.carry === 'loaf') P.carry = null;
   for (const a of ATT.fam) a.dead = true; ATT.fam = []; CAM.mode = 'follow'; RT.lastDistrict = null;
 }
-function exitAttic() { fadeDo('', () => { leaveAttic(); placeAt(LOC.spawn[0], LOC.spawn[1], Math.PI / 2); POP.fill(); setSky(hour(), DAYS[G.day].oc); }); }
+function exitAttic() { fadeDo('', () => { leaveAttic(); placeAt(LOC.spawn[0], LOC.spawn[1], Math.PI / 2); updFixtures(); POP.fill(); setSky(hour(), DAYS[G.day].oc); }); }
+// whoever of the family is speaking in the talk panel turns to him and talks with her hands
+function famSpeak(who) {
+  for (const a of ATT.fam) { const me = !!who && (who === a.name || who.indexOf(a.name + ',') === 0); a.talking = me; if (me && RT.attic && !a.scripted) { a.h = Math.atan2(P.x - a.x, P.z - a.z); if (a.bench) a.h0 = a.h; } }
+}
+// a word with his mother, at home: what she thinks of the day so far, and an hour's rest beside her
+function motherTalk() {
+  const lf = G.loaves + G.flour, h = hour(), price = DAYS[G.day].price;
+  const line = lf ? 'You have bread! Put it on the table, son.' : h < 9 ? pick(['Go on, Jean-Baptiste. The day will not wait for us.', 'Mind yourself out there.']) : h > 18 ? 'Nothing yet? …Then we will manage. We have managed before.' : G.sous >= price ? 'You have the price of a loaf in your purse. Go to Lebrun before he sells out.' : 'A loaf is ' + price + ' sous and you have ' + G.sous + '. I do not ask how you find the rest. Only come home.';
+  talk([['Marguerite', line, [{ t: 'Sit with her an hour', sub: 'Rest. The clock moves on an hour.', fn: () => fadeDo('You sit an hour with your mother' + (ATT.fam[1] ? ' and sister' : '') + '.', () => { passTime(60); P.hp = 100; P.st = 100; }) }, { t: 'Not now' }]]]);
+}
 function supperAsk() {
   const lf = G.loaves + G.flour;
   if (!lf) { talk([['Marguerite', pick(['There is nothing to put on it. Go and find us bread, Jean-Baptiste.', 'An empty table. Lebrun sells until the evening, if he has any left.', 'We have the heel of a heel. Go on, son. Find bread.'])]]); return; }
@@ -6695,19 +6741,21 @@ function supperAsk() {
   else supper();
 }
 function supper() {
-  const lf = G.loaves + G.flour, M = ATT.fam[0], L = ATT.fam[1]; if (!lf || !M || !L) return;
+  const lf = G.loaves + G.flour, M = ATT.fam[0]; if (!lf || !M) return;
   ATT.seq = { t: 0, n: Math.min(2, lf), said: 0 }; RT.freeze = true; P.carry = 'loaf';
-  for (const a of ATT.fam) { a.noFace = true; a.bench = false; a.scripted = true; }
+  for (const a of ATT.fam) { a.noFace = true; a.bench = false; a.scripted = true; a.talking = false; }
 }
 function seatAt(a, k) { const q = AT_SEATS[k], p = at(q[0], q[1]); a.x = p[0]; a.z = p[1]; a.h = q[2]; a.bench = true; a.benchY = 0; a.amp = 0; }
+function atticPane() { if (ATT.pane) { const h = hour(), day = h > 5.5 && h < 20.5 ? 1 - Math.max(0, h - 18.5) / 2 : 0; ATT.pane.material.color.setRGB(.12 + .62 * day, .16 + .66 * day, .3 + .6 * day); } }   // the dormer shows the time of day
 function updAttic(dt) {
   if (!RT.attic) return;
   const S = ATT.seq, M = ATT.fam[0], L = ATT.fam[1];
   if (ATT.flame) { const f = 1 + Math.sin(RT.time * 13) * .15 + Math.sin(RT.time * 7.3) * .1; ATT.flame.scale.set(f, f * 1.2, f); }
-  if (ATT.pane) { const h = hour(), day = h > 5.5 && h < 20.5 ? 1 - Math.max(0, h - 18.5) / 2 : 0; ATT.pane.material.color.setRGB(.12 + .62 * day, .16 + .66 * day, .3 + .6 * day); }
+  atticPane();
   R.cloudU.cloudS.value.w = 0;                                          // no cloud shadows indoors
   if (ATT.mpoi && M) { ATT.mpoi.x = M.x; ATT.mpoi.z = M.z; }
-  if (!S) { if (L && !L.dead && L.bench) L.h = Math.PI / 2; return; }
+  if ((ATT.objT = (ATT.objT || 0) - dt) <= 0 && !RT.mission) { ATT.objT = .5; const b = storyBeat(); setObjective(b ? b.t : ''); }   // the day's business, even up here
+  if (!S) { if (L && !L.dead && L.bench && !L.talking) L.h = Math.PI / 2; return; }
   S.t += dt; const t = S.t;
   // he carries the loaf to his place and sets it down
   const jb = AT_SEATS.jb, tp = at(jb[0] + .3, jb[1]);
@@ -6737,14 +6785,14 @@ function drawAttic() {
 function setupAttic() {
   buildAttic();
   const P2 = (x, z, r, label, use) => { const p = at(x, z); poi({ x: p[0], z: p[1], r, label: () => RT.attic && !ATT.seq ? label() : null, use }); };
-  P2(3.05, 1.3, 1.1, () => 'Go back down to the street', exitAttic);
-  P2(1.5, -.4, 1.35, () => G.loaves + G.flour ? (G.loaves + G.flour > 1 ? 'Put the bread on the table (two loaves)' : 'Put the bread on the table') : 'The table', supperAsk);
+  P2(AT_DOOR[0], AT_DOOR[1], 1.1, () => 'Go down to the street', exitAttic);
+  P2(AT_TABLE[0], AT_TABLE[1], 1.35, () => G.loaves + G.flour ? (G.loaves + G.flour > 1 ? 'Put the bread on the table (two loaves)' : 'Put the bread on the table') : 'The table', supperAsk);
   P2(-1.4, -1.3, 1.1, () => 'Lie down on the bed', () => {
     if (G.loaves + G.flour) { supperAsk(); return; }
     if (bastilleBlocks()) { toast('Not today. The whole Faubourg is marching on the Bastille — Lucie will not let you sleep through it.', 'bad'); return; }
     card({ kick: 'The attic', title: 'Go to Bed Hungry?', html: '<p style="text-align:center">There is no bread. If you sleep now, the household goes hungry tonight' + (G.family <= 1 ? ', <b class="bad">and it cannot bear another hungry night</b>' : '') + '.</p>', buttons: [{ label: 'Not yet', pri: true }, { label: 'Go to bed hungry', fn: () => endDay(false) }] });
   });
-  ATT.mpoi = poi({ x: 1e6, z: 1e6, r: 1.4, label: () => RT.attic && !ATT.seq && ATT.fam[0] ? 'Sit with your mother an hour' : null, use: () => fadeDo('You sit an hour with your mother and sister.', () => { passTime(60); P.hp = 100; P.st = 100; }) });
+  ATT.mpoi = poi({ x: 1e6, z: 1e6, r: 1.4, label: () => RT.attic && !ATT.seq && ATT.fam[0] ? 'Talk to your mother' : null, use: motherTalk });
 }
 
 /* ---------------- bread changing hands ---------------- */
@@ -8515,7 +8563,6 @@ function setupPOIs() {
   for (const b of BAKERS) poi({ x: b.x, z: b.z, r: 3, mk: 'shop', map: 'Bakery (' + b.name + ')', show: () => !bakerySold(b), label: () => { if (RT.mission) return null; if (b.id === 1 && G.day >= 2 && G.day <= 3 && !G.done.baker && !bakerySold(b)) return 'Push through to the baker’s door'; return bakerySold(b) ? 'Bakery — no bread left' : 'Buy a four-pound loaf — ' + breadPrice(b) + ' sous'; }, use: () => { if (b.id === 1 && G.day >= 2 && G.day <= 3 && !G.done.baker && !bakerySold(b)) bakerScene(); else buyBread(b); } });
   poi({ x: LOC.tavern[0], z: LOC.tavern[1], mk: 'shop', map: 'Tavern (lie low)', label: () => RT.mission ? null : 'Step into Au Tambour', use: () => tavernMenu('Au Tambour') });
   poi({ x: LOC.pomme[0], z: LOC.pomme[1], mk: 'shop', map: 'Tavern (lie low)', label: () => RT.mission ? null : 'Step into the Pomme de Pin', use: () => tavernMenu('À la Pomme de Pin') });
-  poi({ x: LOC.mother[0], z: LOC.mother[1], r: 2.4, label: () => (noM() && (hour() < 9 || hour() > 18.5)) ? 'Talk to your mother' : null, use: () => { const lf = G.loaves + G.flour; talk([['Marguerite', lf ? 'You have bread! Bring it up, my son, bring it up.' : hour() > 18 ? 'Nothing? …Then we will manage. We have managed before.' : G.sous >= DAYS[G.day].price ? 'You have the price of a loaf in your purse. Go to Lebrun before he sells out.' : 'A loaf is ' + DAYS[G.day].price + ' sous and you have ' + G.sous + '. I do not ask how you find the rest. Only come home.']]); } });
   poi({ x: LOC.atelier[0], z: LOC.atelier[1], mk: 'gig', map: 'Workshop: a day\u2019s work (+11)', show: () => sideSt('atelier') === 'open', label: () => { if (RT.mission) return null; return sideSt('atelier') === 'open' ? 'Work the day for Maître Dubois (+11 sous)' : 'Talk to Maître Dubois'; },
     use: () => { const s = sideSt('atelier'); if (s === 'open') gigAtelier(); else talk([['Maître Dubois', G.day === 2 ? 'It is Sunday, Jean-Baptiste. The shop is shut — and the way orders are, it may as well stay shut on Monday.' : G.day >= 3 ? 'No work. The district has called out every man, and I have locked up the tools. God knows when anyone will order a commode again.' : s === 'today' ? 'That is all the work I have. Nobody is buying furniture; the gentry are frightened and the rest are hungry.' : 'The day\u2019s work was given out hours ago. Come tomorrow morning — I take on hands until half past eleven.']]); } });
   poi({ x: LOC.bargeMaster[0], z: LOC.bargeMaster[1], mk: 'gig', map: 'Barge: a day\u2019s work (+12)', show: () => sideSt('barge') === 'open', label: () => RT.mission || G.day >= 4 ? null : sideSt('barge') === 'open' ? 'Unload the flour barge for the day (+' + BARGE_PAY[G.day] + ' sous)' : 'Talk to the barge master',
@@ -9442,7 +9489,7 @@ function catBuckLine(s) { return s.buckles && s.buckles.st === 'given' ? 'The Ju
 CAST.catherine = {
   name: 'Mère Catherine', home: FAUBOURG, net: 'stair', allies: ['angel', 'lucie', 'abbe'], perk: 'rumorAmp',
   init: () => ({ health: 3, water: {}, herring: null, buckles: null, wood: null, soup: 0, glow: null, sill: null, fallen: 0, found: null, end: null }),
-  outfit: () => Object.assign({}, OUTF.mother, { top: K(0x5a5a6a) }),
+  outfit: () => ({ top: K(0x5a5a6a), legs: K(0x3a3a40), skin: COLS.skin[3], hair: COLS.hair[4], hat: 3, hatC: K(0xd8d0bc), skirt: true, apron: K(0x8a8070), fichu: K(0x2a2628) }),   // not his mother: slate and sacking, a black kerchief
   slots: [
     { at: CATF, h: 2.2, when: s => !!s.fallen && !s.found, extra: { down: 1e9, fall: 1, lying: true, noFace: true } },
     { at: LOC.catherine, h: -1.57, when: s => !s.fallen && !s.end }
@@ -9875,7 +9922,7 @@ CAST.lucie.setup = () => {
     () => lucOn() && G.day === 3 && hour() >= 10 && hour() < 15 && castS('lucie').where[3] === 'greve' && castS('lucie').jman !== 'gone');
   // at home she is at the table, whatever the hour: a word with her there is only talk, never a scene
   const p = at(-1.62, -.75);
-  poi({ x: p[0], z: p[1], r: 1.1, label: () => RT.attic && !ATT.seq && ATT.fam[1] && lucOn() && lucHome() ? 'Talk to Lucie' : null,
+  poi({ x: p[0], z: p[1], r: 1.1, label: () => RT.attic && !ATT.seq && ATT.fam[1] && lucOn() && lucHome() ? 'Talk to your sister' : null,
     use: () => { castMeet('lucie'); const s = castS('lucie'), cl = castColdLine('lucie'); const L = lucTalk(s, G.day); talk(cl ? [cl].concat(L) : L); } });
 };
 Object.assign(CAST_RUMORS, {
