@@ -2254,7 +2254,9 @@ function Inst(geo, mat, cap) {
   this.m.instanceColor = new THREE.BufferAttribute(new Float32Array(cap * 3), 3); this.m.instanceColor.setUsage(THREE.DynamicDrawUsage);
   this.a = this.m.instanceMatrix.array; this.c = this.m.instanceColor.array; this.n = 0; this.cap = cap; this.m.count = 0;
 }
-// pivoted part of a figure standing at P with heading (c,s) and body pitch bp
+// pivoted part of a figure standing at P with heading (c,s) and body pitch bp. LEAN tips the figure being drawn, in the
+// world's axes, about the ground at its feet (a shear, which for these few degrees is as good as a rotation).
+const LEAN = { x: 0, z: 0, y: 0 };
 Inst.prototype.part = function (px, py, pz, c, s, bp, ox, oy, oz, ang, ly, sx, sy, sz, col, k) {
   if (this.n >= this.cap) return;
   const ca = Math.cos(ang), sa = Math.sin(ang);
@@ -2265,6 +2267,10 @@ Inst.prototype.part = function (px, py, pz, c, s, bp, ox, oy, oz, ang, ly, sx, s
   a[i + 4] = s * sA * sy; a[i + 5] = cA * sy; a[i + 6] = c * sA * sy; a[i + 7] = 0;
   a[i + 8] = s * cA * sz; a[i + 9] = -sA * sz; a[i + 10] = c * cA * sz; a[i + 11] = 0;
   a[i + 12] = px + c * ox + s * Cz; a[i + 13] = py + Cy; a[i + 14] = pz - s * ox + c * Cz; a[i + 15] = 1;
+  if (LEAN.x || LEAN.z) {
+    const lx = LEAN.x, lz = LEAN.z, up = py + Cy - LEAN.y;
+    a[i + 4] += lx * a[i + 5]; a[i + 6] += lz * a[i + 5]; a[i + 8] += lx * a[i + 9]; a[i + 10] += lz * a[i + 9]; a[i + 12] += lx * up; a[i + 14] += lz * up;
+  }
   cc[j] = col[0] * k; cc[j + 1] = col[1] * k; cc[j + 2] = col[2] * k; this.n++;
 };
 Inst.prototype.w = function (x, y, z, yaw, pitch, sx, sy, sz, col, k) { this.part(x, y, z, Math.cos(yaw), Math.sin(yaw), 0, 0, 0, 0, pitch, 0, sx, sy, sz, col, k); };
@@ -3077,25 +3083,94 @@ function horseFig(px, py, pz, c, s, bp, hc, n, m, sw, saddle, sk) {
   if (saddle) R.B.part(px, py, pz, c, s, bp, 0, 1.5, -.05, 0, 0, .62, .09, .74, saddle, sk || 1);
   R.D.flatAt(px, .16, pz, 1.1, COLS.black);
 }
+/* ---- weight: how a figure near the camera carries himself from one frame to the next ----
+   Everything is worked out from where he was drawn last and how long ago, so it looks the same at any frame rate and
+   the rest of the game need not know about it. v: his speed; lean: into a start, back on a stop; roll: into a turn;
+   e and yaw: coat-tails and skirts trailing behind him; su: the clock of a blow; k: the easing from one pose to the next. */
+const ease = u => u * u * (3 - 2 * u), damp = (r, dt) => 1 - Math.exp(-r * dt);
+function carriage(a, walks) {
+  let m = a._m; if (!m) m = a._m = { t: R.t, dt: 0, x: a.x, z: a.z, h: a.h, v: 0, vs: 0, w: 0, lean: 0, roll: 0, e: 0, ev: 0, yaw: 0, su: 0, atk: 0, aim: 0, pose: 0, k: 1, A: [0, 0, 0, 0], F: [0, 0, 0, 0] };
+  let dt = R.t - m.t; const d = hyp(a.x - m.x, a.z - m.z), dh = angDiff(m.h, a.h);
+  m.t = R.t; m.x = a.x; m.z = a.z; m.h = a.h;
+  if (dt > .25 || dt < 0 || d > 2.5) { m.v = m.vs = m.w = m.ev = m.yaw = 0; m.dt = 0; return m; }      // he was out of sight, or was set down somewhere else
+  m.dt = dt; if (!dt) return m;
+  m.v += ((walks ? Math.min(12, d / dt) : 0) - m.v) * damp(14, dt); m.vs += (m.v - m.vs) * damp(4.5, dt); m.w += ((walks ? dh / dt : 0) - m.w) * damp(10, dt);
+  m.lean += (clamp((m.v - m.vs) * .04, -.1, .13) - (a.wave > 0 ? .06 : 0) - m.lean) * damp(12, dt);
+  m.roll += (clamp(m.w * m.v * .006, -.13, .13) - m.roll) * damp(9, dt);
+  m.yaw = clamp(m.yaw - dh, -.45, .45) * Math.exp(-8 * dt);
+  const n = Math.ceil(dt / .02), q = dt / n, to = Math.min(.34, m.v * .036); for (let i = 0; i < n; i++) { m.ev += ((to - m.e) * 120 - m.ev * 8) * q; m.e += m.ev * q; }   // a spring, a little underdamped
+  m.e = clamp(m.e, -.25, .5);
+  return m;
+}
+/* A blow: back and up, then down fast, through, and home. Its clock runs 0 to .2 for the wind-up and .2 to .4 for the
+   swing; it lands at .4, the moment the game counts the hit, and settles until 1.5. a.hitU is where a.atk stands at the
+   hit: .4 for the player and his followers, 1 for a soldier, whose long wind-up is the warning. (An a.atk without a
+   hitU is only a raised arm.) a.swing starts a blow that is only for show. */
+const HIT = .4;
+const blowClock = (u, hit) => hit < .9 ? (u < hit ? u / hit * HIT : HIT + u - hit) : u < .74 ? u / .74 * .2 : .2 + Math.min(1, (u - .74) / .26) * .2;
+function blow(a, m) {
+  const hit = a === P ? HIT : a.hitU || 0;
+  if (a.fall || a.down > 0) { m.su = m.atk = 0; a.swing = 0; return 0; }
+  if (a.swing) { m.su = a.swing; a.swing = 0; m.F = m.A.slice(); }
+  else if (a.atk > 0 && hit) {
+    if (!(m.atk > 0) || a.atk < m.atk) m.F = m.A.slice();
+    m.su = hit > .9 && a.atk >= 1 ? Math.min(.62, Math.max(HIT, m.su + m.dt / .34)) : blowClock(a.atk, hit); m.atk = a.atk;          // (one who has missed hangs there, off his balance)
+  } else {
+    if (m.atk > 0) { m.atk = 0; if (m.su < .3) m.su = 0; }                                                                             // called off before it fell
+    if (m.su > 0) { m.su += m.dt / .34; if (m.su >= 1.5 || (m.su > .55 && (a.wave > 0 || a.aim || a.carry || a.push || a.tear > 0 || a.cheer))) m.su = 0; }   // whatever he does next cuts the settling short
+  }
+  return m.su;
+}
+// poses for the blow: right arm and its elbow, left arm and its elbow, twist, pitch, drop of the hips, wrist, reach of the weapon
+const REST = [-.06, -.3, -.06, -.3, 0, 0, 0, 0, 0];
+const BLOWS = {
+  swing: [[-2.6, -1, -.8, -.6, .5, -.1, .03, -.5, 0], [-1.25, -.1, .15, -.75, -.4, .17, .09, .12, 0], [-.4, -.12, .25, -.65, -.58, .2, .08, .2, 0]],
+  thrust: [[-.25, -1.35, -.85, -.75, .32, -.05, .03, 0, -.35], [-1.15, -.3, -1.35, -.12, -.24, .19, .11, 0, .5], [-1.05, -.4, -1.25, -.2, -.18, .16, .09, 0, .38]],
+  chop: [[-.7, -1.2, -1.1, -1, .3, -.1, .03, 0, -.35], [-1, -.35, -1.25, -.15, -.28, .2, .1, 0, 1.3], [-.8, -.35, -1.1, -.2, -.3, .22, .1, 0, 1.5]]
+};
+const _bl = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+function blowPose(su, kind, struck, from) {
+  const K = BLOWS[kind]; let A, B, q;
+  if (su < .2) { q = 1 - (1 - su / .2) ** 2; A = null; B = K[0]; }
+  else if (su < HIT) { q = ((su - .2) / .2) ** 1.7; A = K[0]; B = K[1]; }
+  else if (su < .62) { q = 1 - (1 - (su - HIT) / .22) ** 2; A = K[1]; B = K[2]; if (struck) q *= .22; }                                 // it stops against what it struck
+  else { q = ease(Math.min(1, (su - .62) / .88)); A = K[2]; B = REST; }
+  for (let i = 0; i < 9; i++) { let x = A ? A[i] : i < 4 && from ? from[i] : REST[i]; if (struck && su >= .62) x = lerp(K[1][i], x, .22); _bl[i] = lerp(x, B[i], q); }
+  return _bl;
+}
+const weaponOut = su => su <= 0 ? 0 : su < .15 ? ease(su / .15) : su < .8 ? 1 : 1 - ease(Math.min(1, (su - .8) / .7));   // from the shoulder to the charge, and back
 function drawPerson(a) {
   const o = a.o, sc = a.sc || 1, c = Math.cos(a.h), s = Math.sin(a.h), px = a.x, pz = a.z, t = R.t, far = a.far;
   const amp = a.amp || 0, moving = amp > .15, sw = Math.sin(a.ph) * amp, idle = moving ? 0 : 1;
+  const sit = a.bench || (a.sit && a.state === 'idle' && a.down <= 0 && !a.fall && a.home && d2(a.x, a.z, a.home[0], a.home[1]) < .04);
+  const gait = moving && !sit && !a.mount && !a.fall, run = clamp((amp - .75) * 4, 0, 1);
+  const m = far ? null : carriage(a, (gait || a.mount) && !(a === P && (P.boat || P.drive || P.ride)));
+  const su = m ? blow(a, m) : a.atk > 0 && a.hitU ? blowClock(a.atk, a.hitU) : 0;
+  const pr = a.fishing || a.tear > 0 || a.push ? 0 : a.prop !== undefined ? a.prop : o.prop;      // the mallet goes in the belt while he holds a rod (and while both hands are on a notice or a cart)
+  const kind = pr === 1 || pr === 2 ? 'thrust' : pr === 3 ? 'chop' : 'swing', bl = su > 0 ? blowPose(su, kind, a.struck, m && m.F) : null;
+  const ready = a === P && RT.mg && !bl;                                  // the mallet up, waiting for the moment
   let py = (a.y || 0), bp = a.fall ? -a.fall * 1.5 : 0;
+  LEAN.x = LEAN.z = 0; LEAN.y = py; if (m && !a.fall && Math.abs(m.roll) > .002) { LEAN.x = c * m.roll; LEAN.z = -s * m.roll; }
   // body language: lean into a walk, slump when fleeing or spent, breathe and shift weight when standing
   if (!a.fall) {
     const spent = a.state === 'flee' || a.state === 'retire' || (a === P && P.st < 25);
-    bp += moving ? .05 * amp + (spent ? .17 : 0) : (a.cheer ? -.04 : 0);
+    bp += moving ? .05 * amp + run * .05 + (spent ? .14 : 0) : (a.cheer ? -.04 : 0);
+    if (m) bp += m.lean; if (bl) bp += bl[5];
     if (a.push) bp += .3 + (a.heave || 0) * .16;                            // leaning into it
   }
   const breathe = 1 + Math.sin(t * 2.1 + a.id) * .018 * idle, hx = a.sway ? Math.sin(t * 2.4 + a.id) * .11 : Math.sin(t * .45 + a.id * 1.7) * .035 * idle;   // (swaying to a tune)
   if (a.mount) {
     horseFig(px, py, pz, c, s, bp, COLS.horse[a.mount - 1], .62, .35, Math.sin(a.ph) * amp * .7, o.top || cSaddle, .7); py += .72;
   } else R.D.flatAt(px, .16, pz, .46 * sc, COLS.black);
-  py += Math.abs(Math.cos(a.ph)) * amp * .05;
-  const sit = a.bench || (a.sit && a.state === 'idle' && a.down <= 0 && !a.fall && a.home && d2(a.x, a.z, a.home[0], a.home[1]) < .04);
+  // the hips sink as each foot takes his weight and rise as he passes over it (a skirt hides all but the rise)
+  const cph = Math.cos(a.ph), dy = !gait || o.skirt ? Math.abs(cph) * amp * .05 : (Math.abs(cph) * .065 * amp - .125 * amp * amp - (bl ? bl[6] * .4 : 0)) * sc, drop = bl && !gait && !sit && !a.mount && !o.skirt ? bl[6] * sc : 0;
+  py += dy - drop;
   if (sit) { py -= .44 - (a.bench ? a.benchY || 0 : 0); bp += .06; }
-  // one helper per instancer: x offset, pivot y/z, angle about the shoulder axis, offset along the limb, size, colour
-  const P_ = (I, ox, oy, oz, ang, ly, sx, sy, sz, col, k) => I.part(px, py, pz, c, s, bp, ox + hx, oy, oz, ang, ly, sx, sy, sz, col, k);
+  // one helper per instancer: x offset, pivot y/z, angle about the shoulder axis, offset along the limb, size, colour.
+  // (uc, us): the heading of what is being drawn; the hips' first, then the cloth's or the shoulders'
+  let uc = c, us = s; const face_ = h => { uc = Math.cos(h); us = Math.sin(h); };
+  const P_ = (I, ox, oy, oz, ang, ly, sx, sy, sz, col, k) => I.part(px, py, pz, uc, us, bp, ox + hx, oy, oz, ang, ly, sx, sy, sz, col, k);
+  const trail = m && !a.fall ? m.e : 0, cloth = m && !a.fall ? a.h + m.yaw : a.h;
   const B = R.B, Tp = R.Tp, Hs = R.Hs, top = o.top, legs = o.legs, skin = o.skin;
   const coat = o.coat !== undefined ? o.coat : (o.hat === 1 || o.hat === 4) && !o.skirt && !o.apron;
   /* legs, skirts */
@@ -3109,22 +3184,31 @@ function drawPerson(a) {
     }
   }
   else if (o.skirt) {
-    P_(Tp, 0, .93 * sc, 0, Math.PI + sw * .06, .46 * sc, .74 * sc, .92 * sc, .58 * sc, legs);                       // a flared skirt to the ankle
-    if (o.apron) P_(B, 0, .9 * sc, .2 * sc, -.13 + sw * .05, -.33 * sc, .4 * sc, .62 * sc, .03, o.apron);
-    if (!far) for (const sd of [1, -1]) P_(B, sd * .1, .05, sd * sw * .18 + .06, 0, 0, .12, .09, .24, cShoe);
+    const e = trail * .5 + sw * .06; face_(cloth);
+    P_(Tp, 0, .93 * sc, 0, Math.PI + e, .46 * sc, .74 * sc, .92 * sc, .58 * sc, legs);                              // a flared skirt to the ankle, its hem a little behind her
+    if (o.apron) P_(B, 0, .9 * sc, .2 * sc, -.13 + e, -.33 * sc, .4 * sc, .62 * sc, .03, o.apron);
+    face_(a.h); if (!far) for (const sd of [1, -1]) P_(B, sd * .1, .05 - dy + Math.max(0, -sd * cph) * amp * .07, -sd * sw * .18 + .06, 0, 0, .12, .09, .24, cShoe);
   } else {
+    // each leg is drawn just long enough to reach the ground from where the hip is, which reads as a knee that gives;
+    // the one swinging forward is drawn up clear of it
+    const cb = Math.cos(bp), lunge = bl && !gait ? (su < HIT ? su / HIT : su < .62 ? 1 : 1 - ease(Math.min(1, (su - .62) / .88))) : 0;
     for (const sd of [1, -1]) {
-      const la = sd * sw * .75;
-      P_(Tp, sd * .13 * sc, .84 * sc, 0, la, -.41 * sc, .24 * sc, .82 * sc, .25 * sc, legs);                       // tapered leg
-      P_(B, sd * .13 * sc, .84 * sc, .05, la, -.8 * sc, .15 * sc, .1, .28 * sc, cShoe);                            // shoe
+      const la = gait ? sd * sw * .75 : lunge * (sd < 0 ? -.4 : .3) + (moving ? sd * sw * .75 : 0), fa = la * (la > 0 ? .6 : .3);
+      const k = gait || lunge ? clamp((dy - drop + .84 * sc * cb - Math.max(0, -sd * cph) * (gait ? amp : 0) * .13 * sc - .05 * sc - .14 * sc * Math.abs(Math.sin(fa + bp))) / (.8 * sc * Math.cos(la + bp)), .7, 1.05) : 1;
+      P_(Tp, sd * .13 * sc, .84 * sc, 0, la, -.41 * k * sc, .24 * sc, .82 * k * sc, .25 * sc, legs);               // tapered leg
+      P_(B, sd * .13 * sc, .84 * sc - .8 * k * sc * Math.cos(la), .05 - .8 * k * sc * Math.sin(la), fa, 0, .15 * sc, .1, .28 * sc, cShoe);   // shoe, flatter to the ground than the leg is square
       if (!far) {
-        P_(B, sd * .13 * sc, .84 * sc, 0, la, -.71 * sc, .17 * sc, .07, .19 * sc, coat ? cShoe : COLS.black, .8);  // boot or stocking cuff
-        if (o.stripe) for (const st of [-.045, .045]) P_(B, sd * .13 * sc + st, .84 * sc, .118 * sc, la, -.38 * sc, .025, .64 * sc, .02, o.stripe);
+        P_(B, sd * .13 * sc, .84 * sc, 0, la, -.71 * k * sc, .17 * sc, .07, .19 * sc, coat ? cShoe : COLS.black, .8);  // boot or stocking cuff
+        if (o.stripe) for (const st of [-.045, .045]) P_(B, sd * .13 * sc + st, .84 * sc, .118 * sc, la, -.38 * k * sc, .025, .64 * k * sc, .02, o.stripe);
       }
     }
-    if (o.apron) P_(B, 0, 1.02 * sc, .17 * sc, 0, 0, .44 * sc, .74 * sc, .05, o.apron);
-    if (coat) P_(Tp, 0, .9 * sc, -.05, Math.PI + sw * .05 - .06, .27 * sc, .5 * sc, .56 * sc, .3 * sc, top, .92);   // coat-tails
+    if (coat) { face_(cloth); P_(Tp, 0, .9 * sc, -.05, Math.PI + sw * .05 - .06 + trail, .27 * sc, .5 * sc, .56 * sc, .3 * sc, top, .92); }   // coat-tails
   }
+  // above the hips he turns against his stride, and into a blow
+  const loaded = a.carry || pr === 9 || pr === 10 || sit || a.mount || a.fall;
+  const tw = (gait && !loaded ? -sw * .13 : 0) + (bl ? bl[4] : ready ? .3 : 0) + (m ? m.aim * .3 : 0);
+  face_(a.h + tw);
+  if (o.apron && !o.skirt && !a.mount && !sit) P_(B, 0, 1.39 * sc, .17 * sc, gait ? -.12 * Math.abs(sw) + Math.min(0, trail) : 0, -.37 * sc, .44 * sc, .74 * sc, .05, o.apron);
   /* torso */
   P_(Tp, 0, 1.17 * sc, 0, 0, 0, .58 * sc, .64 * sc * breathe, .34 * sc, top);
   if (!far) {
@@ -3137,7 +3221,7 @@ function drawPerson(a) {
   /* head: it turns to watch Jean-Baptiste go by */
   let hyT = 0;
   if (a !== P && !a.fall && a.dp < 6.5 && amp < .5 && !a.hostile && !a.mount) hyT = clamp(angDiff(a.h, Math.atan2(P.x - a.x, P.z - a.z)), -1.1, 1.1);
-  a.hyaw = (a.hyaw || 0) + (hyT - (a.hyaw || 0)) * .1;
+  a.hyaw = (a.hyaw || 0) + (hyT - (a.hyaw || 0)) * (m ? damp(6.3, m.dt) : .1);
   const hh = a.h + a.hyaw, hc = Math.cos(hh), hs = Math.sin(hh);
   const H_ = (I, ox, oy, oz, ang, ly, sx, sy, sz, col, k) => I.part(px, py, pz, hc, hs, bp, ox + hx, oy, oz, ang, ly, sx, sy, sz, col, k);
   const hyc = 1.68 * sc;
@@ -3159,7 +3243,7 @@ function drawPerson(a) {
   switch (capInHand || a.hatOff ? 0 : o.hat) {
     case 1: { const c2 = (hc - hs) * .7071, s2 = (hs + hc) * .7071; B.part(px, py, pz, c2, s2, bp, hx, hy, 0, 0, 0, .5 * sc, .07, .5 * sc, o.hatC); H_(B, 0, hy + .09, 0, 0, 0, .27 * sc, .14, .27 * sc, o.hatC); break; }
     case 2: H_(Hs, 0, hy - .02 * sc, -.01, 0, 0, .35 * sc, .2 * sc, .37 * sc, o.hatC);                                 // soft cap, slouched forward
-      H_(Tp, 0, hy + .04 * sc, -.02, 1.25 + Math.PI, -.12 * sc, .2 * sc, .26 * sc, .19 * sc, o.hatC, .92); break;
+      H_(Tp, 0, hy + .04 * sc, -.02, 1.25 + Math.PI - trail * .9, -.12 * sc, .2 * sc, .26 * sc, .19 * sc, o.hatC, .92); break;
     case 3: H_(Hs, 0, hy - .03 * sc, -.03, 0, 0, .38 * sc, .22 * sc, .4 * sc, o.hatC); if (!far) H_(R.Cy, 0, hy - .08 * sc, .0, 0, 0, .42 * sc, .04, .44 * sc, o.hatC, .95);
       if (o.capRib) H_(R.Cy, 0, hy - .03 * sc, -.03, 0, 0, .385 * sc, .055, .405 * sc, o.capRib); break;           // a ribbon round the crown
     case 4: H_(B, 0, hy + .2, 0, 0, 0, .33, .46, .33, o.hatC); if (o.plume) H_(B, .1, hy + .5, 0, 0, 0, .08, .2, .08, o.plume); break;
@@ -3171,7 +3255,8 @@ function drawPerson(a) {
     const Q_ = onHat ? H_ : P_; Q_(R.Cy, cx0, cy0, cz0, Math.PI / 2, 0, .15, .03, .15, ck === 1 ? COLS.green : COLS.blue); if (ck === 2) Q_(R.Cy, cx0, cy0, cz0 + .02, Math.PI / 2, 0, .08, .03, .08, COLS.red);
   }
   /* arms: upper arm and forearm, bent at the elbow */
-  let ra = -sw * .6, la = sw * .6, rb = -.42 - Math.max(0, -sw) * .3, lb = -.42 - Math.max(0, sw) * .3;
+  const swA = .6 + run * .15, bend = -.42 - run * .7;
+  let ra = -sw * swA, la = sw * swA, rb = bend - Math.max(0, -sw) * .3, lb = bend - Math.max(0, sw) * .3;
   if (!moving) { ra = -.06 + Math.sin(t * 2.1 + a.id) * .02; la = -.06; rb = lb = -.3; }
   if (sit) { ra = la = -.85; rb = lb = -.45; }
   if (a.fishing) { ra = -.95; rb = -.5; la = -.78; lb = -.72; }
@@ -3181,7 +3266,8 @@ function drawPerson(a) {
     if (speak) { ra = -.55 + Math.sin(t * 2.2 + a.id) * .25; rb = -1.1 + Math.sin(t * 5.3 + a.id) * .35; la = -.25; lb = -.55; } else if (!sit) { ra = la = .12; rb = lb = -.25; }
   }
   if (a.talking && !moving) { ra = -.55 + Math.sin(t * 2.2 + a.id) * .25; rb = -1.1 + Math.sin(t * 5.3 + a.id) * .35; la = sit ? -.85 : -.25; lb = sit ? -.45 : -.55; }   // the one of his family who is speaking
-  if (a.atk > 0) { ra = -2.5 * Math.sin(Math.min(1, a.atk) * Math.PI); rb = -.2; }
+  if (a.atk > 0 && !a.hitU && a !== P) { ra = -2.5 * Math.sin(Math.min(1, a.atk) * Math.PI); rb = -.2; }
+  if (ready) { const K = BLOWS[kind][0]; ra = K[0]; rb = K[1]; la = K[2]; lb = K[3]; }
   if (a.wave > 0) { ra = -2.7; rb = -.35 - (Math.sin(t * 12) * .5 + .5) * .7; }
   if (a.aim) { ra = -.9; rb = -.72; la = -1.2; lb = -.35; }
   if (a.carry) { ra = la = -.55; rb = lb = -1.15; }
@@ -3189,6 +3275,13 @@ function drawPerson(a) {
   if (a.tear > 0) { const k = a.tear; if (k < .62) { ra = -2.75; la = -2.45 + Math.sin(k * 30) * .08; rb = -.25; lb = -.4; } else { const u = (k - .62) / .38; ra = -2.75 + u * 2.3; rb = -.25 - u * .6; la = -2.45 + u * 1.6; lb = -.4; } }   // reach up, grip the corner, rip down
   if (a.clap) { const k = Math.sin(t * 13 + a.id) * .5 + .5; ra = la = -1.3; rb = lb = -.6 - k * .55; }      // clapping along
   if (a.cheer) { ra = -2.55 + Math.sin(t * 9 + a.id) * .32; rb = -.25 - (Math.sin(t * 9 + a.id) * .5 + .5) * .6; la = a.id % 3 ? -.2 : -2.5 + Math.cos(t * 9 + a.id) * .3; lb = a.id % 3 ? -.5 : -.3; }   // fist pumping
+  if (bl) { ra = bl[0]; rb = bl[1]; la = bl[2]; lb = bl[3]; }
+  if (m) {                                                                    // no pose is taken up all at once
+    const id = bl ? 15 : ready ? 14 : a.cheer ? 13 : a.clap ? 12 : a.tear > 0 ? 11 : a.push ? 10 : a.carry ? 9 : a.aim ? 8 : a.wave > 0 ? 7 : a.talking ? 6 : a.fishing ? 5 : sit ? 4 : moving ? 3 : a.chat ? 2 : 1, A = m.A;
+    if (id !== m.pose) { m.pose = id; m.k = bl ? 1 : 0; m.F0 = A.slice(); }
+    if (m.k < 1 && !bl) { m.k = Math.min(1, m.k + m.dt / .15); const q = ease(m.k), F = m.F0; ra = lerp(F[0], ra, q); rb = lerp(F[1], rb, q); la = lerp(F[2], la, q); lb = lerp(F[3], lb, q); }
+    A[0] = ra; A[1] = rb; A[2] = la; A[3] = lb; m.aim = clamp(m.aim + (a.aim && !bl ? 1 : -1) * m.dt / .16, 0, 1);
+  }
   const sy = 1.42 * sc, sxx = .33 * sc, L1 = .3 * sc, L2 = .3 * sc, sleeve = o.sleeve || top;
   const arm = (sd, ang, bend) => {
     const ox = sd * sxx, ey = sy - L1 * Math.cos(ang), ez = -L1 * Math.sin(ang), fa = ang + bend;
@@ -3200,14 +3293,18 @@ function drawPerson(a) {
   const RH = arm(1, ra, rb), LH = arm(-1, la, lb);
   const atHand = (h, I, ly, sx, sy2, sz, col, dang, k) => P_(I, h[0], h[1], h[2], h[3] + (dang || 0), -(L2 + ly), sx, sy2, sz, col, k);
   if (capInHand) atHand(RH, Hs, .12, .3, .16, .32, o.hatC);
-  const pr = a.fishing || a.tear > 0 || a.push ? 0 : a.prop !== undefined ? a.prop : o.prop;      // (and while both hands are on a notice or a cart)          // the mallet goes in the belt while he holds a rod
+  // a pike, a musket or a halberd is held in both hands and keeps its line whatever the shoulders do: it comes down from
+  // the shoulder to the charge (q), and the blow (bl[8]) drives it on
+  const wrist = bl ? bl[7] : ready ? -.45 : 0, aim = m ? ease(m.aim) : a.aim ? 1 : 0, q = Math.max(weaponOut(su), aim, ready ? 1 : 0), go = bl ? bl[8] : ready ? BLOWS[kind][0][8] : 0;
+  const long = (ox, oy, oz, ang, L, w, d, col, tip) => { P_(B, ox, oy, oz, ang, 0, w, L, d, col); if (tip) P_(B, ox, oy, oz, ang, tip[0], tip[1], tip[2], tip[3], COLS.steel); };
+  if (pr > 0 && pr < 4) face_(a.h);
   switch (pr) {
-    case 1: if (a.atk > 0 || a.aim) { P_(B, .4, 1.15, .2, -1.45, .5, .05, 2.7, .05, COLS.wood); P_(B, .4, 1.15, .2, -1.45, 1.95, .09, .3, .03, COLS.steel); } else { P_(B, .44, 0, .16, -.06, 1.35, .05, 2.7, .05, COLS.wood); P_(B, .44, 0, .16, -.06, 2.82, .09, .3, .03, COLS.steel); } break;
-    case 2: if (a.aim) { P_(B, .12, 1.42, .2, -Math.PI / 2, .5, .06, 1.4, .08, COLS.wood); P_(B, .12, 1.42, .2, -Math.PI / 2, 1.38, .03, .42, .03, COLS.steel); }
-      else { P_(B, -.31, .78, .05, -.12, .62, .06, 1.4, .08, COLS.wood); P_(B, -.31, .78, .05, -.12, 1.5, .03, .42, .03, COLS.steel); } break;
-    case 3: P_(B, .44, 0, .16, a.atk > 0 ? -1 : -.05, 1.2, .05, 2.4, .05, COLS.wood); P_(B, .44, 0, .16, a.atk > 0 ? -1 : -.05, 2.3, .05, .34, .28, COLS.steel); break;
-    case 5: atHand(RH, B, .25, .06, .5, .06, COLS.wood); atHand(RH, B, .52, .16, .15, .26, COLS.woodL); break;
-    case 6: atHand(RH, B, .45, .04, .95, .07, COLS.steel, -.5); break;
+    case 1: long(lerp(.44, .34, q), lerp(1.35, 1.2, q), lerp(.08, .75 + go, q), lerp(-.06, 1.52, q), 2.7, .05, .05, COLS.wood, [1.47, .09, .3, .03]); break;
+    case 2: long(lerp(-.31, .12, q), lerp(1.39, bl ? 1.24 : 1.42, q), lerp(-.02, .68 + go, q), lerp(-.12, Math.PI / 2, q), 1.4, .06, .08, COLS.wood, [.88, .03, .42, .03]); break;
+    case 3: long(.44 - .1 * q, 1.2, .1 + .45 * q, -.05 + go, 2.4, .05, .05, COLS.wood, [1.1, .05, .34, .28]); break;
+    case 5: { const x = RH[0], f = RH[3], y = RH[1] - (L2 + .03) * Math.cos(f), z = RH[2] - (L2 + .03) * Math.sin(f), g = f + wrist;             // it turns in the hand
+      P_(B, x, y, z, g, -.22, .06, .5, .06, COLS.wood); P_(B, x, y, z, g, -.49, .16, .15, .26, COLS.woodL); break; }
+    case 6: atHand(RH, B, .45, .04, .95, .07, COLS.steel, -.5 + wrist); break;
     case 7: atHand(RH, B, .12, .26, .34, .02, COLS.white); break;
     case 8: P_(B, .44, 0, .2, 0, .5, .04, 1, .04, COLS.wood); break;
     case 9: P_(B, 0, 1.52, 0, 0, 0, 1.36, .05, .07, COLS.wood); P_(R.Cy, .62, .78, 0, 0, 0, .3, .34, .3, COLS.woodL); P_(R.Cy, -.62, .78, 0, 0, 0, .3, .34, .3, COLS.woodL);
@@ -3218,6 +3315,7 @@ function drawPerson(a) {
     case 14: P_(B, .36, .98, .26, -.32, .34, .05, .82, .05, COLS.wood); P_(B, .36, .98, .26, -.32, .84, .17, .3, .17, COLS.lant, R.night > .3 ? 2.6 : 1.4); break;     // a pitch torch, held up
     case 13: P_(R.Cy, -.4, .98, .08, 0, 0, .44, .3, .44, cBandbox); P_(R.Cy, -.4, 1.14, .08, 0, 0, .47, .05, .47, cBandLid); break;     // a milliner's round bandbox at the hip
   }
+  face_(a.h + tw);
   if (a.lantern && R.night > .3) atHand(LH, B, .14, .17, .24, .17, COLS.lant, 0, 1.6);
   switch (a.carry) {
     case 'plank': P_(B, .28, 1.56, .1, 0, 0, .3, .07, 2.5, COLS.woodL); break;
@@ -3239,6 +3337,7 @@ function drawPerson(a) {
     case 'g:breast': P_(B, 0, 1.2, .42, 0, 0, .5, .55, .2, COLS.iron); break;
     case 'logs': P_(R.Cy, -.13, 1.08, .44, Math.PI / 2, 0, .13, .74, .13, cLog); P_(R.Cy, .13, 1.08, .44, Math.PI / 2, 0, .13, .74, .13, cLog); P_(R.Cy, 0, 1.25, .44, Math.PI / 2, 0, .13, .7, .13, cLog, 1.12); break;
   }
+  LEAN.x = LEAN.z = 0;
 }
 function drawWagon(a) {
   const c = Math.cos(a.h), s = Math.sin(a.h), B = R.B;
@@ -3402,11 +3501,14 @@ function followerFight(a, dt) {
   if (!(a.prop === PROP.pike || a.prop === PROP.club || a.prop === PROP.musket)) return false;
   if (d > 1.7) { step(a, f.x, f.z, 6.6, dt, 10); return true; }
   face(a, f.x, f.z, dt * 2); a.amp *= .8;
-  if (a.fcool <= 0) { a.fcool = rnd(.9, 1.5); a.atk = .01; crowdHit(f, a.prop === PROP.pike ? .6 : .45); }
+  if (a.fcool <= 0) { a.fcool = rnd(.9, 1.5); a.atk = .01; a.hitU = .4; a.struck = true; a.atkF = f; }
   return true;
 }
 function updFollower(a, dt) {
-  if (a.atk > 0) { a.atk += dt / .34; if (a.atk >= 1) a.atk = 0; }
+  if (a.atk > 0) {
+    a.atk += dt / .34; if (a.atkF && a.atk > .4) { const f = a.atkF; a.atkF = null; if (!f.dead && f.down <= 0) crowdHit(f, a.prop === PROP.pike ? .6 : .45); }   // the blow tells when it lands
+    if (a.atk >= 1) a.atk = 0;
+  }
   if (a.aimT > 0) { a.aimT -= dt; a.aim = a.aimT > 0; }
   if (followerFight(a, dt)) return;
   const N = RT.followers.length, k = a.slot || 0, dp = a.dp;
@@ -3516,6 +3618,7 @@ function updSol(a, dt) {
   }
   const see = dp < coverSight(U.sight) && NAV.los(a.x, a.z, P.x, P.z);
   if (see) RT.unseen = 0;
+  if (a.atk > 0 && a.state !== 'melee') a.atk = 0;           // knocked out of his own blow
   switch (a.state) {
     case 'chase':
       if (U.mount) {
@@ -3533,7 +3636,7 @@ function updSol(a, dt) {
       break;
     case 'reload': a.t -= dt; a.amp *= .8; if (dp < 2 && a.cool <= 0) { a.state = 'melee'; a.t = .5; } else if (a.t <= 0) a.state = 'chase'; break;
     case 'held': a.t -= dt; a.amp *= .8; face(a, P.x, P.z, dt); if (a.t <= 0) a.state = 'chase'; break;
-    case 'melee': face(a, P.x, P.z, dt * 2); a.t -= dt; a.atk = 1 - a.t / .5;
+    case 'melee': face(a, P.x, P.z, dt * 2); a.t -= dt; a.hitU = 1; a.atk = 1 - a.t / .5;
       if (a.t <= 0) { a.atk = 0; a.state = 'chase'; a.cool = .9; if (dp < 2.5) hurtPlayer(U.melee, a.x, a.z, false); }
       break;
     case 'windup': face(a, P.x, P.z, dt * 3); a.amp = 1; a.ph += dt * 14; a.t -= dt;
@@ -3712,10 +3815,10 @@ function hitSoldier(a, dmg) {
   crime('hitSol', a.u.tier);
 }
 function playerStrike() {
-  const reach = weaponReach(), fx = Math.sin(P.h), fz = Math.cos(P.h);
+  P.struck = false; const reach = weaponReach(), fx = Math.sin(P.h), fz = Math.cos(P.h);
   let best = null, bd = 1e9;
   for (const b of BRK) if (b.alive) { const dx = b.x - P.x, dz = b.z - P.z, dc = hyp(dx, dz), d = dc - b.r; if (d < reach && (dc < b.r + .6 || (dx * fx + dz * fz) / dc > -.2) && d < bd) { bd = d; best = b; } }
-  if (best) { hitBreakable(best, G.weapon ? 2 : 1); RT.graceT = RT.time + 2.5; return; }
+  if (best) { P.struck = true; hitBreakable(best, G.weapon ? 2 : 1); RT.graceT = RT.time + 2.5; return; }
   let grace = RT.graceT > RT.time; if (!grace) for (const b of BRK) if (b.alive && d2(b.x, b.z, P.x, P.z) < 49) { grace = true; break; }
   // in a fight, a swing meant for a soldier never lands on the bystander beside him
   if (!grace) for (const a of AG) if (a.kind === 'sol' && !a.dead && (a.hostile || a.down > 0) && !a.follow && !a.ally && d2(a.x, a.z, P.x, P.z) < 36) { grace = true; break; }
@@ -3726,7 +3829,7 @@ function playerStrike() {
     const dx = a.x - P.x, dz = a.z - P.z, d = hyp(dx, dz); if (d > (foe ? reach + (a.mount ? .8 : 0) : Math.min(reach, 2.1)) || (dx * fx + dz * fz) / (d || 1) < (foe ? .35 : .62)) continue;
     const pri = d + (a.kind === 'sol' && a.hostile ? -3 : a.culprit ? -2.5 : a.kind === 'sol' ? 0 : 1.5); if (pri < bd) { bd = pri; tgt = a; }
   }
-  if (!tgt) return;
+  if (!tgt) return; P.struck = true;
   if (tgt.culprit && tgt.kind !== 'sol') { RT.graceT = RT.time + 2.5; strikeCulprit(tgt); return; }     // caught in the act: no cost to the striker
   if (tgt.kind === 'sol' && !tgt.militia) { if (tgt.hostile) RT.graceT = RT.time + 2.5; hitSoldier(tgt, G.weapon ? 2.5 : 1.2); } else hitCivilian(tgt);
 }
@@ -4539,7 +4642,7 @@ function updTiming(dt) {
   m.pos += m.dir * m.speed * dt; if (m.pos > 1) { m.pos = 1; m.dir = -1; } if (m.pos < 0) { m.pos = 0; m.dir = 1; }
   m.cool -= dt; showMeter(m.label, m.got + ' / ' + m.need, 'time', m.pos, m.z0, m.z1);
   if ((IN.take('strike') || IN.take('act')) && m.cool <= 0) {
-    m.cool = .22; P.atk = .01; P.atkHit = true;
+    m.cool = .22; P.atk = .2; P.atkHit = P.struck = true;
     if (m.pos >= m.z0 - .02 && m.pos <= m.z1 + .02) { m.got++; if (Math.abs(m.pos - (m.z0 + m.z1) / 2) < m.width * .22) m.perfect++; if (m.onHit) m.onHit(m); else SFX.wood(); m.z0 = rnd(.08, .92 - m.width); m.z1 = m.z0 + m.width; m.speed *= 1.04; }
     else { m.miss++; SFX.bad(); passTime(6); }
     if (m.got >= m.need) { const f = m.done, q = { perfect: m.perfect, miss: m.miss }; RT.mg = null; RT.freeze = false; hideMeter(); f(q); }
@@ -12268,7 +12371,7 @@ function gmFolkTick(dt) {
       const q = gmW(w[0], w[1]); step(a, q[0], q[1], 2.6, dt);
       if (lx < 2.2) a.dead = true;                     // down the stair with it
     } else if (a.role === 'swing') {
-      a.st = (a.st || 0) - dt; if (a.st <= 0) { a.st = rnd(3, 5); a.atk = .01; if (GMS.chand && GMS.chand.alive && GMS.chand.hp > 2 && rnd() < .3) hitBreakable(GMS.chand, 1);     /* he shakes it; somebody else has to finish it */ }
+      a.st = (a.st || 0) - dt; if (a.st <= 0) { a.st = rnd(3, 5); a.swing = .01; if (GMS.chand && GMS.chand.alive && GMS.chand.hp > 2 && rnd() < .3) hitBreakable(GMS.chand, 1);     /* he shakes it; somebody else has to finish it */ }
     }
     if (a.lines && a.dp < 9 && (a.said || 0) < RT.time) { a.said = RT.time + rnd(8, 14); say(a, pick(a.lines), 2.6); }
   }
@@ -13428,7 +13531,7 @@ ENCOUNTERS.push({ id: 'drunk', cap: 2, w: 1,
           if (this.wt > (this.quick ? .6 : 3.2)) { this.ph = 2; this.sw = 0; say(a, pick(['Take that!', 'Hah!', 'Come here!']), 1.6); }
           if (a.dp > 14) { this.ph = 9; say(a, 'Coward! Come back here!', 2.6); encSing(a, 2.5); this.done = 'passed'; }
         } else if (this.ph === 2) {                                      // the swing: a long, slow one
-          this.sw += dt; face(a, P.x, P.z, dt * 3); a.atk = Math.min(1, this.sw / .7);
+          this.sw += dt; face(a, P.x, P.z, dt * 3); a.hitU = 1; a.atk = Math.min(1, this.sw / .7);
           if (this.sw >= .7 && !this.swung) { this.swung = true; a.culprit = true; a.onStruck = () => { this.ko = true; addAura(3, 'one clean blow, and he swung first'); }; if (a.dp < 1.9 && P.inv <= 0) hurtPlayer(4, a.x, a.z, false); else FX.dust(a.x + Math.sin(a.h), a.z + Math.cos(a.h), 1); }
           if (this.sw > 2.4) { a.atk = 0; a.culprit = false; a.onStruck = null; this.swung = false; this.ph = 1; this.wt = 0; this.quick = false; }
         }
@@ -14137,7 +14240,7 @@ function konPass(m) {
 function konBeaten(m) {
   const q = m.stop, k = q.k, f = m.f; q.ph = 'beaten'; q.t = 0;
   for (const a of k.men) if (!a.dead) { a.gx = f.x + rnd(-1.1, 1.1); a.gz = f.z + rnd(-1.1, 1.1); a.path = null; a.fx = f.x; a.fz = f.z; a.state = 'gather'; }
-  const hit = n => encAfter(() => { if (f.dead) return; const a = pick(k.men.filter(x => !x.dead)); if (a) { a.atk = .35; face(a, f.x, f.z, 1); } SFX.thud(); if (n === 1) { f.down = 9; f.fall = 0; } }, n * 450);
+  const hit = n => encAfter(() => { if (f.dead) return; const a = pick(k.men.filter(x => !x.dead)); if (a) { a.swing = .1; a.struck = true; face(a, f.x, f.z, 1); } SFX.thud(); if (n === 1) { f.down = 9; f.fall = 0; } }, n * 450);
   hit(0); hit(1); hit(2); hit(3);
   encAfter(() => { const a = pick(k.men.filter(x => !x.dead)); if (a) sayMust(a, pick(['Spy!', 'Go back to your Austrians!', 'German!']), 2.4); }, 1300);
   // he gets up and runs into the dark; they let him go, laughing
@@ -14393,7 +14496,7 @@ function thPerform(dt) {
   // the beats the crowd answers: the slapstick, the vanishing, the bow
   const was = TH.last || 0; TH.last = t;
   const at = s => was < s && t >= s;
-  if (at(4.6)) { ar.atk = .3; SFX.thump(); thCrowd(1.4); SFX.laugh && SFX.laugh(); }
+  if (at(4.6)) { ar.swing = .15; ar.struck = true; SFX.thump(); thCrowd(1.4); SFX.laugh && SFX.laugh(); }
   if (at(7.6)) SFX.door();
   if (at(8.7)) { thCrowd(1.6); SFX.laugh && SFX.laugh(); }
   if (at(9.4)) { thCrowd(2); SFX.cheer(.5); }
@@ -14782,7 +14885,7 @@ function tryStrike() {
   if (P.boat || (indoors() && !RT.gm)) return;
   if (P.drive) { toast('Both hands on the reins. ' + keyName('act') + ' to climb down.', '', 'drive'); return; }
   if (G.ammo > 0 && P.reload <= 0 && !meleeNear()) { playerShoot(); return; }
-  P.atk = .01; P.atkHit = false; SFX.swing(); scarePigeons(P.x, P.z, 5); littleStrike();
+  P.atk = .01; P.atkHit = P.struck = false; SFX.swing(); scarePigeons(P.x, P.z, 5); littleStrike();
 }
 function updatePrompt() {
   if (ATT.seq || GIFTS.length) { RT.near = null; setPrompt(null); return; }
