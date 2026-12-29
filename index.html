@@ -94,6 +94,7 @@ h1,h2,h3{font-family:var(--serif);font-weight:700;margin:0;letter-spacing:.02em}
 #objTxt{display:block;animation:objIn .35s}
 #hObj.mini{padding:4px 12px}
 #hObj.mini b{display:block !important;margin:0}
+#hObj.mini b::after{content:'';display:inline-block;margin:0 0 2px 5px;border:4px solid transparent;border-top-color:currentColor;border-bottom:0}
 #hObj.mini #objTxt{display:none}
 @keyframes objIn{from{opacity:0}to{opacity:1}}
 @keyframes flash{50%{background:#fff3c4}}
@@ -834,7 +835,16 @@ const COL = (() => {
     }
     return false;
   }
-  return { rect, circ, seg, resolve, solidAt, all };
+  // does anything built stand between two points in the air?
+  function hides(ax, ay, az, bx, by, bz) {
+    const n = Math.ceil(hyp(bx - ax, bz - az) / 2);
+    for (let i = 1; i < n - 1; i++) {
+      const t = i / n, x = ax + (bx - ax) * t, z = az + (bz - az) * t, a = grid.get(key(Math.floor(x / CS), Math.floor(z / CS))); if (!a) continue;
+      const y = ay + (by - ay) * t; for (const o of a) if (o.t === 0 && !o.off && !o.low && o.h > y && x > o.x0 && x < o.x1 && z > o.z0 && z < o.z1) return true;
+    }
+    return false;
+  }
+  return { rect, circ, seg, resolve, solidAt, hides, all };
 })();
 
 /* ---- navigation grid: walkability, sight lines, flow fields, A* ---- */
@@ -3529,6 +3539,7 @@ function civDest(a) {
   if (p && goTo(a, p[0], p[1])) a.state = 'wander'; else { a.state = 'idle'; a.t = rnd(1, 3); }
 }
 function updCiv(a, dt) {
+  if (a.work && (a.down > 0 || a.follow || a.scripted || a.state === 'flee')) { a.work = false; a.carry = null; }      // he puts his load down for anything out of the ordinary
   if (a.down > 0) {
     a.down -= dt; a.fall = Math.min(1, a.fall + dt * 5); a.amp = 0;
     if (a.down <= 0) { if (a.follow) a.state = 'follow'; else fleeFrom(a, P.x, P.z, 6); }
@@ -3536,7 +3547,7 @@ function updCiv(a, dt) {
   }
   if (a.fall > 0) a.fall = Math.max(0, a.fall - dt * 3);
   switch (a.state) {
-    case 'wander': if (followPath(a, a.spd, dt)) { a.state = 'idle'; a.t = rnd(2, 8); if (a.spd0) { a.spd = a.spd0; a.spd0 = 0; } tryChat(a); } break;
+    case 'wander': if (followPath(a, a.spd, dt)) { a.state = 'idle'; a.t = a.work ? rnd(.6, 2.5) : rnd(2, 8); if (a.spd0) { a.spd = a.spd0; a.spd0 = 0; } tryChat(a); } break;
     case 'idle': a.amp *= .85; a.t -= dt;
       if (a.chat) { const b = a.chat; if (b.dead || b.chat !== a || b.state !== 'idle' || d2(a.x, a.z, b.x, b.z) > 16) { a.chat = null; a.fx = undefined; } else { a.fx = b.x; a.fz = b.z; } }
       if (a.fx !== undefined) face(a, a.fx, a.fz, dt); if (a.t <= 0) { if (a.fixed) a.t = 5; else { if (a.chat) { a.chat = null; a.fx = undefined; } civDest(a); } } break;
@@ -3698,6 +3709,47 @@ const POP = {
     if (night) return r < .6 ? 'artisan' : r < .9 ? 'woman' : 'bourgeois';
     return r < .44 ? 'artisan' : r < .78 ? 'woman' : r < .87 ? 'child' : r < .93 ? 'bourgeois' : r < .97 ? 'water' : 'priest';
   },
+  // Until the shops are open, the people about are on their way to work. There are no more of them than before, but they are
+  // put where he is going: out of sight ahead, walking his way, while those left far behind him are let go.
+  early() { const h = G.clock / 60; return h >= 5 && h < 8.75; },
+  worker(x, z) {
+    const r = rnd(), t = r < .46 ? 'artisan' : r < .78 ? 'woman' : r < .94 ? 'water' : 'child', a = mkCiv(t, x, z), k = rnd();
+    a.amb = a.work = true; a.spd = rnd(2.1, 2.8); a.t = rnd(0, .4);
+    if (t === 'woman') { if (k < .55) a.carry = 'basket'; }
+    else if (t === 'artisan' && G.day < 2) {                                 // Friday and Saturday: tools and timber. Sunday is a day of rest, and from Monday the shops are shut
+      if (k < .42) a.o.prop = PROP.club; else if (k < (/Antoine/.test(districtAt(x, z)) ? .66 : .5)) a.carry = 'plank'; else if (k < .78) a.carry = 'sack';
+      if (k < .66 && !a.o.apron) a.o.apron = K(0x7a5a38);
+    }
+    if (a.carry) a.spd = rnd(1.8, 2.3);
+    return a;
+  },
+  front(a) { const dx = a.x - P.x, dz = a.z - P.z, d = hyp(dx, dz); return d < 70 && (d < 9 || -(dx * Math.sin(CAM.yaw) + dz * Math.cos(CAM.yaw)) > d * .55); },
+  ahead(r0, r1, seen) {                                                       // a worker in front of him: in plain sight (seen), or round a corner, coming his way
+    const h0 = CAM.yaw + Math.PI; let far = null;
+    for (let k = 0; k < 14; k++) {
+      const an = h0 + rnd(-.75, .75), r = rnd(r0, r1), x = P.x + Math.sin(an) * r, z = P.z + Math.cos(an) * r;
+      if (!NAV.free(x, z) || noGo(x, z)) continue;
+      const vis = NAV.los(P.x, P.z, x, z) || NAV.los(CAM.x, CAM.z, x, z);
+      if (vis !== !!seen) { if (vis && r > 66) far = [x, z]; continue; }
+      far = [x, z]; break;
+    }
+    if (!far) return null;
+    const a = this.worker(far[0], far[1]), b = rnd(-34, seen ? 40 : 6), q = NAV.randomNear(P.x + Math.sin(h0) * b, P.z + Math.cos(h0) * b, 0, 12);
+    if (q && !noGo(q[0], q[1]) && goTo(a, q[0], q[1])) a.state = 'wander';
+    if (seen) a.h = rnd(TAU);
+    return a;
+  },
+  dawn(n) {
+    let f = 0, back = null, bd = 48 * 48;
+    for (const a of AG) {
+      if (a.dead || !a.amb) continue; if (this.front(a)) { f++; continue; }
+      if (a.kind !== 'civ' || a.keep || a.fixed || a.scripted || a.follow || a.chat || a.down > 0 || a.hostile || (a.state !== 'wander' && a.state !== 'idle')) continue;
+      const d = d2(a.x, a.z, P.x, P.z); if (d > bd && (d > 95 * 95 || !NAV.los(CAM.x, CAM.z, a.x, a.z))) { bd = d; back = a; }
+    }
+    if (f >= 9) return n < this.target() ? this.spawn(52, 100) : undefined;
+    if (n >= this.target()) { if (!back) return; back.dead = true; }
+    if (!this.ahead(34, 78, false) && n < this.target()) this.spawn(52, 100);
+  },
   spawn(r0, r1) {
     let p = null;
     for (let k = 0; k < 6; k++) { const q = NAV.randomNear(P.x, P.z, r0, r1); if (!q || noGo(q[0], q[1])) continue; p = q; if (r0 < 30 || !NAV.los(P.x, P.z, q[0], q[1])) break; }
@@ -3705,8 +3757,8 @@ const POP = {
     const t = this.typeAt(p[0], p[1]), a = t === 'militia' ? mkSol('militia', p[0], p[1], { ally: true, state: 'patrol' }) : mkCiv(t, p[0], p[1]);
     a.amb = true; if (a.kind === 'civ') { a.state = 'idle'; a.t = rnd(0, 2); } else { a.kind = 'civ'; a.state = 'idle'; a.t = rnd(0, 2); a.militia = true; }
   },
-  update(dt) { this.t -= dt; if (this.t > 0) return; this.t = .3; let n = 0; for (const a of AG) if (a.amb && !a.dead) n++; if (n < this.target()) this.spawn(52, 100); },
-  fill() { const want = this.target(); let n = 0; for (const a of AG) if (a.amb && !a.dead) n++; for (; n < want; n++) this.spawn(9, 95); },
+  update(dt) { this.t -= dt; if (this.t > 0) return; this.t = .3; let n = 0; for (const a of AG) if (a.amb && !a.dead) n++; if (this.early() && !indoors()) this.dawn(n); else if (n < this.target()) this.spawn(52, 100); },
+  fill() { const want = this.target(); let n = 0; for (const a of AG) if (a.amb && !a.dead) n++; if (this.early()) for (let k = 0; k < 8 && n < want; k++) if (this.ahead(8, 46, true)) n++; for (; n < want; n++) this.spawn(9, 95); },
   clear() { for (const a of AG) if (a.amb) a.dead = true; }
 };
 // people and props with a fixed place in the world appear when the player is near enough to see them
@@ -3927,7 +3979,8 @@ function updateCamera(dt) {
   CAM.lane += (laneT - CAM.lane) * Math.min(1, dt * 1.6); const LN = CAM.lane, dist = CAM.dist * (1 - .4 * LN) * (P.drive || P.ride ? 1.35 : 1);
   // fishing: high over the shoulder on the rod side, aimed at the float (over the quay parapet, clear of his head on a phone)
   CAM.fk = (CAM.fk || 0) + ((FISH.on ? 1 : 0) - (CAM.fk || 0)) * Math.min(1, dt * 2.5); const FK = CAM.fk > .002 ? CAM.fk : 0;
-  const fov = VIEL.on ? (R.w < R.h ? 70 : 54) : lerp(56 + 8 * LN, 46, FK);     // busking: wide enough for the crowd if (Math.abs(R.cam.fov - fov) > .05) { R.cam.fov = fov; R.cam.updateProjectionMatrix(); R.pU.uScale.value = R.h * R.pr / (2 * Math.tan(fov * Math.PI / 360)); }
+  const fov = VIEL.on ? (R.w < R.h ? 70 : 54) : lerp(56 + 8 * LN, 46, FK);     // busking: wide enough for the crowd
+  if (Math.abs(R.cam.fov - fov) > .05) { R.cam.fov = fov; R.cam.updateProjectionMatrix(); R.pU.uScale.value = R.h * R.pr / (2 * Math.tan(fov * Math.PI / 360)); }
   // pull the camera in when a building stands between it and Jean-Baptiste
   const sx = Math.sin(CAM.yaw), sz = Math.cos(CAM.yaw); let dmax = dist;
   for (let d = .6; d <= dist; d += .45) if (COL.solidAt(P.x + sx * d, P.z + sz * d, .4, true)) { dmax = Math.max(.3, d - .7); break; }   // cornered: rise overhead
@@ -4113,9 +4166,10 @@ function setPrompt(action, text) {
 function setObjective(text) {
   if (text === UI.obj) return; UI.obj = text; const el = $('hObj');
   if (!text) { el.classList.add('hide'); return; }
-  $('objTxt').textContent = text; el.classList.remove('hide', 'flash'); void el.offsetWidth; el.classList.add('flash');
-  objOpen(7000);                                      // a new objective shows in full, then folds to just the word
+  $('objTxt').textContent = text; el.classList.remove('hide'); objShow();
 }
+// a new objective shows in full, then folds to just the word
+function objShow() { const el = $('hObj'); if (!UI.obj) return; el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); objOpen(7000); }
 // The objective folds down to its label so it isn't in the way; hover or tap opens it again.
 function objOpen(ms) {
   const el = $('hObj'); el.classList.remove('mini'); clearTimeout(UI.objTm);
@@ -5177,17 +5231,31 @@ function drawPigeons() {
   }
 }
 
-/* ---- chimney smoke near the player: thicker at breakfast and supper ---- */
+/* ---- chimney smoke down the street: from the chimneys in view, thicker at breakfast and supper ---- */
 let _smokeT = 0, _smokers = [];
+const _smV = new THREE.Vector3();
+function chimneyPuff(c, age) {
+  const k = rnd(.62, .74), s = c[4], life = rnd(6, 9); if (age >= life) return;
+  FX.spawn(c[0] + rnd(-.1, .1), c[1], c[2] + rnd(-.1, .1), rnd(.25, .6), rnd(.7, 1.1), rnd(-.1, .14), life, rnd(.6, .85) * s, .42 * s, k, k, k * 1.03, .34, false, 0);
+  if (age) { const p = R.parts[R.parts.length - 1]; p.t = age; p.x += p.vx * age; p.y += p.vy * age; p.z += p.vz * age; }
+}
 function drawChimneys(dt) {
   if (!dt || R.gfx === 'low' || !W.chimneys.length) return;
+  const h = hour(), meal = (h > 5 && h < 9.5) || (h > 17.5 && h < 22), rate = meal ? 1.7 : .7;
   _smokeT -= dt;
   if (_smokeT <= 0) {
-    _smokeT = 1.5; const cx = R.cam.position.x, cz = R.cam.position.z;
-    _smokers = W.chimneys.filter(c => d2(c[0], c[2], cx, cz) < 60 * 60 && c[3]).sort((a, b) => d2(a[0], a[2], cx, cz) - d2(b[0], b[2], cx, cz)).slice(0, 6);
+    _smokeT = .7; const e = R.cam.position, seen = [];
+    for (let i = 0; i < W.chimneys.length; i++) {
+      const c = W.chimneys[i]; if (!c[3] || (!meal && i % 3)) continue;                  // between meals only one hearth in three is lit
+      const d = hyp(c[0] - e.x, c[2] - e.z); if (d < 16 || d > 150) continue;
+      _smV.set(c[0], c[1] + 1.2, c[2]).project(R.cam); if (_smV.z > 1 || Math.abs(_smV.x) > 1.08 || Math.abs(_smV.y) > 1) continue;
+      if (COL.hides(e.x, e.y, e.z, c[0], c[1] + 1.2, c[2])) continue;
+      c[4] = clamp(d / 45, 1, 2); seen.push([d, c]);
+    }
+    _smokers = seen.sort((a, b) => a[0] - b[0]).slice(0, 9).map(q => q[1]);
+    for (const c of _smokers) { if (!(RT.time - c[5] < 7) && R.parts.length < R.PM * .6) for (let a = 0; a < 8; a += 1 / rate) chimneyPuff(c, a + .01); c[5] = RT.time; }   // it was smoking before he looked
   }
-  const h = hour(), rate = (h > 6 && h < 9.5) || (h > 17.5 && h < 22) ? 1.5 : h > 22 || h < 5 ? .3 : .45;
-  for (const c of _smokers) if (Math.random() < dt * rate) { const k = rnd(.58, .7); FX.spawn(c[0] + rnd(-.1, .1), c[1], c[2] + rnd(-.1, .1), rnd(.05, .45), rnd(.6, 1), rnd(-.12, .12), rnd(4, 6), rnd(.45, .7), .5, k, k, k * 1.02, .3, false, 0); }
+  if (R.parts.length < R.PM * .7) for (const c of _smokers) if (Math.random() < dt * rate) chimneyPuff(c, 0);
 }
 
 /* ---- neighbours who stop to talk ---- */
@@ -6808,6 +6876,7 @@ function atticIn(how) {
   for (const a of ATT.fam) a.dead = true;
   ATT.fam = [how === 'dawn' ? famAgent('Marguerite', OUTF.mother, .25, -1.32, .55) : famAgent('Marguerite', OUTF.mother, -.5, -1.85, .3)];
   if (lucieIn()) ATT.fam.push(famAgent('Lucie', OUTF.lucie, -1.62, -.75, Math.PI / 2, { bench: true }));
+  if (how === 'dawn') RT.objOut = true;
   CAM.mode = 'room'; CAM.ax = undefined; setSky(15.5, .55); atticPane(); UI.dirty = true; RT.lastDistrict = 'home';
 }
 function enterAttic() {
@@ -6825,7 +6894,9 @@ function leaveAttic() {
   RT.attic = false; ATT.group.visible = false; ATT.seq = null; RT.freeze = false; RT.popK = RT.popK0 || 1; P.bench = false; P.benchY = 0; if (P.carry === 'loaf') P.carry = null;
   for (const a of ATT.fam) a.dead = true; ATT.fam = []; CAM.mode = 'follow'; RT.lastDistrict = null;
 }
-function exitAttic() { fadeDo('', () => { leaveAttic(); placeAt(LOC.spawn[0], LOC.spawn[1], Math.PI / 2); updFixtures(); POP.fill(); setSky(hour(), DAYS[G.day].oc); }); }
+function exitAttic() { fadeDo('', () => { leaveAttic(); placeAt(LOC.spawn[0], LOC.spawn[1], Math.PI / 2); updFixtures(); POP.fill(); setSky(hour(), DAYS[G.day].oc);
+  return () => { if (RT.objOut) { RT.objOut = false; objShow(); } };          // it folded away while he was still upstairs: the first time out each day, it is said again
+}); }
 // whoever of the family is speaking in the talk panel turns to him and talks with her hands
 function famSpeak(who) {
   for (const a of ATT.fam) { const me = !!who && (who === a.name || who.indexOf(a.name + ',') === 0); a.talking = me; if (me && RT.attic && !a.scripted) { a.h = Math.atan2(P.x - a.x, P.z - a.z); if (a.bench) a.h0 = a.h; } }
